@@ -290,8 +290,9 @@ void UPhysicHUDWidget::RefreshHUD()
 	if (ChainRecordText)
 	{
 		ChainRecordText->SetText(FText::FromString(FString::Printf(
-			TEXT("MAX BOWLING CHAIN: %d"),
-			GS->GetMaxChainRecord()
+			TEXT("MAX CHAIN: %d  |  SMASHED: %d"),
+			GS->GetMaxChainRecord(),
+			GS->GetTotalObjectsSmashed()
 		)));
 	}
 
@@ -331,12 +332,13 @@ void UPhysicHUDWidget::RefreshHUD()
 			if (GameOverSummaryText)
 			{
 				GameOverSummaryText->SetText(FText::FromString(FString::Printf(
-					TEXT("Final Score: %d  (Best: %d)\nMax Combo: %d HIT  |  Max Bowling Chain: %d\nReached Wave: %d"),
+					TEXT("Final Score: %d  (Saved Best: %d)\nMax Combo: %d HIT  |  Max Bowling Chain: %d\nReached Wave: %d  |  Career Smashed: %d"),
 					GS->GetCurrentScore(),
 					GS->GetHighScore(),
 					GS->GetMaxCombo(),
 					GS->GetMaxChainRecord(),
-					GS->GetStageWaveNumber()
+					GS->GetStageWaveNumber(),
+					GS->GetTotalObjectsSmashed()
 				)));
 			}
 		}

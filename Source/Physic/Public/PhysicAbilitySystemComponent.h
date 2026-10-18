@@ -31,6 +31,14 @@ public:
 	/** Instant GameplayEffect를 생성하여 FeverGauge 어트리뷰트를 증감합니다. */
 	void ApplyFeverDeltaViaEffect(float DeltaFever);
 
+	/** GAS GameplayCue를 실행하고 오브젝트 풀 기반 2D 충격파 링 & 월드 플로팅 텍스트를 사출합니다. */
+	void TriggerPhysicGameplayCue(
+		const FGameplayTag& CueTag,
+		const FVector& WorldLocation,
+		const FLinearColor& RingColor,
+		const FString& PopupLabel,
+		float MaxRingScale = 2.4f);
+
 	/** 현재 캐릭터가 보유 중인 주요 GameplayTag 목록을 읽기 쉬운 문자열로 반환합니다 (HUD 표시용). */
 	FString GetFormattedActiveTagsString() const;
 

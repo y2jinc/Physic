@@ -194,6 +194,7 @@ classDiagram
    * `State.Debuff.Stunned`: 약점 불일치(Mismatch) 또는 위험물 폭발 시 부여되는 가드 경직 디버프 태그 (모든 공격·이동 어빌리티의 `ActivationBlockedTags`로 등록되어 경직 중 행동 자동 차단)
    * `State.Buff.Fever`: 피버 타임(7초간 만능 타격) 활성 버프 태그
    * `Cooldown.Movement.Dodge` / `Cooldown.Action.Ultimate`: 회피 및 충격파 필살기 재사용 대기시간 태그
+   * `GameplayCue.Physic.HitImpact` / `ChainExplosion` / `ArmorCrack` / `ShockwaveUlt`: 타격·연쇄 폭발·장갑 파쇄·필살기 시 발동하는 GAS GameplayCue 태그
 
 2. **Attribute Set (`UPhysicAttributeSet`)**
    * `Health` / `MaxHealth`: 플레이어 현재 체력 및 최대 체력 (`0 ~ 5`)
@@ -208,7 +209,7 @@ classDiagram
    * `UGA_PhysicDodge`: `Cooldown.Movement.Dodge`가 없을 때 발동. `0.36초`간 `State.Dodging.Invincible` 태그를 부여하고 후방 백스텝 수행.
 
 4. **Gameplay Effects (`UGameplayEffect` 파생 클래스 4종)**
-   * `UGE_PhysicDamage`: 피격 시 `Health` 어트리뷰트를 차감하는 Instant GameplayEffect.
+   * `UGE_PhysicDamage`: 피격 시 `Health` 어트리뷰트를 차감하고, 보스 2단 격파 성공 시 체력을 `+1` 회복시키는 Instant GameplayEffect.
    * `UGE_PhysicFeverGain`: 타격 적중, 볼링 연쇄 격파, 저스트 회피, 필살기 소모 시 `FeverGauge` 어트리뷰트를 증감시키는 Instant GameplayEffect.
    * `UGE_PhysicStun`: 오판정(약점 불일치) 또는 위험물 타격 시 `State.Debuff.Stunned` 태그를 부여하는 Duration GameplayEffect.
    * `UGE_PhysicFeverState`: 피버 모드 돌입 시 `State.Buff.Fever` 태그를 7초간 부여하는 Duration GameplayEffect.
@@ -217,17 +218,18 @@ classDiagram
 
 | 클래스명 | 부모 클래스 | 주요 역할 |
 | :--- | :--- | :--- |
-| `UPhysicAbilitySystemComponent` | `UAbilitySystemComponent` | 캐릭터 어빌리티 6종 부여·활성화, GameplayEffect 적용, GameplayTag 상태 관리 |
+| `UPhysicAbilitySystemComponent` | `UAbilitySystemComponent` | 캐릭터 어빌리티 6종 부여·활성화, GameplayEffect 적용, `TriggerPhysicGameplayCue` 실행 |
 | `UPhysicAttributeSet` | `UAttributeSet` | `Health`, `MaxHealth`, `FeverGauge`, `MaxFeverGauge` 어트리뷰트 및 클램핑/피버 트리거 관리 |
 | `UPhysicGameplayAbility` 외 6종 | `UGameplayAbility` | `UGA_PhysicPunch`, `UGA_PhysicKick`, `UGA_PhysicShockwaveUlt`, `UGA_PhysicJump`, `UGA_PhysicCrouch`, `UGA_PhysicDodge` 구현 |
-| `UGE_PhysicDamage` 외 3종 | `UGameplayEffect` | 데미지, 피버 증감, 가드 경직(`Stun`), 피버 버프(`Fever`) 이펙트 정의 |
+| `UGE_PhysicDamage` 외 3종 | `UGameplayEffect` | 데미지/체력회복, 피버 증감, 가드 경직(`Stun`), 피버 버프(`Fever`) 이펙트 정의 |
 | `UPhysicAudioSynth` | `UObject` | `USoundWaveProcedural` 기반 16-bit PCM 실시간 아케이드 타격음·연쇄 폭발음(콤보 피치 상승)·효과음 합성기 |
+| `UPhysicSaveGame` | `USaveGame` | 최고 점수(`BestScore`), 최대 콤보(`BestCombo`), 최장 연쇄(`BestBowlingChain`), 누적 격파 수(`TotalObjectsSmashed`) 영구 디스크 저장 |
 | `APhysicPlayerCharacter` | `APaperCharacter`, `IAbilitySystemInterface` | 입력을 GAS 어빌리티 발동으로 라우팅, 2D 고도 물리 및 플립북 애니메이션 동기화 |
-| `AFlyingObjectBase` | `AActor` | 날아오는 물건 베이스 클래스. 이동 궤적, 2단 복합 장갑(`BossArmored`), 자세별 반사 탄도 및 연쇄 폭발 처리 |
-| `APhysicFragmentActor` | `AActor` | 물건이 깨질 때 생성되는 개별 파편 액터. 2D 물리 충돌 및 수명 후 풀 복귀 |
-| `UFragmentPoolSubsystem` | `UWorldSubsystem` | 파편 액터를 사전 생성해 재활용하는 오브젝트 풀링 서브시스템 |
+| `AFlyingObjectBase` | `AActor` | 날아오는 물건 베이스 클래스. 이동 궤적, 2단 복합 장갑(`BossArmored` + 체력 회복 보너스), 자세별 반사 탄도 및 연쇄 폭발 처리 |
+| `APhysicFragmentActor` & `APhysicImpactRingActor` | `AActor` | 2D 물리 바운스 파편 액터 및 GAS GameplayCue 연동 확산 충격파 링 + 월드 플로팅 텍스트 액터 |
+| `UFragmentPoolSubsystem` | `UWorldSubsystem` | 파편 액터와 충격파 링 액터를 사전 생성해 재활용하는 오브젝트 풀링 서브시스템 |
 | `AObjectWaveSpawner` | `AActor` | 우측 상/중/하 스폰 포인트에서 `UDataTable` 또는 프로시저럴 패턴에 맞춰 물건들을 스폰하는 매니저 |
-| `APhysicGameState` | `AGameStateBase` | 캐릭터 `UPhysicAttributeSet` 및 `UPhysicAbilitySystemComponent`와 연동하여 점수, 콤보, 연쇄 기록, 웨이브 배속 관리 |
+| `APhysicGameState` | `AGameStateBase` | 캐릭터 `UPhysicAttributeSet`, `UPhysicAbilitySystemComponent`, `UPhysicSaveGame`과 연동하여 점수, 콤보, 연쇄 기록, 웨이브 배속 관리 |
 
 ---
 
@@ -237,13 +239,14 @@ classDiagram
    * 주먹/발/필살기 어빌리티 적중 순간 `0.04초 ~ 0.09초` 동안 `CustomTimeDilation`을 낮춰 묵직한 타격 임팩트 전달.
 2. **카메라 쉐이크 & 줌 펀치 (Camera Shake & Ortho Width Pulse)**
    * 주먹/발차기 & 연쇄 충돌 시 트라우마 기반 카메라 흔들림과 직교 카메라(`BaseOrthoWidth = 1460`) 줌 펀치 효과 제공.
-3. **프로시저럴 아케이드 사운드 합성기 (`UPhysicAudioSynth`)**
+3. **GAS GameplayCue 월드 충격파 링 & 플로팅 텍스트 (`APhysicImpactRingActor`)**
+   * 타격/연쇄 폭발/장갑 파쇄/필살기 발동 시 피격 지점에 2D 충격파 링이 확산되며 `PERFECT!`, `2 CHAIN!`, `ARMOR CRACK!`, `BOSS SMASH! +1 HP` 월드 텍스트가 떠오릅니다.
+4. **프로시저럴 아케이드 사운드 합성기 (`UPhysicAudioSynth`)**
    * 외부 오디오 에셋 없이 C++에서 16-bit PCM 파형(사인파 주파수 스윕, 사각파 하모닉스, 화이트 노이즈 버스트, 아르페지오 코드)을 실시간 합성하여 재생합니다.
    * 특히 볼링 연쇄 폭발(`ChainExplosion`) 시 연쇄 횟수(`1 Chain` -> `2 Chain` -> `3 Chain`...)가 올라갈수록 사운드 피치(Pitch)가 반음씩 상승하여 극적인 쾌감을 제공합니다.
-4. **판정 등급 & GAS 피버(Fever) 모드**
-   * 타격 타이밍 거리별로 `PERFECT!` / `GREAT!` / `GOOD!` 판정 표시.
-   * `UPhysicAttributeSet::FeverGauge`가 100% 차오르면 `State.Buff.Fever` GameplayTag가 활성화되며 7초간 모든 물체가 황금빛 `[FreeHit]` 상태로 전환됩니다.
-   * HUD 좌측 상단에 현재 캐릭터에게 활성화된 **GAS Gameplay Tags** 및 어트리뷰트 상태가 실시간으로 표시됩니다.
+5. **영구 커리어 세이브(`UPhysicSaveGame`) & 웨이브별 무대 네온 테마 진화**
+   * 최고 점수, 최대 콤보, 최장 볼링 연쇄, 누적 격파 수가 `Saved/SaveGames/PhysicSmasherCareer.sav`에 자동 저장·복원됩니다.
+   * 웨이브 단계 상승 및 피버 모드 돌입 시 원경 빌딩 스카이라인 색상이 다이나믹하게 변화합니다.
 
 ---
 
@@ -256,3 +259,4 @@ classDiagram
 | **Phase 3** | **핵심 물리(Physics) 기믹 구현** | • **주먹 격파**: 파편 오브젝트 풀(`UFragmentPoolSubsystem`) 및 2D 물리 파편 비산 구현<br/>• **발차기 반사**: 물리 임펄스 사출 및 뒤쪽 오브젝트 **연쇄 충돌(Chain Hit)** 구현<br/>• 직선 / 포물선 / 바운스 궤적 오브젝트 구현 | **완료** |
 | **Phase 4** | **타격감(Juice) & UI/게임 루프 완성** | • 히트스톱, 카메라 쉐이크, 타격 이펙트 연동<br/>• GAS 어트리뷰트(HP/Fever) 및 활성 GameplayTag 연동 UMG HUD 구현<br/>• DataTable 및 프로시저럴 웨이브 난이도 밸런싱 | **완료** |
 | **Phase 5** | **심화 액션 & 프로시저럴 사운드 확장** | • **GAS 충격파 필살기(`UGA_PhysicShockwaveUlt`)**: `[Q]`/`[L]`/휠클릭으로 화면 전체 위협 일제 반사·폭파<br/>• **자세 연계 입체 탄도**: 숙여 대각선 어퍼킥(`S+K`), 공중 급강하 바운스킥(`W+K`), 어퍼컷 파편(`S+J`)<br/>• **2단 복합 장갑 보스(`BossArmored`)**: 1타 주먹 외피 파쇄 -> 2타 발차기 코어 반사<br/>• **16-bit PCM 프로시저럴 사운드(`UPhysicAudioSynth`)**: 타격음 및 연쇄 피치 상승 폭발음 | **완료** |
+| **Phase 6** | **GAS GameplayCue, 월드 충격파 VFX & 영구 세이브** | • **GAS GameplayCue 파이프라인**: `GameplayCue.Physic.*` 4종 태그 및 `APhysicImpactRingActor` 오브젝트 풀링 확산 링 & 월드 플로팅 텍스트<br/>• **보스 2단 격파 체력 회복**: 복합 장갑 코어 반사 성공 시 `+1 HP` 회복<br/>• **영구 세이브(`UPhysicSaveGame`) & 웨이브 무대 테마 진화**: 최고 점수/연쇄/누적 격파 자동 저장 및 웨이브별 네온 배경 변화 | **완료** |

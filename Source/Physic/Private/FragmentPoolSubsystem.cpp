@@ -21,6 +21,18 @@ void UFragmentPoolSubsystem::PrewarmPool(int32 DesiredPoolSize)
 			InactivePool.Add(NewFrag);
 		}
 	}
+
+	const int32 CurrentRings = InactiveRingPool.Num() + ActiveImpactRings.Num();
+	for (int32 i = CurrentRings; i < 20; ++i)
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (APhysicImpactRingActor* NewRing = World->SpawnActor<APhysicImpactRingActor>(APhysicImpactRingActor::StaticClass(), FVector(0.0f, 0.0f, -2200.0f), FRotator::ZeroRotator, SpawnParams))
+		{
+			NewRing->DeactivateImpactRing();
+			InactiveRingPool.Add(NewRing);
+		}
+	}
 }
 
 APhysicFragmentActor* UFragmentPoolSubsystem::AcquireFragment()
@@ -54,6 +66,42 @@ APhysicFragmentActor* UFragmentPoolSubsystem::AcquireFragment()
 		if (APhysicFragmentActor* Created = World->SpawnActor<APhysicFragmentActor>(APhysicFragmentActor::StaticClass(), FVector(0.0f, 0.0f, -2000.0f), FRotator::ZeroRotator, SpawnParams))
 		{
 			ActiveFragments.Add(Created);
+			return Created;
+		}
+	}
+	return nullptr;
+}
+
+APhysicImpactRingActor* UFragmentPoolSubsystem::AcquireImpactRing()
+{
+	while (InactiveRingPool.Num() > 0)
+	{
+		APhysicImpactRingActor* Candidate = InactiveRingPool.Pop(EAllowShrinking::No);
+		if (IsValid(Candidate))
+		{
+			ActiveImpactRings.Add(Candidate);
+			return Candidate;
+		}
+	}
+
+	if (ActiveImpactRings.Num() >= 32)
+	{
+		APhysicImpactRingActor* Oldest = ActiveImpactRings[0];
+		ActiveImpactRings.RemoveAt(0);
+		if (IsValid(Oldest))
+		{
+			ActiveImpactRings.Add(Oldest);
+			return Oldest;
+		}
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (APhysicImpactRingActor* Created = World->SpawnActor<APhysicImpactRingActor>(APhysicImpactRingActor::StaticClass(), FVector(0.0f, 0.0f, -2200.0f), FRotator::ZeroRotator, SpawnParams))
+		{
+			ActiveImpactRings.Add(Created);
 			return Created;
 		}
 	}
@@ -110,6 +158,19 @@ void UFragmentPoolSubsystem::SpawnShatterFragments(
 	}
 }
 
+void UFragmentPoolSubsystem::SpawnImpactShockwaveAndPopup(
+	FVector Origin,
+	FLinearColor RingColor,
+	const FString& PopupLabel,
+	float MaxRingScale,
+	float DurationSeconds)
+{
+	if (APhysicImpactRingActor* Ring = AcquireImpactRing())
+	{
+		Ring->ActivateImpactRing(Origin, RingColor, PopupLabel, MaxRingScale, DurationSeconds);
+	}
+}
+
 void UFragmentPoolSubsystem::ReturnFragmentToPool(APhysicFragmentActor* Fragment)
 {
 	if (!IsValid(Fragment))
@@ -120,6 +181,18 @@ void UFragmentPoolSubsystem::ReturnFragmentToPool(APhysicFragmentActor* Fragment
 	Fragment->DeactivateFragment();
 	ActiveFragments.RemoveSingleSwap(Fragment);
 	InactivePool.AddUnique(Fragment);
+}
+
+void UFragmentPoolSubsystem::ReturnImpactRingToPool(APhysicImpactRingActor* ImpactRing)
+{
+	if (!IsValid(ImpactRing))
+	{
+		return;
+	}
+
+	ImpactRing->DeactivateImpactRing();
+	ActiveImpactRings.RemoveSingleSwap(ImpactRing);
+	InactiveRingPool.AddUnique(ImpactRing);
 }
 
 void UFragmentPoolSubsystem::ReclaimAllFragments()
@@ -133,6 +206,18 @@ void UFragmentPoolSubsystem::ReclaimAllFragments()
 		{
 			Frag->DeactivateFragment();
 			InactivePool.AddUnique(Frag);
+		}
+	}
+
+	TArray<TObjectPtr<APhysicImpactRingActor>> CopyRings = ActiveImpactRings;
+	ActiveImpactRings.Reset();
+
+	for (TObjectPtr<APhysicImpactRingActor> Ring : CopyRings)
+	{
+		if (IsValid(Ring))
+		{
+			Ring->DeactivateImpactRing();
+			InactiveRingPool.AddUnique(Ring);
 		}
 	}
 }

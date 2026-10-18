@@ -6,6 +6,7 @@
 
 class USphereComponent;
 class UPaperSpriteComponent;
+class UTextRenderComponent;
 
 /**
  * 물체가 주먹(Punch) 또는 연쇄 폭발(Chain Hit)로 파괴될 때 튀어나가는 2D 물리 파편 액터.
@@ -50,5 +51,50 @@ private:
 	float AngularSpeedDeg = 0.0f;
 	float CurrentPitchDeg = 0.0f;
 	FLinearColor BaseTintColor = FLinearColor::White;
+};
+
+/**
+ * GAS GameplayCue 타격/연쇄 폭발/장갑 파쇄/필살기 발동 시 피격 지점에 생성되는
+ * 2D 확산 충격파 링(Shockwave Ring) 및 월드 스페이스 플로팅 판정 팝업 텍스트 액터.
+ * UFragmentPoolSubsystem에 의해 오브젝트 풀링으로 재사용됩니다.
+ */
+UCLASS()
+class PHYSIC_API APhysicImpactRingActor : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	APhysicImpactRingActor();
+
+	virtual void Tick(float DeltaTime) override;
+
+	void ActivateImpactRing(
+		const FVector& SpawnLocation,
+		const FLinearColor& RingColor,
+		const FString& PopupLabel,
+		float MaxRingScale = 2.4f,
+		float DurationSeconds = 0.48f);
+
+	void DeactivateImpactRing();
+
+	bool IsRingActive() const { return bIsActive; }
+
+protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<USceneComponent> RootScene;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UPaperSpriteComponent> ShockwaveRingSprite;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UTextRenderComponent> FloatingPopupText;
+
+private:
+	bool bIsActive = false;
+	float RemainingLife = 0.0f;
+	float TotalLife = 0.48f;
+	float TargetScale = 2.4f;
+	FVector StartLocation = FVector::ZeroVector;
+	FLinearColor BaseColor = FLinearColor::White;
 };
 

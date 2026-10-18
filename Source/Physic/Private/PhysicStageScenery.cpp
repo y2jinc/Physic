@@ -124,6 +124,26 @@ void APhysicStageScenery::Tick(float DeltaTime)
 	const bool bGameOver = GS ? GS->IsGameOver() : false;
 	const float SpeedMult = GS ? GS->GetScrollSpeedMultiplier() : 1.0f;
 	const bool bFever = GS ? GS->IsFeverActive() : false;
+	const int32 WaveNum = GS ? GS->GetStageWaveNumber() : 1;
+
+	// 웨이브 단계 및 피버 모드에 따른 다이나믹 무대 테마 색상 진화
+	FLinearColor BuildingThemeColor(0.14f, 0.18f, 0.32f, 0.85f);
+	if (bFever)
+	{
+		BuildingThemeColor = FLinearColor(0.42f, 0.32f, 0.08f, 0.90f);
+	}
+	else if (WaveNum == 2)
+	{
+		BuildingThemeColor = FLinearColor(0.28f, 0.14f, 0.34f, 0.85f);
+	}
+	else if (WaveNum == 3)
+	{
+		BuildingThemeColor = FLinearColor(0.35f, 0.12f, 0.18f, 0.86f);
+	}
+	else if (WaveNum >= 4)
+	{
+		BuildingThemeColor = FLinearColor(0.10f, 0.30f, 0.24f, 0.86f);
+	}
 
 	if (!bGameOver)
 	{
@@ -161,6 +181,7 @@ void APhysicStageScenery::Tick(float DeltaTime)
 				Loc.X += TotalBuildingSpan;
 			}
 			Building->SetRelativeLocation(Loc);
+			Building->SetSpriteColor(BuildingThemeColor);
 		}
 	}
 

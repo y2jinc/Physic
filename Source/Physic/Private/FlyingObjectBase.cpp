@@ -1,7 +1,9 @@
 #include "FlyingObjectBase.h"
 #include "FragmentPoolSubsystem.h"
 #include "ObjectWaveSpawner.h"
+#include "PhysicAbilitySystemComponent.h"
 #include "PhysicAudioSynth.h"
+#include "PhysicGameplayTags.h"
 #include "PhysicGameState.h"
 #include "PhysicPlayerCharacter.h"
 #include "PhysicSpriteFactory.h"
@@ -58,6 +60,7 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	bIsReflected = false;
 	bHasTriggeredDodgeBonus = false;
 	bDeflectedByMismatch = false;
+	bArmorBrokenCore = false;
 	CurrentChainCount = 0;
 	CurrentPitchDeg = 0.0f;
 	AuraPulseTime = FMath::FRandRange(0.0f, 3.14f);
@@ -282,6 +285,15 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			if (PlayerChar)
 			{
 				PlayerChar->TriggerHitFeedback(0.055f, 1.15f);
+				if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
+				{
+					ASC->TriggerPhysicGameplayCue(
+						PhysicGameplayTags::TAG_GameplayCue_Physic_ArmorCrack,
+						GetActorLocation(),
+						FLinearColor(1.0f, 0.72f, 0.15f, 1.0f),
+						TEXT("ARMOR CRACK! -> KICK[K]!"),
+						2.8f);
+				}
 			}
 
 			// 우측으로 살짝 밀려나며 발차기 약점(KickOnly) 코어로 전환!
@@ -289,6 +301,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			KnockbackLoc.X += 235.0f;
 			SetActorLocation(KnockbackLoc);
 			WeaknessType = EObjectWeakness::KickOnly;
+			bArmorBrokenCore = true;
 			BaseScore += 250;
 			RefreshVisualAppearance();
 			return true;
@@ -313,6 +326,10 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		}
 	}
 
+	const FString JudgePopup = (Judgement == EHitJudgement::Perfect)
+		? TEXT("PERFECT!")
+		: ((Judgement == EHitJudgement::Great) ? TEXT("GREAT!") : TEXT("GOOD!"));
+
 	// 3. 피버 타임(FreeHit) 상태일 때: 주먹은 대폭발 파편화, 발차기는 초고속 반사 연쇄 사출!
 	if (EffectiveWeakness == EObjectWeakness::FreeHit)
 	{
@@ -322,6 +339,15 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			if (GS)
 			{
 				GS->RegisterSuccessfulHit(BaseScore, Judgement, AttackType, true);
+			}
+			if (PlayerChar && PlayerChar->GetPhysicAbilitySystemComponent())
+			{
+				PlayerChar->GetPhysicAbilitySystemComponent()->TriggerPhysicGameplayCue(
+					PhysicGameplayTags::TAG_GameplayCue_Physic_HitImpact,
+					GetActorLocation(),
+					FLinearColor(1.0f, 0.90f, 0.20f, 1.0f),
+					JudgePopup,
+					2.5f);
 			}
 			LaunchAsReflected(PlayerChar);
 			return true;
@@ -336,6 +362,15 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			if (PlayerChar)
 			{
 				PlayerChar->TriggerHitFeedback(0.05f, 1.15f);
+				if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
+				{
+					ASC->TriggerPhysicGameplayCue(
+						PhysicGameplayTags::TAG_GameplayCue_Physic_HitImpact,
+						GetActorLocation(),
+						FLinearColor(1.0f, 0.88f, 0.18f, 1.0f),
+						JudgePopup,
+						2.4f);
+				}
 			}
 			ShatterIntoFragments(FVector(1.0f, 0.0f, 0.45f), 1.45f);
 			ReturnToSpawnerPool();
@@ -357,6 +392,15 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			{
 				const float HitStop = (Judgement == EHitJudgement::Perfect) ? 0.055f : 0.04f;
 				PlayerChar->TriggerHitFeedback(HitStop, 0.95f);
+				if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
+				{
+					ASC->TriggerPhysicGameplayCue(
+						PhysicGameplayTags::TAG_GameplayCue_Physic_HitImpact,
+						GetActorLocation(),
+						FLinearColor(1.0f, 0.35f, 0.22f, 1.0f),
+						JudgePopup,
+						2.2f);
+				}
 			}
 			// 숙이기(S) 상태에서 주먹(J) 타격 시 -> 승룡 어퍼컷 파편이 위로 솟구침!
 			const bool bUppercut = PlayerChar && (PlayerChar->GetCurrentStance() == ECharacterStance::Crouching);
@@ -394,6 +438,20 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			if (GS)
 			{
 				GS->RegisterSuccessfulHit(BaseScore, Judgement, AttackType, true);
+				if (bArmorBrokenCore)
+				{
+					GS->RestorePlayerHealth(1);
+				}
+			}
+			if (PlayerChar && PlayerChar->GetPhysicAbilitySystemComponent())
+			{
+				const FString KickPopup = bArmorBrokenCore ? TEXT("BOSS SMASH! +1 HP") : JudgePopup;
+				PlayerChar->GetPhysicAbilitySystemComponent()->TriggerPhysicGameplayCue(
+					PhysicGameplayTags::TAG_GameplayCue_Physic_HitImpact,
+					GetActorLocation(),
+					FLinearColor(0.20f, 0.92f, 1.0f, 1.0f),
+					KickPopup,
+					bArmorBrokenCore ? 3.1f : 2.4f);
 			}
 			LaunchAsReflected(PlayerChar);
 			return true;
@@ -542,6 +600,15 @@ void AFlyingObjectBase::CheckReflectedChainCollisions(const FVector& OldLoc, con
 			if (PlayerChar)
 			{
 				PlayerChar->TriggerHitFeedback(0.03f, FMath::Min(1.8f, 0.9f + CurrentChainCount * 0.2f));
+				if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
+				{
+					ASC->TriggerPhysicGameplayCue(
+						PhysicGameplayTags::TAG_GameplayCue_Physic_ChainExplosion,
+						OtherLoc,
+						FLinearColor(0.18f, 0.96f, 1.0f, 1.0f),
+						FString::Printf(TEXT("%d CHAIN!"), CurrentChainCount),
+						FMath::Min(4.2f, 2.5f + CurrentChainCount * 0.30f));
+				}
 			}
 		}
 	}

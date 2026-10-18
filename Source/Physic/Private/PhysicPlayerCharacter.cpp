@@ -337,6 +337,16 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::UltimateShockwave);
 	TriggerHitFeedback(0.08f, 1.75f);
 
+	if (AbilitySystemComp)
+	{
+		AbilitySystemComp->TriggerPhysicGameplayCue(
+			PhysicGameplayTags::TAG_GameplayCue_Physic_ShockwaveUlt,
+			GetActorLocation() + FVector(120.0f, 0.0f, 80.0f),
+			FLinearColor(1.0f, 0.90f, 0.20f, 1.0f),
+			TEXT("SHOCKWAVE ULTIMATE!!"),
+			5.6f);
+	}
+
 	int32 BlastedCount = 0;
 	for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
 	{

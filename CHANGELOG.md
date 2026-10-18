@@ -5,6 +5,11 @@
 ## [2026-10-18]
 
 ### Added
+- **Phase 6 GAS GameplayCue 월드 충격파 VFX, 영구 커리어 세이브(`UPhysicSaveGame`), 보스 2단 격파 체력 회복 및 무대 테마 진화 (`PhysicSaveGame.*`, `PhysicFragmentActor.*`, `FragmentPoolSubsystem.*`, `PhysicAbilitySystemComponent.*`, `FlyingObjectBase.*`, `PhysicGameState.*`, `PhysicStageScenery.cpp`)**:
+  - **GAS GameplayCue & 오브젝트 풀링 2D 확산 충격파 링 (`GameplayCue.Physic.*`, `APhysicImpactRingActor`)**: 타격 적중(`HitImpact`), 볼링 연쇄 폭발(`ChainExplosion`), 장갑 파쇄(`ArmorCrack`), 충격파 필살기(`ShockwaveUlt`) 시 GAS `ExecuteGameplayCue`와 연동하여 피격 지점에 2D 확산 링과 플로팅 월드 텍스트(`PERFECT!`, `2 CHAIN!`, `ARMOR CRACK!`, `BOSS SMASH! +1 HP`)를 오브젝트 풀링 방식으로 생성
+  - **2단 복합 장갑 보스 격파 체력 회복 (`RestorePlayerHealth`)**: `BossArmored` 타겟을 1타 주먹(`J`) 장갑 파쇄 후 2타 발차기(`K`)로 반사 사출 성공 시 GAS Instant GameplayEffect를 통해 체력 `+1 HP` 회복 보너스 부여
+  - **영구 커리어 세이브 시스템 (`UPhysicSaveGame`)**: 최고 점수(`BestScore`), 최대 콤보(`BestCombo`), 최장 볼링 연쇄(`BestBowlingChain`), 누적 격파 수(`TotalObjectsSmashed`)를 `Saved/SaveGames/PhysicSmasherCareer.sav` 슬롯에 자동 저장 및 복원하고 HUD/게임오버 모달에 표시
+  - **웨이브 단계별 무대 네온 테마 진화 (`APhysicStageScenery`)**: 웨이브 진행(Wave 1~4+) 및 피버 타임 돌입에 따라 패럴랙스 빌딩 스카이라인 색상이 다이나믹하게 변화
 - **Phase 5 심화 액션 기믹, GAS 필살기 어빌리티 및 프로시저럴 아케이드 사운드 확장 (`PhysicAudioSynth.*`, `PhysicGameplayAbilities.*`, `FlyingObjectBase.*`, `PhysicPlayerCharacter.*`, `ObjectWaveSpawner.cpp`, `docs/GDD.md`)**:
   - **GAS 충격파 필살기 어빌리티 (`UGA_PhysicShockwaveUlt` / `Ability.Action.Ultimate`)**: `[Q]` / `[L]` / `[마우스 휠클릭]` 입력 시 피버 게이지 50%를 소모(피버 모드 중 무료)하여 화면 내 모든 활성 오브젝트를 일제히 반사 사출 및 파편 폭파시키는 광역 어빌리티 추가
   - **자세 연계 입체 물리 탄도 (Stance-Combo Trajectories)**:

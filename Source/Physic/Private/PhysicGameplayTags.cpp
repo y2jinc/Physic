@@ -19,4 +19,9 @@ namespace PhysicGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Buff_Fever, "State.Buff.Fever", "피버 타임 만능 타격 버프 활성 상태");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Cooldown_Movement_Dodge, "Cooldown.Movement.Dodge", "회피 어빌리티 재사용 대기시간 상태");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Cooldown_Action_Ultimate, "Cooldown.Action.Ultimate", "충격파 필살기 재사용 대기시간 상태");
+
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_GameplayCue_Physic_HitImpact, "GameplayCue.Physic.HitImpact", "주먹/발차기 타격 적중 시 충격파 링 및 팝업 연출 GameplayCue");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_GameplayCue_Physic_ChainExplosion, "GameplayCue.Physic.ChainExplosion", "발차기 반사 볼링 연쇄 폭발 GameplayCue");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_GameplayCue_Physic_ArmorCrack, "GameplayCue.Physic.ArmorCrack", "2단 복합 장갑 외피 파쇄 GameplayCue");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_GameplayCue_Physic_ShockwaveUlt, "GameplayCue.Physic.ShockwaveUlt", "전 화면 충격파 필살기 발동 GameplayCue");
 }

@@ -82,6 +82,7 @@ private:
 	bool bIsReflected = false;
 	bool bHasTriggeredDodgeBonus = false;
 	bool bDeflectedByMismatch = false;
+	bool bArmorBrokenCore = false;
 
 	FVector Velocity2D = FVector::ZeroVector;
 	float GravityAccelZ = 0.0f;

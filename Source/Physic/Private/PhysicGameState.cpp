@@ -3,6 +3,7 @@
 #include "PhysicAbilitySystemComponent.h"
 #include "PhysicAttributeSet.h"
 #include "PhysicAudioSynth.h"
+#include "PhysicSaveGame.h"
 #include "Kismet/GameplayStatics.h"
 
 APhysicGameState::APhysicGameState()
@@ -10,13 +11,49 @@ APhysicGameState::APhysicGameState()
 	ResetStateForNewGame();
 }
 
+void APhysicGameState::LoadCareerSaveData()
+{
+	if (bCareerDataLoaded)
+	{
+		return;
+	}
+	bCareerDataLoaded = true;
+
+	if (UGameplayStatics::DoesSaveGameExist(UPhysicSaveGame::SaveSlotName, UPhysicSaveGame::SaveUserIndex))
+	{
+		if (UPhysicSaveGame* Loaded = Cast<UPhysicSaveGame>(UGameplayStatics::LoadGameFromSlot(UPhysicSaveGame::SaveSlotName, UPhysicSaveGame::SaveUserIndex)))
+		{
+			HighScore = FMath::Max(HighScore, Loaded->BestScore);
+			MaxCombo = FMath::Max(MaxCombo, Loaded->BestCombo);
+			MaxChainRecord = FMath::Max(MaxChainRecord, Loaded->BestBowlingChain);
+			TotalObjectsSmashed = FMath::Max(TotalObjectsSmashed, Loaded->TotalObjectsSmashed);
+		}
+	}
+}
+
+void APhysicGameState::SaveCareerData()
+{
+	UPhysicSaveGame* SaveInst = Cast<UPhysicSaveGame>(UGameplayStatics::CreateSaveGameObject(UPhysicSaveGame::StaticClass()));
+	if (!SaveInst)
+	{
+		return;
+	}
+
+	SaveInst->BestScore = HighScore;
+	SaveInst->BestCombo = MaxCombo;
+	SaveInst->BestBowlingChain = MaxChainRecord;
+	SaveInst->TotalObjectsSmashed = TotalObjectsSmashed;
+
+	UGameplayStatics::SaveGameToSlot(SaveInst, UPhysicSaveGame::SaveSlotName, UPhysicSaveGame::SaveUserIndex);
+}
+
 void APhysicGameState::ResetStateForNewGame()
 {
+	LoadCareerSaveData();
+
 	CurrentScore = 0;
 	CurrentCombo = 0;
-	MaxCombo = 0;
 	TotalChainHits = 0;
-	MaxChainRecord = 0;
 	PlayerHP = MaxPlayerHP;
 	FeverGauge = 0.0f;
 	bIsFeverActive = false;
@@ -35,7 +72,7 @@ void APhysicGameState::ResetStateForNewGame()
 	}
 
 	ShowFeedbackBanner(
-		FText::FromString(TEXT("🥊 붉은 물건은 주먹[J] 격파!  🦵 푸른 물건은 발차기[K]로 날려 연쇄 폭파!")),
+		FText::FromString(TEXT("🥊 붉은 물건은 주먹[J] 격파!  🦵 푸른 물건은 발차기[K] 반사!  ⚡ [Q/L] 필살기!")),
 		FLinearColor(1.0f, 0.92f, 0.35f, 1.0f),
 		3.2f);
 
@@ -88,7 +125,9 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 		return;
 	}
 
+	TotalObjectsSmashed++;
 	CurrentCombo++;
+	const bool bNewComboRecord = (CurrentCombo > MaxCombo);
 	MaxCombo = FMath::Max(MaxCombo, CurrentCombo);
 
 	float JudgementMult = 1.0f;
@@ -113,7 +152,13 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 	const int32 FinalPoints = FMath::RoundToInt(BasePoints * JudgementMult * ComboMult * FeverMult);
 
 	CurrentScore += FinalPoints;
+	const bool bNewHighScore = (CurrentScore > HighScore);
 	HighScore = FMath::Max(HighScore, CurrentScore);
+
+	if (bNewHighScore || bNewComboRecord)
+	{
+		SaveCareerData();
+	}
 
 	AddFeverGauge((Judgement == EHitJudgement::Perfect) ? 14.0f : 9.5f);
 
@@ -136,7 +181,9 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 		return;
 	}
 
+	TotalObjectsSmashed++;
 	TotalChainHits++;
+	const bool bNewChainRecord = (ChainIndex > MaxChainRecord);
 	MaxChainRecord = FMath::Max(MaxChainRecord, ChainIndex);
 	CurrentCombo++;
 	MaxCombo = FMath::Max(MaxCombo, CurrentCombo);
@@ -144,6 +191,11 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 	const int32 ChainBonus = BasePoints * FMath::Clamp(ChainIndex, 1, 10) * (bIsFeverActive ? 3 : 2);
 	CurrentScore += ChainBonus;
 	HighScore = FMath::Max(HighScore, CurrentScore);
+
+	if (bNewChainRecord || CurrentScore == HighScore)
+	{
+		SaveCareerData();
+	}
 
 	AddFeverGauge(16.0f);
 
@@ -245,6 +297,7 @@ bool APhysicGameState::ApplyPlayerDamage(int32 DamageAmount, const FText& HitRea
 	if (PlayerHP <= 0)
 	{
 		bIsGameOver = true;
+		SaveCareerData();
 		ShowFeedbackBanner(
 			FText::FromString(TEXT("💀 GAME OVER! [R] 또는 [Enter] 키로 즉시 재도전")),
 			FLinearColor(1.0f, 0.18f, 0.22f, 1.0f),
@@ -260,6 +313,42 @@ bool APhysicGameState::ApplyPlayerDamage(int32 DamageAmount, const FText& HitRea
 
 	OnStateChanged.Broadcast();
 	return bIsGameOver;
+}
+
+void APhysicGameState::RestorePlayerHealth(int32 HealAmount)
+{
+	if (bIsGameOver || PlayerHP >= MaxPlayerHP)
+	{
+		return;
+	}
+
+	const int32 ClampedHeal = FMath::Max(1, HealAmount);
+	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
+		{
+			ASC->ApplyHealthDeltaViaEffect(static_cast<float>(ClampedHeal));
+		}
+		if (const UPhysicAttributeSet* AttrSet = PlayerChar->GetPhysicAttributeSet())
+		{
+			PlayerHP = FMath::RoundToInt(AttrSet->GetHealth());
+		}
+		else
+		{
+			PlayerHP = FMath::Min(MaxPlayerHP, PlayerHP + ClampedHeal);
+		}
+	}
+	else
+	{
+		PlayerHP = FMath::Min(MaxPlayerHP, PlayerHP + ClampedHeal);
+	}
+
+	ShowFeedbackBanner(
+		FText::FromString(FString::Printf(TEXT("💖 보스 코어 2단 격파 보너스! 체력 +1 회복 (%d / %d)"), PlayerHP, MaxPlayerHP)),
+		FLinearColor(0.35f, 1.0f, 0.55f, 1.0f),
+		1.5f);
+
+	OnStateChanged.Broadcast();
 }
 
 void APhysicGameState::AddFeverGauge(float Amount)

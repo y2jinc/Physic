@@ -26,4 +26,10 @@ namespace PhysicGameplayTags
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Buff_Fever);
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Movement_Dodge);
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Action_Ultimate);
+
+	// GAS GameplayCue 시각/청각 연출 태그 (GameplayCue Tags)
+	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Physic_HitImpact);
+	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Physic_ChainExplosion);
+	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Physic_ArmorCrack);
+	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_GameplayCue_Physic_ShockwaveUlt);
 }

@@ -2,7 +2,9 @@
 #include "PhysicGameplayAbilities.h"
 #include "PhysicAttributeSet.h"
 #include "PhysicGameplayTags.h"
+#include "FragmentPoolSubsystem.h"
 #include "GameplayEffect.h"
+#include "Engine/World.h"
 
 UPhysicAbilitySystemComponent::UPhysicAbilitySystemComponent()
 {
@@ -72,6 +74,30 @@ void UPhysicAbilitySystemComponent::ApplyFeverDeltaViaEffect(float DeltaFever)
 	InstantFeverEffect->Modifiers.Add(ModInfo);
 
 	ApplyGameplayEffectToSelf(InstantFeverEffect, 1.0f, MakeEffectContext());
+}
+
+void UPhysicAbilitySystemComponent::TriggerPhysicGameplayCue(
+	const FGameplayTag& CueTag,
+	const FVector& WorldLocation,
+	const FLinearColor& RingColor,
+	const FString& PopupLabel,
+	float MaxRingScale)
+{
+	if (CueTag.IsValid())
+	{
+		FGameplayCueParameters CueParams;
+		CueParams.Location = WorldLocation;
+		CueParams.RawMagnitude = MaxRingScale;
+		ExecuteGameplayCue(CueTag, CueParams);
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (UFragmentPoolSubsystem* Pool = World->GetSubsystem<UFragmentPoolSubsystem>())
+		{
+			Pool->SpawnImpactShockwaveAndPopup(WorldLocation, RingColor, PopupLabel, MaxRingScale, 0.50f);
+		}
+	}
 }
 
 FString UPhysicAbilitySystemComponent::GetFormattedActiveTagsString() const

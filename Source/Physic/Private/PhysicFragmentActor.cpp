@@ -4,6 +4,7 @@
 #include "PhysicTypes.h"
 #include "PaperSpriteComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/World.h"
 
 APhysicFragmentActor::APhysicFragmentActor()
@@ -130,6 +131,125 @@ void APhysicFragmentActor::Tick(float DeltaTime)
 		FLinearColor FadedColor = BaseTintColor;
 		FadedColor.A = AlphaRatio;
 		FragmentSprite->SetSpriteColor(FadedColor);
+	}
+}
+
+// ============================================================================
+// APhysicImpactRingActor (2D 충격파 링 + 월드 플로팅 텍스트 풀 액터)
+// ============================================================================
+APhysicImpactRingActor::APhysicImpactRingActor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+
+	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));
+	RootComponent = RootScene;
+
+	ShockwaveRingSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("ShockwaveRingSprite"));
+	ShockwaveRingSprite->SetupAttachment(RootScene);
+	ShockwaveRingSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ShockwaveRingSprite->SetCastShadow(false);
+
+	FloatingPopupText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("FloatingPopupText"));
+	FloatingPopupText->SetupAttachment(RootScene);
+	FloatingPopupText->SetHorizontalAlignment(EHTA_Center);
+	FloatingPopupText->SetVerticalAlignment(EVRTA_TextCenter);
+	FloatingPopupText->SetWorldSize(34.0f);
+	// 2D 사이드뷰 카메라(-Y 위치에서 +Y 방향을 바라봄)를 정면으로 향하도록 회전 설정
+	FloatingPopupText->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
+	FloatingPopupText->SetRelativeLocation(FVector(0.0f, -6.0f, 38.0f));
+
+	SetActorHiddenInGame(true);
+}
+
+void APhysicImpactRingActor::ActivateImpactRing(
+	const FVector& SpawnLocation,
+	const FLinearColor& RingColor,
+	const FString& PopupLabel,
+	float MaxRingScale,
+	float DurationSeconds)
+{
+	bIsActive = true;
+	TotalLife = FMath::Max(0.18f, DurationSeconds);
+	RemainingLife = TotalLife;
+	TargetScale = FMath::Max(0.6f, MaxRingScale);
+	BaseColor = RingColor;
+
+	StartLocation = SpawnLocation;
+	StartLocation.Y = -14.0f;
+	SetActorLocation(StartLocation);
+
+	if (ShockwaveRingSprite)
+	{
+		ShockwaveRingSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(96.0f));
+		ShockwaveRingSprite->SetSpriteColor(BaseColor);
+		ShockwaveRingSprite->SetRelativeScale3D(FVector(0.25f, 1.0f, 0.25f));
+	}
+
+	if (FloatingPopupText)
+	{
+		FloatingPopupText->SetText(FText::FromString(PopupLabel));
+		FloatingPopupText->SetTextRenderColor(BaseColor.ToFColor(true));
+		FloatingPopupText->SetRelativeLocation(FVector(0.0f, -6.0f, 36.0f));
+		FloatingPopupText->SetVisibility(!PopupLabel.IsEmpty());
+	}
+
+	SetActorHiddenInGame(false);
+	SetActorTickEnabled(true);
+}
+
+void APhysicImpactRingActor::DeactivateImpactRing()
+{
+	bIsActive = false;
+	RemainingLife = 0.0f;
+	SetActorHiddenInGame(true);
+	SetActorTickEnabled(false);
+}
+
+void APhysicImpactRingActor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!bIsActive)
+	{
+		return;
+	}
+
+	RemainingLife -= DeltaTime;
+	if (RemainingLife <= 0.0f)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (UFragmentPoolSubsystem* Pool = World->GetSubsystem<UFragmentPoolSubsystem>())
+			{
+				Pool->ReturnImpactRingToPool(this);
+				return;
+			}
+		}
+		DeactivateImpactRing();
+		return;
+	}
+
+	const float Progress = FMath::Clamp(1.0f - (RemainingLife / TotalLife), 0.0f, 1.0f);
+	const float EaseOut = 1.0f - FMath::Pow(1.0f - Progress, 2.5f);
+	const float Alpha = FMath::Clamp(1.0f - FMath::Pow(Progress, 1.6f), 0.0f, 1.0f);
+
+	if (ShockwaveRingSprite)
+	{
+		const float CurScale = FMath::Lerp(0.25f, TargetScale, EaseOut);
+		ShockwaveRingSprite->SetRelativeScale3D(FVector(CurScale, 1.0f, CurScale));
+		FLinearColor Col = BaseColor;
+		Col.A = Alpha;
+		ShockwaveRingSprite->SetSpriteColor(Col);
+	}
+
+	if (FloatingPopupText && FloatingPopupText->IsVisible())
+	{
+		const float FloatZ = 36.0f + (EaseOut * 88.0f);
+		FloatingPopupText->SetRelativeLocation(FVector(0.0f, -6.0f, FloatZ));
+		FLinearColor TextCol = BaseColor;
+		TextCol.A = Alpha;
+		FloatingPopupText->SetTextRenderColor(TextCol.ToFColor(true));
 	}
 }
 

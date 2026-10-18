@@ -38,11 +38,18 @@ public:
 	/** 플레이어 피격 처리 (체력 감소 및 게임오버 판정) */
 	bool ApplyPlayerDamage(int32 DamageAmount, const FText& HitReason);
 
+	/** 2단 복합 장갑 보스 코어 반사 격파 성공 시 체력(+1 HP) 회복 */
+	void RestorePlayerHealth(int32 HealAmount = 1);
+
 	/** 피버 게이지 충전 */
 	void AddFeverGauge(float Amount);
 
 	/** 화면 중앙 팝업 피드백 텍스트 설정 */
 	void ShowFeedbackBanner(const FText& Message, const FLinearColor& Color, float Duration = 1.1f);
+
+	/** 영구 커리어 세이브 데이터 로드 및 저장 */
+	void LoadCareerSaveData();
+	void SaveCareerData();
 
 	// Blueprint / UI Getters
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
@@ -62,6 +69,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	int32 GetMaxChainRecord() const { return MaxChainRecord; }
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	int32 GetTotalObjectsSmashed() const { return TotalObjectsSmashed; }
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	int32 GetPlayerHP() const { return PlayerHP; }
@@ -109,6 +119,8 @@ private:
 	int32 MaxCombo = 0;
 	int32 TotalChainHits = 0;
 	int32 MaxChainRecord = 0;
+	int32 TotalObjectsSmashed = 0;
+	bool bCareerDataLoaded = false;
 
 	int32 PlayerHP = 5;
 	int32 MaxPlayerHP = 5;
