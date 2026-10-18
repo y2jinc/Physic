@@ -1,0 +1,12 @@
+# Changelog
+
+프로젝트의 주요 변경 사항을 기록합니다.
+
+## [2026-10-18]
+
+### Added
+- **기획서 작성 (`docs/GDD.md`)**: 언리얼 엔진 5 (Paper2D + C++ & Blueprint) 기반 2D 횡스크롤 물리 격파 액션 게임 기획서 초안 작성
+  - 상·중·하 3단 고도 라인 및 점프/숙이기/회피 조작 체계 정의
+  - 주먹(파편화 파괴) vs 발차기(물리 반사 사출 및 뒤쪽 물건 연쇄 격파) 약점 매칭 시스템 설계
+  - 핵심 C++ 클래스(`APhysicPlayerCharacter`, `AFlyingObjectBase`, `UFragmentPoolSubsystem`, `AObjectWaveSpawner`) 아키텍처 및 MVP 4단계 로드맵 수립
+- **프로젝트 자율 실행 환경 구성 (`GEMINI.md`, `.gitignore`)**: YOLO(완전 자율 실행) 모드 워크스페이스 규칙 및 UE5 Git 제외 규칙 추가
