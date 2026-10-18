@@ -118,6 +118,26 @@ public:
 		const FGameplayEventData* TriggerEventData) override;
 };
 
+/**
+ * [충격파 필살기 어빌리티] (Ability.Action.Ultimate)
+ * 피버 게이지 50% 이상(또는 피버 타임 중)일 때 발동 가능하며,
+ * 화면 내 모든 비행 물체를 일제히 반사 사출 및 대폭발 파편화시킵니다.
+ */
+UCLASS()
+class PHYSIC_API UGA_PhysicShockwaveUlt : public UPhysicGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UGA_PhysicShockwaveUlt();
+
+	virtual void ActivateAbility(
+		const FGameplayAbilitySpecHandle Handle,
+		const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo,
+		const FGameplayEventData* TriggerEventData) override;
+};
+
 /** 체력 증감용 Instant GameplayEffect */
 UCLASS()
 class PHYSIC_API UGE_PhysicDamage : public UGameplayEffect

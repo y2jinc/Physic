@@ -3,6 +3,7 @@
 #include "ObjectWaveSpawner.h"
 #include "PhysicAbilitySystemComponent.h"
 #include "PhysicAttributeSet.h"
+#include "PhysicAudioSynth.h"
 #include "PhysicGameplayTags.h"
 #include "PhysicGameState.h"
 #include "PhysicPlayerController.h"
@@ -126,6 +127,11 @@ void APhysicPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	PlayerInputComponent->BindKey(EKeys::K, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
 	PlayerInputComponent->BindKey(EKeys::X, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
 	PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
+
+	// GAS 충격파 필살기 어빌리티 (UGA_PhysicShockwaveUlt): Q / L / 마우스 휠클릭
+	PlayerInputComponent->BindKey(EKeys::Q, IE_Pressed, this, &APhysicPlayerCharacter::ActionUltimatePressed);
+	PlayerInputComponent->BindKey(EKeys::L, IE_Pressed, this, &APhysicPlayerCharacter::ActionUltimatePressed);
+	PlayerInputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &APhysicPlayerCharacter::ActionUltimatePressed);
 }
 
 void APhysicPlayerCharacter::ResetCharacterForNewRound()
@@ -139,6 +145,7 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 	AttackAnimTimer = 0.0f;
 	DodgeRemainingTime = 0.0f;
 	DodgeCooldownTimer = 0.0f;
+	UltimateCooldownTimer = 0.0f;
 	StunRemainingTime = 0.0f;
 	HitStopRemainingTime = 0.0f;
 	CustomTimeDilation = 1.0f;
@@ -215,6 +222,14 @@ void APhysicPlayerCharacter::ActionKickPressed()
 	}
 }
 
+void APhysicPlayerCharacter::ActionUltimatePressed()
+{
+	if (AbilitySystemComp)
+	{
+		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Action_Ultimate);
+	}
+}
+
 // ============================================================================
 // GAS GameplayAbility 내부 실행 동작
 // ============================================================================
@@ -222,6 +237,7 @@ void APhysicPlayerCharacter::ExecuteJumpAbilityInternal()
 {
 	if (!bIsInAir)
 	{
+		UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Jump);
 		bIsInAir = true;
 		bWantsCrouch = false;
 		// 상단(High Lane = 290.f) 고도에 정확히 주먹/발이 닿는 점프 초기 속도
@@ -249,6 +265,7 @@ void APhysicPlayerCharacter::ExecuteCrouchAbilityInternal()
 
 void APhysicPlayerCharacter::ExecuteDodgeAbilityInternal()
 {
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Dodge);
 	DodgeRemainingTime = 0.36f;
 	DodgeCooldownTimer = 0.62f;
 	CurrentStance = ECharacterStance::Dodging;
@@ -258,6 +275,7 @@ void APhysicPlayerCharacter::ExecuteDodgeAbilityInternal()
 
 void APhysicPlayerCharacter::ExecutePunchAbilityInternal()
 {
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Swing, 1.05f);
 	bIsAttacking = true;
 	ActiveAttackType = EAttackType::Punch;
 	AttackAnimTimer = 0.17f;
@@ -275,6 +293,7 @@ void APhysicPlayerCharacter::ExecutePunchAbilityInternal()
 
 void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
 {
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Swing, 0.85f);
 	bIsAttacking = true;
 	ActiveAttackType = EAttackType::Kick;
 	AttackAnimTimer = 0.22f;
@@ -288,6 +307,53 @@ void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
 
 	UpdateCharacterFlipbookVisuals();
 	ExecuteAttackHitCheck(EAttackType::Kick);
+}
+
+void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
+{
+	UWorld* World = GetWorld();
+	APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
+	if (!GS || GS->IsGameOver())
+	{
+		return;
+	}
+
+	const float CurrentFeverPct = GS->GetFeverPercent() * 100.0f;
+	if (!GS->IsFeverActive() && CurrentFeverPct < 50.0f)
+	{
+		GS->ShowFeedbackBanner(
+			FText::FromString(TEXT("⚡ 충격파 필살기[Q/L]는 피버 게이지 50% 이상일 때 발동 가능합니다!")),
+			FLinearColor(1.0f, 0.55f, 0.25f, 1.0f),
+			1.2f);
+		return;
+	}
+
+	if (!GS->IsFeverActive())
+	{
+		GS->AddFeverGauge(-50.0f);
+	}
+
+	UltimateCooldownTimer = 2.5f;
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::UltimateShockwave);
+	TriggerHitFeedback(0.08f, 1.75f);
+
+	int32 BlastedCount = 0;
+	for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
+	{
+		AFlyingObjectBase* Obj = *It;
+		if (IsValid(Obj) && Obj->IsObjectActive() && !Obj->IsReflectedProjectile())
+		{
+			Obj->TriggerUltimateBlast(this);
+			++BlastedCount;
+		}
+	}
+
+	GS->ShowFeedbackBanner(
+		FText::FromString(FString::Printf(TEXT("💥 GAS ULTIMATE SHOCKWAVE!! (%d개 물체 전방위 격파/반사!)"), BlastedCount)),
+		FLinearColor(1.0f, 0.92f, 0.20f, 1.0f),
+		1.5f);
+
+	SyncGameplayTagsWithState();
 }
 
 void APhysicPlayerCharacter::ApplyStunState(float DurationSeconds)
@@ -460,6 +526,11 @@ void APhysicPlayerCharacter::Tick(float DeltaTime)
 		DodgeCooldownTimer = FMath::Max(0.0f, DodgeCooldownTimer - DeltaTime);
 	}
 
+	if (UltimateCooldownTimer > 0.0f)
+	{
+		UltimateCooldownTimer = FMath::Max(0.0f, UltimateCooldownTimer - DeltaTime);
+	}
+
 	bool bVisualStateDirty = false;
 
 	if (AttackAnimTimer > 0.0f)
@@ -625,6 +696,7 @@ void APhysicPlayerCharacter::SyncGameplayTagsWithState()
 	SetLooseTagState(PhysicGameplayTags::TAG_State_Stance_Crouching, CurrentStance == ECharacterStance::Crouching);
 	SetLooseTagState(PhysicGameplayTags::TAG_State_Dodging_Invincible, DodgeRemainingTime > 0.0f);
 	SetLooseTagState(PhysicGameplayTags::TAG_Cooldown_Movement_Dodge, DodgeCooldownTimer > 0.0f);
+	SetLooseTagState(PhysicGameplayTags::TAG_Cooldown_Action_Ultimate, UltimateCooldownTimer > 0.0f);
 	SetLooseTagState(PhysicGameplayTags::TAG_State_Debuff_Stunned, StunRemainingTime > 0.0f);
 	SetLooseTagState(PhysicGameplayTags::TAG_State_Buff_Fever, bFever);
 }

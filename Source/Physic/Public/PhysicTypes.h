@@ -47,7 +47,8 @@ enum class EObjectWeakness : uint8
 	PunchOnly			UMETA(DisplayName = "주먹 약점 (파편 파괴)"),
 	KickOnly			UMETA(DisplayName = "발차기 약점 (물리 반사)"),
 	FreeHit				UMETA(DisplayName = "만능 타격 (피버/보너스)"),
-	HazardUnbreakable	UMETA(DisplayName = "위험물 (회피 필수)")
+	HazardUnbreakable	UMETA(DisplayName = "위험물 (회피 필수)"),
+	BossArmored			UMETA(DisplayName = "복합 장갑 코어 (주먹 파쇄 후 발차기 반사)")
 };
 
 /**
@@ -163,6 +164,9 @@ namespace PhysicConstants
 		case EObjectWeakness::FreeHit:
 			// 피버/만능 타격: 황금빛 오라
 			return FLinearColor(1.0f, 0.84f, 0.12f, 1.0f);
+		case EObjectWeakness::BossArmored:
+			// 복합 장갑 코어: 진홍/골드 중장갑 오라
+			return FLinearColor(1.0f, 0.45f, 0.08f, 1.0f);
 		case EObjectWeakness::HazardUnbreakable:
 		default:
 			// 파괴 불가 위험물: 보라/마젠타 경고색
@@ -194,6 +198,8 @@ namespace PhysicConstants
 			return FText::FromString(TEXT("발차기 반사 [K]"));
 		case EObjectWeakness::FreeHit:
 			return FText::FromString(TEXT("피버 만능 [J/K]"));
+		case EObjectWeakness::BossArmored:
+			return FText::FromString(TEXT("복합 장갑 [1타 주먹J -> 2타 발차기K]"));
 		case EObjectWeakness::HazardUnbreakable:
 		default:
 			return FText::FromString(TEXT("위험! 회피 필수"));

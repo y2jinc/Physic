@@ -38,6 +38,9 @@ public:
 	/** 발차기로 반사된 물체에 부딪혀 연쇄 폭발할 때 호출됩니다. */
 	void ShatterFromChainHit(const FVector& ImpactVelocity, int32 ChainIndex);
 
+	/** GAS 충격파 필살기(UGA_PhysicShockwaveUlt) 발동 시 화면 내 물체를 일제히 반사/폭파시킵니다. */
+	void TriggerUltimateBlast(APhysicPlayerCharacter* PlayerChar);
+
 	bool IsObjectActive() const { return bIsActive; }
 	bool IsReflectedProjectile() const { return bIsReflected; }
 	EFlightLane GetCurrentFlightLane() const;

@@ -367,6 +367,16 @@ UPaperSprite* UPhysicSpriteFactory::GetFlyingObjectSprite(EObjectWeakness Weakne
 		DrawCircle(Pixels, W, H, 32, 32, 14, FColor(255, 245, 130, 255), DarkOutline, 2);
 		break;
 	}
+	case EObjectWeakness::BossArmored:
+	{
+		// [복합 장갑 코어] 외부 붉은/골드 중장갑 + 내부 푸른 발차기 반사 코어 (1타 주먹J -> 2타 발차기K)
+		FillRect(Pixels, W, H, 3, 3, 60, 60, FColor(255, 180, 30, 255));
+		FillRect(Pixels, W, H, 7, 7, 56, 56, FColor(220, 50, 25, 255));
+		FillRect(Pixels, W, H, 12, 12, 51, 51, FColor(75, 38, 28, 255));
+		// 내부에 빛나는 푸른 반사 코어
+		DrawCircle(Pixels, W, H, 32, 32, 14, FColor(25, 185, 255, 255), FColor(220, 250, 255, 255), 3);
+		break;
+	}
 	case EObjectWeakness::HazardUnbreakable:
 	default:
 	{

@@ -21,6 +21,7 @@ void UPhysicAbilitySystemComponent::GrantDefaultPhysicAbilities()
 	GiveAbility(FGameplayAbilitySpec(UGA_PhysicJump::StaticClass(), 1, 2, this));
 	GiveAbility(FGameplayAbilitySpec(UGA_PhysicCrouch::StaticClass(), 1, 3, this));
 	GiveAbility(FGameplayAbilitySpec(UGA_PhysicDodge::StaticClass(), 1, 4, this));
+	GiveAbility(FGameplayAbilitySpec(UGA_PhysicShockwaveUlt::StaticClass(), 1, 5, this));
 
 	bAbilitiesGranted = true;
 }

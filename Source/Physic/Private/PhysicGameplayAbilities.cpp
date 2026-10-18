@@ -169,3 +169,36 @@ void UGA_PhysicDodge::ActivateAbility(
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
+// ============================================================================
+// 6. 충격파 필살기 어빌리티 (UGA_PhysicShockwaveUlt)
+// ============================================================================
+UGA_PhysicShockwaveUlt::UGA_PhysicShockwaveUlt()
+{
+	FGameplayTagContainer Tags;
+	Tags.AddTag(PhysicGameplayTags::TAG_Ability_Action_Ultimate);
+	SetAssetTags(Tags);
+
+	ActivationBlockedTags.AddTag(PhysicGameplayTags::TAG_Cooldown_Action_Ultimate);
+}
+
+void UGA_PhysicShockwaveUlt::ActivateAbility(
+	const FGameplayAbilitySpecHandle Handle,
+	const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilityActivationInfo ActivationInfo,
+	const FGameplayEventData* TriggerEventData)
+{
+	if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
+		return;
+	}
+
+	if (APhysicPlayerCharacter* Character = GetPhysicCharacterFromActorInfo())
+	{
+		Character->ExecuteUltimateAbilityInternal();
+	}
+
+	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+

@@ -4,6 +4,16 @@
 
 ## [2026-10-18]
 
+### Added
+- **Phase 5 심화 액션 기믹, GAS 필살기 어빌리티 및 프로시저럴 아케이드 사운드 확장 (`PhysicAudioSynth.*`, `PhysicGameplayAbilities.*`, `FlyingObjectBase.*`, `PhysicPlayerCharacter.*`, `ObjectWaveSpawner.cpp`, `docs/GDD.md`)**:
+  - **GAS 충격파 필살기 어빌리티 (`UGA_PhysicShockwaveUlt` / `Ability.Action.Ultimate`)**: `[Q]` / `[L]` / `[마우스 휠클릭]` 입력 시 피버 게이지 50%를 소모(피버 모드 중 무료)하여 화면 내 모든 활성 오브젝트를 일제히 반사 사출 및 파편 폭파시키는 광역 어빌리티 추가
+  - **자세 연계 입체 물리 탄도 (Stance-Combo Trajectories)**:
+    - `숙이기(S) + 발차기(K)`: 하단 오브젝트를 우측 상단 대각선(`VZ = +440`)으로 띄워 보내 중·상단 레인의 뒤쪽 물체들까지 대각선으로 관통 폭파하는 **대각선 어퍼킥** 구현
+    - `점프(W) + 발차기(K)`: 상단 오브젝트를 바닥으로 강하게 내리꽂아(`VZ = -640`) 지면 바운스 후 전 레인을 휩쓰는 **공중 급강하 바운스킥** 구현
+    - `숙이기(S) + 주먹(J)`: 파편들이 상향 대각선으로 솟구치는 **어퍼컷 파편 분쇄** 구현
+  - **2단 복합 장갑 보스 타겟 (`EObjectWeakness::BossArmored`)**: 1타 **주먹(`J`)** 으로 붉은/황금 외피 장갑을 파쇄(장갑 파편 비산 + `+235 UU` 넉백 후 푸른 코어 노출)하고, 이어서 2타 **발차기(`K`)** 로 노출된 코어를 특대형 볼링 투사체로 사출하는 2단계 격파 오브젝트 및 웨이브 패턴 추가
+  - **프로시저럴 16-bit PCM 아케이드 사운드 합성기 (`UPhysicAudioSynth`)**: 외부 오디오 에셋 없이 `USoundWaveProcedural`을 통해 헛스윙, 주먹 파편 격파, 발차기 반사, 연쇄 폭발(Chain 횟수에 비례해 피치 반음씩 상승), 장갑 파쇄, 필살기 충격파, 점프, 회피, 가드 경직, 피격, 피버 팡파르 등 11종의 효과음을 실시간 합성 및 재생
+
 ### Changed
 - **언리얼 게임플레이 어빌리티 시스템(GAS) 전면 도입 및 기획서 반영 (`docs/GDD.md`, `Physic.uproject`, `Physic.Build.cs`, `PhysicGameplayTags.*`, `PhysicAttributeSet.*`, `PhysicAbilitySystemComponent.*`, `PhysicGameplayAbilities.*`)**:
   - 기획서(`docs/GDD.md`)에 GAS 아키텍처(`UPhysicAbilitySystemComponent`, `UPhysicAttributeSet`, Native Gameplay Tags, `UGameplayAbility` 5종, `UGameplayEffect` 4종) 명세 추가

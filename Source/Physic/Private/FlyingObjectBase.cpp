@@ -1,6 +1,7 @@
 #include "FlyingObjectBase.h"
 #include "FragmentPoolSubsystem.h"
 #include "ObjectWaveSpawner.h"
+#include "PhysicAudioSynth.h"
 #include "PhysicGameState.h"
 #include "PhysicPlayerCharacter.h"
 #include "PhysicSpriteFactory.h"
@@ -46,6 +47,10 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	WeaknessType = WaveConfig.WeaknessType;
 	TrajectoryType = WaveConfig.TrajectoryType;
 	VisualScale = FMath::Clamp(WaveConfig.VisualScale, 0.6f, 2.2f);
+	if (WeaknessType == EObjectWeakness::BossArmored && VisualScale < 1.35f)
+	{
+		VisualScale = 1.42f;
+	}
 	BaseScore = FMath::Max(10, WaveConfig.BaseScore);
 	FragmentCount = FMath::Clamp(WaveConfig.FragmentCount, 4, 16);
 
@@ -70,7 +75,6 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	}
 	else if (TrajectoryType == EFlyingTrajectory::Parabolic)
 	{
-		// 플레이어 X 좌표(PlayerRunnerX)에 도달할 때쯤 목표 고도(TargetLaneZ)를 지나도록 포물선 초기 속도 계산
 		const float TravelDistX = PhysicConstants::SpawnerStartX - PhysicConstants::PlayerRunnerX;
 		const float FlightTime = TravelDistX / EffectiveSpeed;
 		GravityAccelZ = -1150.0f;
@@ -129,7 +133,7 @@ EObjectWeakness AFlyingObjectBase::GetEffectiveWeakness() const
 		{
 			if (GS->IsFeverActive())
 			{
-				// 피버 타임 중에는 모든 날아오는 물체(위험물 포함)가 황금빛 만능 격파 상태로 전환!
+				// 피버 타임 중에는 모든 날아오는 물체(위험물 및 보스 포함)가 황금빛 만능 격파 상태로 전환!
 				return EObjectWeakness::FreeHit;
 			}
 		}
@@ -163,7 +167,6 @@ void AFlyingObjectBase::Tick(float DeltaTime)
 		return;
 	}
 
-	// 피버 상태 전환 시 스프라이트 외형 즉시 동기화
 	RefreshVisualAppearance();
 
 	AuraPulseTime += DeltaTime * 8.0f;
@@ -178,9 +181,9 @@ void AFlyingObjectBase::Tick(float DeltaTime)
 	// 2D XZ 평면 물리 적분
 	Velocity2D.Z += GravityAccelZ * DeltaTime;
 	FVector NewLoc = OldLoc + (Velocity2D * DeltaTime);
-	NewLoc.Y = 0.0f; // 2D 평면 구속 강제
+	NewLoc.Y = 0.0f;
 
-	// 바운스 궤적 또는 반사/튕김 시 바닥 탄성 충돌
+	// 바운스 궤적 또는 반사/다이브 킥 바운스 시 바닥 탄성 충돌
 	const float FloorBounceZ = PhysicConstants::GroundFloorZ + 44.0f;
 	if (TrajectoryType == EFlyingTrajectory::Bouncing && !bIsReflected && !bDeflectedByMismatch)
 	{
@@ -193,7 +196,7 @@ void AFlyingObjectBase::Tick(float DeltaTime)
 	else if (bIsReflected && NewLoc.Z < FloorBounceZ && Velocity2D.Z < 0.0f)
 	{
 		NewLoc.Z = FloorBounceZ;
-		Velocity2D.Z = -Velocity2D.Z * 0.75f;
+		Velocity2D.Z = FMath::Max(480.0f, -Velocity2D.Z * 0.85f);
 	}
 
 	CurrentPitchDeg += AngularSpeedDeg * DeltaTime;
@@ -201,10 +204,9 @@ void AFlyingObjectBase::Tick(float DeltaTime)
 
 	if (bIsReflected)
 	{
-		// 발차기로 우측 반사 사출된 물체는 뒤따라오는 모든 물체들을 도미노/볼링처럼 연쇄 폭파!
 		CheckReflectedChainCollisions(OldLoc, NewLoc);
 
-		if (NewLoc.X > PhysicConstants::DespawnRightX || NewLoc.Z > 650.0f)
+		if (NewLoc.X > PhysicConstants::DespawnRightX || NewLoc.Z > 680.0f)
 		{
 			ReturnToSpawnerPool();
 		}
@@ -216,7 +218,6 @@ void AFlyingObjectBase::Tick(float DeltaTime)
 		CheckPlayerBodyInteraction(DeltaTime);
 	}
 
-	// 화면 왼쪽 밖으로 벗어나면 풀 복귀
 	if (bIsActive && (NewLoc.X < PhysicConstants::DespawnLeftX || NewLoc.Z < -220.0f))
 	{
 		ReturnToSpawnerPool();
@@ -237,6 +238,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 	// 1. 파괴 불가 위험물(가시 철구/폭탄)을 공격한 경우 -> 즉시 폭발 및 피격 페널티!
 	if (EffectiveWeakness == EObjectWeakness::HazardUnbreakable)
 	{
+		UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::PlayerHurt);
 		ShatterIntoFragments(FVector(-0.6f, 0.0f, 0.8f), 1.35f);
 		if (GS)
 		{
@@ -251,11 +253,72 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		return true;
 	}
 
-	// 2. 피버 타임(FreeHit) 상태일 때: 주먹은 대폭발 파편화, 발차기는 초고속 반사 연쇄 사출!
+	// 2. [보스 복합 장갑 코어 (BossArmored)] -> 1타 주먹(J)으로 장갑 파쇄 후 2타 발차기(K)로 반사 사출!
+	if (EffectiveWeakness == EObjectWeakness::BossArmored)
+	{
+		if (AttackType == EAttackType::Punch)
+		{
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::ArmorCrack);
+			// 외부 붉은 장갑 파편 사출!
+			if (UFragmentPoolSubsystem* FragPool = World ? World->GetSubsystem<UFragmentPoolSubsystem>() : nullptr)
+			{
+				FragPool->SpawnShatterFragments(
+					GetActorLocation(),
+					FVector(1.0f, 0.0f, 0.5f),
+					FLinearColor(1.0f, 0.35f, 0.1f, 1.0f),
+					9,
+					1.35f);
+			}
+
+			// 1단계 장갑 파괴 보너스 부여 및 내부 푸른 발차기 코어 노출!
+			if (GS)
+			{
+				GS->RegisterSuccessfulHit(BaseScore + 150, Judgement, AttackType, false);
+				GS->ShowFeedbackBanner(
+					FText::FromString(TEXT("🥊 장갑 파쇄 성공!! 이제 노출된 푸른 코어를 발차기[K]로 날리세요!")),
+					FLinearColor(0.25f, 0.95f, 1.0f, 1.0f),
+					1.4f);
+			}
+			if (PlayerChar)
+			{
+				PlayerChar->TriggerHitFeedback(0.055f, 1.15f);
+			}
+
+			// 우측으로 살짝 밀려나며 발차기 약점(KickOnly) 코어로 전환!
+			FVector KnockbackLoc = GetActorLocation();
+			KnockbackLoc.X += 235.0f;
+			SetActorLocation(KnockbackLoc);
+			WeaknessType = EObjectWeakness::KickOnly;
+			BaseScore += 250;
+			RefreshVisualAppearance();
+			return true;
+		}
+		else
+		{
+			// 아직 외부 붉은 장갑이 남아 있는데 발차기를 먼저 찬 경우
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::MismatchStun);
+			if (GS)
+			{
+				GS->ShowFeedbackBanner(
+					FText::FromString(TEXT("💥 복합 장갑! 먼저 주먹[J]으로 붉은 외피를 부순 뒤 발차기[K]를 차세요!")),
+					FLinearColor(1.0f, 0.45f, 0.15f, 1.0f),
+					1.4f);
+			}
+			if (PlayerChar)
+			{
+				PlayerChar->ApplyStunState(0.32f);
+				PlayerChar->TriggerHitFeedback(0.04f, 0.7f);
+			}
+			return true;
+		}
+	}
+
+	// 3. 피버 타임(FreeHit) 상태일 때: 주먹은 대폭발 파편화, 발차기는 초고속 반사 연쇄 사출!
 	if (EffectiveWeakness == EObjectWeakness::FreeHit)
 	{
 		if (AttackType == EAttackType::Kick)
 		{
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::KickLaunch);
 			if (GS)
 			{
 				GS->RegisterSuccessfulHit(BaseScore, Judgement, AttackType, true);
@@ -265,6 +328,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		}
 		else
 		{
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::PunchShatter);
 			if (GS)
 			{
 				GS->RegisterSuccessfulHit(BaseScore, Judgement, AttackType, false);
@@ -279,12 +343,12 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		}
 	}
 
-	// 3. [주먹 전용(PunchOnly)] 오브젝트 판정
+	// 4. [주먹 전용(PunchOnly)] 오브젝트 판정
 	if (EffectiveWeakness == EObjectWeakness::PunchOnly)
 	{
 		if (AttackType == EAttackType::Punch)
 		{
-			// 정답: 시원하게 산산조각 파편화!
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::PunchShatter);
 			if (GS)
 			{
 				GS->RegisterSuccessfulHit(BaseScore, Judgement, AttackType, false);
@@ -294,13 +358,16 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 				const float HitStop = (Judgement == EHitJudgement::Perfect) ? 0.055f : 0.04f;
 				PlayerChar->TriggerHitFeedback(HitStop, 0.95f);
 			}
-			ShatterIntoFragments(FVector(1.0f, 0.0f, 0.40f), 1.25f);
+			// 숙이기(S) 상태에서 주먹(J) 타격 시 -> 승룡 어퍼컷 파편이 위로 솟구침!
+			const bool bUppercut = PlayerChar && (PlayerChar->GetCurrentStance() == ECharacterStance::Crouching);
+			const FVector ShatterDir = bUppercut ? FVector(0.65f, 0.0f, 0.95f) : FVector(1.0f, 0.0f, 0.40f);
+			ShatterIntoFragments(ShatterDir, bUppercut ? 1.45f : 1.25f);
 			ReturnToSpawnerPool();
 			return true;
 		}
 		else
 		{
-			// 오판정(발로 주먹 전용 상자를 참): 불완전 튕김 + 경직 페널티
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::MismatchStun);
 			if (GS)
 			{
 				GS->RegisterMismatchPenalty(AttackType, EffectiveWeakness);
@@ -318,12 +385,12 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		}
 	}
 
-	// 4. [발차기 전용(KickOnly)] 오브젝트 판정
+	// 5. [발차기 전용(KickOnly)] 오브젝트 판정
 	if (EffectiveWeakness == EObjectWeakness::KickOnly)
 	{
 		if (AttackType == EAttackType::Kick)
 		{
-			// 정답: 강력한 우측 물리 임펄스 반사 사출 -> 뒤쪽 물건 연쇄 격파!
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::KickLaunch);
 			if (GS)
 			{
 				GS->RegisterSuccessfulHit(BaseScore, Judgement, AttackType, true);
@@ -333,7 +400,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		}
 		else
 		{
-			// 오판정(무거운 철제 드럼통을 주먹으로 침): 손이 튕기며 Hand Stun 경직!
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::MismatchStun);
 			if (GS)
 			{
 				GS->RegisterMismatchPenalty(AttackType, EffectiveWeakness);
@@ -343,7 +410,6 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 				PlayerChar->ApplyStunState(0.45f);
 				PlayerChar->TriggerHitFeedback(0.06f, 0.9f);
 			}
-			// 금속 스파크 파편 소량 발생 후 위로 튕겨 나감
 			if (UFragmentPoolSubsystem* FragPool = World ? World->GetSubsystem<UFragmentPoolSubsystem>() : nullptr)
 			{
 				FragPool->SpawnShatterFragments(GetActorLocation(), FVector(-1.0f, 0.0f, 0.6f), FLinearColor(1.0f, 0.75f, 0.2f, 1.0f), 4, 0.7f);
@@ -359,14 +425,62 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 	return false;
 }
 
+void AFlyingObjectBase::TriggerUltimateBlast(APhysicPlayerCharacter* PlayerChar)
+{
+	if (!bIsActive || bIsReflected)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
+
+	if (WeaknessType == EObjectWeakness::KickOnly || WeaknessType == EObjectWeakness::BossArmored)
+	{
+		WeaknessType = EObjectWeakness::KickOnly;
+		if (GS)
+		{
+			GS->RegisterSuccessfulHit(BaseScore + 100, EHitJudgement::Perfect, EAttackType::Kick, true);
+		}
+		LaunchAsReflected(PlayerChar);
+	}
+	else
+	{
+		if (GS)
+		{
+			GS->RegisterSuccessfulHit(BaseScore + 100, EHitJudgement::Perfect, EAttackType::Punch, false);
+		}
+		ShatterIntoFragments(FVector(1.0f, 0.0f, 0.55f), 1.55f);
+		ReturnToSpawnerPool();
+	}
+}
+
 void AFlyingObjectBase::LaunchAsReflected(APhysicPlayerCharacter* PlayerChar)
 {
 	bIsReflected = true;
 	CurrentChainCount = 0;
 
-	// 우측(+X) 고속 사출 임펄스 및 약간의 상향 각도 부여
-	Velocity2D = FVector(2050.0f, 0.0f, 75.0f);
-	GravityAccelZ = -140.0f; // 거의 일직선으로 날아가며 뒤따르는 물체들을 관통 요격
+	// 캐릭터의 현재 자세(숙이기=대각선 상향 어퍼 킥 / 점프=다이브 바운스 킥 / 서기=직선 강슛)에 따른 궤적 변화!
+	const ECharacterStance Stance = PlayerChar ? PlayerChar->GetCurrentStance() : ECharacterStance::Standing;
+	if (Stance == ECharacterStance::Crouching)
+	{
+		// [어퍼 킥 반사]: 하단에서 중단·상단 대각선 위로 치솟으며 공중 물체들까지 요격!
+		Velocity2D = FVector(1980.0f, 0.0f, 440.0f);
+		GravityAccelZ = -180.0f;
+	}
+	else if (Stance == ECharacterStance::Jumping)
+	{
+		// [다이브 바운스 킥 반사]: 상단에서 대각선 아래로 강하게 내려꽂혀 바닥을 튀며 전 고도 싹쓸이!
+		Velocity2D = FVector(2080.0f, 0.0f, -640.0f);
+		GravityAccelZ = -1550.0f;
+	}
+	else
+	{
+		// [기본 직선 강슛]: 해당 레인을 일직선 고속 관통!
+		Velocity2D = FVector(2100.0f, 0.0f, 65.0f);
+		GravityAccelZ = -120.0f;
+	}
+
 	AngularSpeedDeg = -1080.0f;
 
 	if (AuraSprite)
@@ -374,7 +488,6 @@ void AFlyingObjectBase::LaunchAsReflected(APhysicPlayerCharacter* PlayerChar)
 		AuraSprite->SetSpriteColor(FLinearColor(0.25f, 0.95f, 1.0f, 1.0f));
 	}
 
-	// 발차기 타격 지점에 쇼크웨이브 파편 스파크 생성
 	if (UWorld* World = GetWorld())
 	{
 		if (UFragmentPoolSubsystem* FragPool = World->GetSubsystem<UFragmentPoolSubsystem>())
@@ -400,7 +513,6 @@ void AFlyingObjectBase::CheckReflectedChainCollisions(const FVector& OldLoc, con
 	APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
 	APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
 
-	// 스냅샷 복사 후 순회 (연쇄 폭발 시 배열 변경 안전 처리)
 	TArray<TObjectPtr<AFlyingObjectBase>> Candidates = OwnerSpawner->GetActiveObjects();
 	for (AFlyingObjectBase* Other : Candidates)
 	{
@@ -410,15 +522,17 @@ void AFlyingObjectBase::CheckReflectedChainCollisions(const FVector& OldLoc, con
 		}
 
 		const FVector OtherLoc = Other->GetActorLocation();
-		const float CombinedRadius = GetCollisionRadius() + Other->GetCollisionRadius() + 34.0f;
+		const float CombinedRadius = GetCollisionRadius() + Other->GetCollisionRadius() + 38.0f;
 		const float DistX = FMath::Abs(NewLoc.X - OtherLoc.X);
 		const float DistZ = FMath::Abs(NewLoc.Z - OtherLoc.Z);
 
-		// 고속 이동 터널링 방지를 위해 X구간 교차 및 Z 반경 체크
 		const bool bCrossedX = (OldLoc.X <= OtherLoc.X + CombinedRadius) && (NewLoc.X >= OtherLoc.X - CombinedRadius);
-		if ((DistX <= CombinedRadius || bCrossedX) && DistZ <= CombinedRadius * 1.35f)
+		if ((DistX <= CombinedRadius || bCrossedX) && DistZ <= CombinedRadius * 1.40f)
 		{
 			CurrentChainCount++;
+			// 연쇄 폭발 단계마다 사운드 피치 상승!
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::ChainExplosion, 1.0f + CurrentChainCount * 0.14f);
+
 			if (GS)
 			{
 				GS->RegisterChainDestruction(CurrentChainCount, Other->GetBaseScore());
@@ -481,12 +595,12 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 		return;
 	}
 
-	// 플레이어가 회피(Dodging) 무적 상태일 때 근처를 스쳐 지나가면 Just Dodge 보너스!
 	if (PlayerChar->IsDodgingInvincible())
 	{
 		if (!bHasTriggeredDodgeBonus)
 		{
 			bHasTriggeredDodgeBonus = true;
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Dodge, 1.3f);
 			if (GS)
 			{
 				GS->RegisterJustDodge();
@@ -499,7 +613,6 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 		return;
 	}
 
-	// 현재 플레이어 자세(점프/기본/숙이기)의 상·하 캡슐 범위와 물체 Z 범위 비교
 	float PlayerBottomZ = 0.0f;
 	float PlayerTopZ = 0.0f;
 	PlayerChar->GetBodyVerticalBounds(PlayerBottomZ, PlayerTopZ);
@@ -511,10 +624,10 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 	const bool bVerticalOverlap = (ObjBottomZ <= PlayerTopZ) && (ObjTopZ >= PlayerBottomZ);
 	if (!bVerticalOverlap)
 	{
-		// 점프로 하단 물체를 뛰어넘었거나, 숙이기로 상/중단 물체를 피한 경우!
 		if (!bHasTriggeredDodgeBonus && WeaknessType == EObjectWeakness::HazardUnbreakable && ObjLoc.X < PlayerLoc.X)
 		{
 			bHasTriggeredDodgeBonus = true;
+			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Dodge, 1.25f);
 			if (GS)
 			{
 				GS->RegisterJustDodge();
@@ -523,7 +636,7 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 		return;
 	}
 
-	// 몸통 충돌(피격)!
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::PlayerHurt);
 	ShatterIntoFragments(FVector(-0.8f, 0.0f, 0.6f), 1.0f);
 	if (GS)
 	{
@@ -548,4 +661,3 @@ void AFlyingObjectBase::ReturnToSpawnerPool()
 		DeactivateFlyingObject();
 	}
 }
-

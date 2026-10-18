@@ -224,21 +224,21 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 		break;
 
 	case 4:
-		// 패턴 4: 가시 철퇴 회피 테스트 (상단 철퇴 숙여서 회피 -> 하단 철퇴 점프로 회피 후 공중 상단 발차기!)
+		// 패턴 4: 가시 철퇴 회피 + 2단 복합 장갑 보스 타겟 등장! (1타 주먹[J]으로 장갑 파쇄 -> 2타 발차기[K]로 볼링 반사!)
 		AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed * 1.05f, 0.68f);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.72f);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::HazardUnbreakable, BaseSpeed * 1.02f, 0.42f);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::KickOnly, BaseSpeed, 0.34f, EFlyingTrajectory::Linear, 140, 10);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed, 0.90f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.88f, 0.36f, EFlyingTrajectory::Linear, 250, 14);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.34f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.34f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::KickOnly, BaseSpeed, 0.90f, EFlyingTrajectory::Linear, 140, 10);
 		break;
 
 	case 5:
-		// 패턴 5: 주먹/발차기 고속 교차 리듬 + 포물선/바운스 궤적
+		// 패턴 5: 주먹/발차기 고속 교차 리듬 + 포물선/바운스 궤적 + 복합 장갑 타겟
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 1.05f, 0.52f);
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 1.05f, 0.32f, EFlyingTrajectory::Bouncing, 140, 10);
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 1.05f, 0.56f, EFlyingTrajectory::Parabolic);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::KickOnly, BaseSpeed * 1.05f, 0.34f, EFlyingTrajectory::Linear, 140, 10);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed * 1.05f, 0.88f, EFlyingTrajectory::Linear, 160, 12);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::BossArmored, BaseSpeed * 0.90f, 0.36f, EFlyingTrajectory::Linear, 260, 14);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::FreeHit, BaseSpeed * 1.05f, 0.88f, EFlyingTrajectory::Linear, 160, 12);
 		break;
 
 	default:
@@ -246,7 +246,7 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::FreeHit, BaseSpeed, 0.55f, EFlyingTrajectory::Linear, 150, 10);
 		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.62f, EFlyingTrajectory::Linear, 150, 10);
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed * 1.08f, 0.72f);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.58f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.90f, 0.38f, EFlyingTrajectory::Linear, 250, 14);
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed, 0.32f);
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.85f);
 		break;

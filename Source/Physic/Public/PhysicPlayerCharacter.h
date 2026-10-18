@@ -55,12 +55,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|Actions")
 	void ActionKickPressed();
 
+	UFUNCTION(BlueprintCallable, Category = "Physic|Actions")
+	void ActionUltimatePressed();
+
 	// GAS GameplayAbility 내부 실행 콜백
 	void ExecuteJumpAbilityInternal();
 	void ExecuteCrouchAbilityInternal();
 	void ExecuteDodgeAbilityInternal();
 	void ExecutePunchAbilityInternal();
 	void ExecuteKickAbilityInternal();
+	void ExecuteUltimateAbilityInternal();
 
 	/** 오판정(약점 불일치) 또는 폭발 시 가드 튕김 경직 부여 (GAS State.Debuff.Stunned 태그 활성화) */
 	void ApplyStunState(float DurationSeconds);
@@ -120,6 +124,7 @@ private:
 	float AttackAnimTimer = 0.0f;
 	float DodgeRemainingTime = 0.0f;
 	float DodgeCooldownTimer = 0.0f;
+	float UltimateCooldownTimer = 0.0f;
 	float StunRemainingTime = 0.0f;
 	float HitStopRemainingTime = 0.0f;
 };

@@ -5,9 +5,10 @@
 
 namespace PhysicGameplayTags
 {
-	// 공격 어빌리티 태그 (Attack Abilities)
+	// 공격 및 필살기 어빌리티 태그 (Attack & Ultimate Abilities)
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Action_Punch);
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Action_Kick);
+	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Action_Ultimate);
 
 	// 이동 및 자세 어빌리티 태그 (Movement & Stance Abilities)
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Ability_Movement_Jump);
@@ -24,5 +25,5 @@ namespace PhysicGameplayTags
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Debuff_Stunned);
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_State_Buff_Fever);
 	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Movement_Dodge);
+	PHYSIC_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(TAG_Cooldown_Action_Ultimate);
 }
-

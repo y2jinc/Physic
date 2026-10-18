@@ -53,31 +53,31 @@ PC 키보드 및 마우스 기준 직관적인 **왼손(자세/고도/회피 어
 | **자세/고도** | `W` / `Space` / `↑` | **점프 (Jump)** | `UGA_PhysicJump` (`Ability.Movement.Jump` / `State.Stance.Jumping`) |
 | **자세/고도** | `S` / `↓` | **숙이기 (Crouch)** | `UGA_PhysicCrouch` (`Ability.Movement.Crouch` / `State.Stance.Crouching`) |
 | **회피** | `Shift` / `A` / `←` | **회피 (Dodge)** | `UGA_PhysicDodge` (`Ability.Movement.Dodge` / `State.Dodging.Invincible`) |
-| **공격 1** | `J` / `Z` / `마우스 좌클릭` | **주먹 (Punch)** | `UGA_PhysicPunch` (`Ability.Action.Punch`) — `[주먹 약점]` 즉시 파편화 분쇄 |
-| **공격 2** | `K` / `X` / `마우스 우클릭` | **발차기 (Kick)** | `UGA_PhysicKick` (`Ability.Action.Kick`) — `[발 약점]` 우측 반사 사출 및 연쇄 폭파 |
+| **공격 1** | `J` / `Z` / `마우스 좌클릭` | **주먹 (Punch)** | `UGA_PhysicPunch` (`Ability.Action.Punch`) — `[주먹 약점]` 즉시 파편화 분쇄 & `[복합 장갑]` 1타 외피 파쇄 |
+| **공격 2** | `K` / `X` / `마우스 우클릭` | **발차기 (Kick)** | `UGA_PhysicKick` (`Ability.Action.Kick`) — `[발 약점]` & `[노출된 코어]` 우측 반사 사출 및 연쇄 폭파 |
+| **필살기** | `Q` / `L` / `마우스 휠클릭` | **충격파 필살기 (Shockwave Ult)** | `UGA_PhysicShockwaveUlt` (`Ability.Action.Ultimate`) — 피버 50% 소모(피버 중 무료), 화면 전체 위협물 일제 반사·분쇄 |
 
-### 3.2 주먹(Punch) vs 발(Kick) 약점 매칭 시스템
+### 3.2 주먹(Punch) vs 발(Kick) 약점 매칭 및 2단 복합 장갑 시스템
 
 날아오는 모든 파괴 가능 오브젝트는 직관적인 **시각적 코드(색상 테두리/재질)**로 약점이 구분됩니다.
 
-| 구분 | 주먹 약점 (Punch Target) | 발차기 약점 (Kick Target) | 파괴 불가 / 위험물 (Hazard) |
-| :--- | :--- | :--- | :--- |
-| **시각적 힌트** | **붉은색/주황색 외곽선** & 깨지기 쉬운 재질 | **푸른색/청록색 외곽선** & 묵직하고 단단한 재질 | **보라색/검은색 경고 이펙트** & 가시/폭탄 외형 |
-| **대표 오브젝트** | 나무 상자, 얼음 덩어리, 유리병, 벽돌, 도자기 | 철제 드럼통, 타이어, 볼링공, 강철 방패, 폭탄통 | 가시 철구, 고압 전류 구체, 레이저 빔 |
-| **정답 타격 시** | **산산조각 파편화(Shatter)**<br/>수많은 물리 조각으로 갈라지며 사방으로 튐 | **물리 반사 사출(Kick Launch)**<br/>강한 임펄스를 받아 우측으로 날아가 뒤의 물체들을 연쇄 폭파 | 타격 불가 — **점프 / 숙이기 / 회피(Dodge)**로 통과해야 함 |
-| **오판정 시 (Mismatch)** | 발로 찰 경우: 불완전 튕김 + `UGE_PhysicStun` 경직 및 콤보 상실 | 주먹으로 칠 경우: **손이 튕겨 나가며 `UGE_PhysicStun` (`State.Debuff.Stunned`) 경직** 발생! | 주먹/발로 건드릴 경우: 즉시 폭발 + `UGE_PhysicDamage` & `UGE_PhysicStun` 적용 |
+| 구분 | 주먹 약점 (`PunchOnly`) | 발차기 약점 (`KickOnly`) | 2단 복합 장갑 보스 (`BossArmored`) | 파괴 불가 / 위험물 (`Hazard`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **시각적 힌트** | **붉은색/주황색 외곽선** & 나무 상자 재질 | **푸른색/청록색 외곽선** & 묵직한 철제 드럼통 | **붉은/황금 외피 + 내부 푸른 코어** | **보라색/검은색 경고 이펙트** & 가시 철퇴 |
+| **정답 타격 시** | **산산조각 파편화(Shatter)**<br/>수많은 물리 조각으로 갈라지며 사방으로 튐 | **물리 반사 사출(Kick Launch)**<br/>강한 임펄스를 받아 우측으로 날아가 뒤의 물체들을 연쇄 폭파 | **1타 주먹(`J`)**: 외피 장갑 파쇄 후 `+235 UU` 넉백 및 푸른 코어 노출<br/>**2타 발차기(`K`)**: 노출된 코어를 특대형 볼링 투사체로 반사 사출! | 일반 타격 불가 — **점프 / 숙이기 / 회피(Dodge)** 또는 **충격파 필살기(`Q`/`L`)**로 격파 |
+| **오판정 시 (Mismatch)** | 발로 찰 경우: 불완전 튕김 + `UGE_PhysicStun` 경직 및 콤보 상실 | 주먹으로 칠 경우: **손이 튕겨 나가며 `UGE_PhysicStun` (`State.Debuff.Stunned`) 경직** 발생! | 외피가 남은 상태에서 발로 찰 경우: 장갑에 튕기며 `UGE_PhysicStun` 경직 발생! | 주먹/발로 건드릴 경우: 즉시 폭발 + `UGE_PhysicDamage` & `UGE_PhysicStun` 적용 |
 
 ---
 
 ## 4. 물리(Physics) 기믹 상세 설계 (`Physic` 코어)
 
-프로젝트의 핵심 정체성인 **2D 물리 연출**을 극대화하기 위해 다음 3가지 물리 시스템을 구현합니다.
+프로젝트의 핵심 정체성인 **2D 물리 연출**을 극대화하기 위해 다음 물리 시스템을 구현합니다.
 
 ```mermaid
 sequenceDiagram
     participant Player as 플레이어 (ASC + Character)
     participant Ability as UGA_PhysicKick
-    participant ObjA as 앞선 물체 (Kick 약점)
+    participant ObjA as 앞선 물체 (Kick 약점 / 장갑 해제 코어)
     participant ObjB as 뒤따르는 물체들 (상/중/하)
     participant Pool as 파편 풀 (Fragment Pool)
 
@@ -85,33 +85,35 @@ sequenceDiagram
     Player->>Ability: TryActivateAbilityByClass(UGA_PhysicKick)
     Ability->>ObjA: 발차기(Kick) 히트 판정 적중!
     Note over Player,ObjA: Hit Stop (0.065초) + 카메라 쉐이크 + GE_FeverGain 적용
-    ObjA->>ObjA: bIsReflected = true<br/>우측 상단(+X, +Z) 강한 Impulse & 회전력 부여
+    ObjA->>ObjA: bIsReflected = true<br/>자세별 탄도(직선/대각선 어퍼킥/공중 급강하 바운스킥) Impulse & 회전력 부여
     ObjA->>ObjB: 고속으로 날아가 뒤따르던 물체들과 물리 충돌!
     ObjB->>Pool: 연쇄 파괴(Chain Shatter) 트리거!
     Pool-->>ObjB: 다수의 2D 물리 파편 스폰 & 사방으로 비산
-    ObjB-->>Player: 연쇄 격파 보너스 점수 + GE_FeverGain 대량 획득
+    ObjB-->>Player: 연쇄 격파 보너스 점수 + GE_FeverGain 대량 획득 + 피치 상승 폭발음
 ```
 
 ### 4.1 2D 물리 평면 구속 (2D Planar Constraint)
 * 언리얼 엔진의 Chaos Physics를 사용하되, 모든 물리 액터(`AFlyingObjectBase`, 파편 액터)의 BodyInstance에 **`Lock Axis: Y축 이동 고정, X/Z축 회전 고정 (Y축 회전만 허용)`**을 강제합니다.
 * 이를 통해 2D 스프라이트들이 3D 깊이(Y축)로 이탈하지 않고 완벽한 2D 평면(X-Z 평면) 위에서 충돌, 반사, 회전을 수행합니다.
 
-### 4.2 주먹 타격 (`UGA_PhysicPunch`): 2D 스프라이트 파편화 (Sprite Shatter & Gibs)
+### 4.2 주먹 타격 (`UGA_PhysicPunch`) & 어퍼컷 파편화 (Sprite Shatter & Uppercut)
 * 주먹 어빌리티로 `[Punch 약점]` 물체를 타격하면 원본 액터는 풀로 반환되고, 즉시 해당 위치에 **4~16개의 조각 스프라이트(Fragments)**가 스폰됩니다.
-* 각 파편은 타격 방향 벡터(`HitDirection`) + 랜덤 퍼짐 각도(`Random Cone`)로 초기 속도와 회전 각속도를 받아 화면 우측 및 상하로 시원하게 튀어 나갑니다.
+* **숙이기(`S`) + 주먹(`J`) 어퍼컷**: 하단 자세에서 주먹 타격 시 파편들이 상단 대각선으로 강하게 솟구쳐 오르는 어퍼컷 물리 궤적을 그립니다.
 * 파편들은 바닥(`Z = 0`)과 통통 튀며(Restitution/Bounciness) 수명이 다하면 `UFragmentPoolSubsystem`으로 자동 회수됩니다.
 
-### 4.3 발차기 타격 (`UGA_PhysicKick`): 물리 반사 사출 & 연쇄 충돌 (Kick Reflection & Chain Hit)
-* 발차기 어빌리티로 `[Kick 약점]` 물체를 타격하면 물체가 즉시 사라지지 않고 날아온 반대 방향(우측 `+X`)으로 강력한 반사 임펄스를 받습니다.
+### 4.3 발차기 타격 (`UGA_PhysicKick`): 자세별 입체 반사 탄도 & 연쇄 충돌 (Stance-Combo Kick Trajectories)
+* 발차기 어빌리티로 `[Kick 약점]` 또는 외피가 깨진 `[BossArmored]` 물체를 타격하면 캐릭터의 현재 자세(Stance)에 따라 3가지 물리 반사 궤적으로 사출됩니다:
+  1. **기본 서서 발차기 (`Standing + K`)**: 수평 직선 강슛으로 해당 고도 레인의 뒤쪽 물체들을 일직선 볼링 스트라이크로 쓸어버립니다.
+  2. **숙여 대각선 어퍼킥 (`Crouching + K`)**: 하단 물체를 우측 상단 대각선(`VZ = +440`)으로 띄워 보내 하단→중단→상단 레인의 뒤쪽 물체들을 대각선으로 관통 격파합니다.
+  3. **공중 급강하 바운스킥 (`Jumping + K`)**: 상단 물체를 바닥을 향해 강하게 내리꽂아(`VZ = -640`) 지면에서 튕겨 오르며 상·중·하 전 고도를 입체적으로 휩씁니다.
 * **연쇄 판정 (Chain Reaction)**:
-  * 발에 차여 날아가는 물체(`bIsReflected = true`)는 속성(주먹/발/위험물)을 불문하고 **부딪히는 모든 뒤쪽 물체를 무조건 파편화 폭파**시킵니다!
-  * 연쇄 격파 시 `1 Chain!`, `2 Chain!`, `3 Chain!` 팝업과 함께 기하급수적인 점수 및 `UGE_PhysicFeverGain`을 통해 피버 어트리뷰트를 대량 획득합니다.
+  * 발에 차여 날아가는 물체(`bIsReflected = true`)는 속성(주먹/발/위험물/복합장갑)을 불문하고 **부딪히는 모든 뒤쪽 물체를 무조건 파편화 폭파**시킵니다!
 
 ---
 
 ## 5. 언리얼 게임플레이 어빌리티 시스템 (GAS) & C++ 아키텍처
 
-캐릭터의 모든 액션(주먹, 발차기, 점프, 숙이기, 회피), 상태 이상(가드 경직, 무적, 피버 타임), 그리고 수치(체력, 피버 게이지)는 **Unreal Gameplay Ability System (`GameplayAbilities`, `GameplayTags`, `GameplayTasks`)** 기반으로 설계 및 구동됩니다.
+캐릭터의 모든 액션(주먹, 발차기, 충격파 필살기, 점프, 숙이기, 회피), 상태 이상(가드 경직, 무적, 피버 타임), 그리고 수치(체력, 피버 게이지)는 **Unreal Gameplay Ability System (`GameplayAbilities`, `GameplayTags`, `GameplayTasks`)** 기반으로 설계 및 구동됩니다.
 
 ```mermaid
 classDiagram
@@ -124,7 +126,7 @@ classDiagram
     }
 
     class UPhysicAbilitySystemComponent {
-        +StartupAbilities 부여 및 관리
+        +StartupAbilities 6종 부여 및 관리
         +GameplayTag 기반 상태/차단 제어
     }
 
@@ -143,28 +145,28 @@ classDiagram
 
     class UGA_PhysicPunch {
         +AbilityTags: Ability.Action.Punch
-        +ActivateAbility()
     }
 
     class UGA_PhysicKick {
         +AbilityTags: Ability.Action.Kick
-        +ActivateAbility()
+    }
+
+    class UGA_PhysicShockwaveUlt {
+        +AbilityTags: Ability.Action.Ultimate
+        +ActivationBlockedTags: Cooldown.Action.Ultimate
     }
 
     class UGA_PhysicJump {
         +AbilityTags: Ability.Movement.Jump
-        +ActivateAbility()
     }
 
     class UGA_PhysicCrouch {
         +AbilityTags: Ability.Movement.Crouch
-        +ActivateAbility()
     }
 
     class UGA_PhysicDodge {
         +AbilityTags: Ability.Movement.Dodge
         +ActivationOwnedTags: State.Dodging.Invincible
-        +ActivateAbility()
     }
 
     APhysicPlayerCharacter *-- UPhysicAbilitySystemComponent
@@ -172,6 +174,7 @@ classDiagram
     UPhysicAbilitySystemComponent --> UPhysicGameplayAbility : Grants & Activates
     UPhysicGameplayAbility <|-- UGA_PhysicPunch
     UPhysicGameplayAbility <|-- UGA_PhysicKick
+    UPhysicGameplayAbility <|-- UGA_PhysicShockwaveUlt
     UPhysicGameplayAbility <|-- UGA_PhysicJump
     UPhysicGameplayAbility <|-- UGA_PhysicCrouch
     UPhysicGameplayAbility <|-- UGA_PhysicDodge
@@ -182,6 +185,7 @@ classDiagram
 1. **Native Gameplay Tags (`PhysicGameplayTags.h / .cpp`)**
    * `Ability.Action.Punch`: 주먹 파편 격파 어빌리티 태그
    * `Ability.Action.Kick`: 발차기 물리 반사 어빌리티 태그
+   * `Ability.Action.Ultimate`: 충격파 필살기 어빌리티 태그
    * `Ability.Movement.Jump`: 상단 도약 점프 어빌리티 태그
    * `Ability.Movement.Crouch`: 하단 숙이기 어빌리티 태그
    * `Ability.Movement.Dodge`: 백스텝 회피 어빌리티 태그
@@ -189,22 +193,23 @@ classDiagram
    * `State.Dodging.Invincible`: 회피 중 무적(I-Frame) 판정 태그
    * `State.Debuff.Stunned`: 약점 불일치(Mismatch) 또는 위험물 폭발 시 부여되는 가드 경직 디버프 태그 (모든 공격·이동 어빌리티의 `ActivationBlockedTags`로 등록되어 경직 중 행동 자동 차단)
    * `State.Buff.Fever`: 피버 타임(7초간 만능 타격) 활성 버프 태그
-   * `Cooldown.Movement.Dodge`: 회피 재사용 대기시간 태그
+   * `Cooldown.Movement.Dodge` / `Cooldown.Action.Ultimate`: 회피 및 충격파 필살기 재사용 대기시간 태그
 
 2. **Attribute Set (`UPhysicAttributeSet`)**
    * `Health` / `MaxHealth`: 플레이어 현재 체력 및 최대 체력 (`0 ~ 5`)
    * `FeverGauge` / `MaxFeverGauge`: 피버 게이지 (`0.0 ~ 100.0`). `100.0` 도달 시 자동으로 `UGE_PhysicFeverState`를 발동하여 `State.Buff.Fever` 태그 부여.
 
-3. **Gameplay Abilities (`UPhysicGameplayAbility` 파생 클래스)**
+3. **Gameplay Abilities (`UPhysicGameplayAbility` 파생 클래스 6종)**
    * `UGA_PhysicPunch`: `State.Debuff.Stunned`가 없을 때 발동. 전방 스윗스팟 내 오브젝트에 `EAttackType::Punch` 판정 수행.
    * `UGA_PhysicKick`: `State.Debuff.Stunned`가 없을 때 발동. 전방 스윗스팟 내 오브젝트에 `EAttackType::Kick` 반사 판정 수행.
+   * `UGA_PhysicShockwaveUlt`: 피버 게이지 50% 이상(또는 `State.Buff.Fever` 활성 중 무료)일 때 발동 가능. 화면 내 모든 비행 물체를 일제히 반사 사출 및 파편 폭파시키는 광역 충격파 어빌리티.
    * `UGA_PhysicJump`: 지상에서 발동 시 상단(`High`) 고도로 도약하며 `State.Stance.Jumping` 태그 부여.
    * `UGA_PhysicCrouch`: 발동 시 `State.Stance.Crouching` 태그 부여 및 하단(`Low`) 자세 전환(공중에서는 급강하 Fast Fall 수행).
    * `UGA_PhysicDodge`: `Cooldown.Movement.Dodge`가 없을 때 발동. `0.36초`간 `State.Dodging.Invincible` 태그를 부여하고 후방 백스텝 수행.
 
-4. **Gameplay Effects (`UGameplayEffect` 파생 클래스)**
+4. **Gameplay Effects (`UGameplayEffect` 파생 클래스 4종)**
    * `UGE_PhysicDamage`: 피격 시 `Health` 어트리뷰트를 차감하는 Instant GameplayEffect.
-   * `UGE_PhysicFeverGain`: 타격 적중, 볼링 연쇄 격파, 저스트 회피 시 `FeverGauge` 어트리뷰트를 증가시키는 Instant GameplayEffect.
+   * `UGE_PhysicFeverGain`: 타격 적중, 볼링 연쇄 격파, 저스트 회피, 필살기 소모 시 `FeverGauge` 어트리뷰트를 증감시키는 Instant GameplayEffect.
    * `UGE_PhysicStun`: 오판정(약점 불일치) 또는 위험물 타격 시 `State.Debuff.Stunned` 태그를 부여하는 Duration GameplayEffect.
    * `UGE_PhysicFeverState`: 피버 모드 돌입 시 `State.Buff.Fever` 태그를 7초간 부여하는 Duration GameplayEffect.
 
@@ -212,12 +217,13 @@ classDiagram
 
 | 클래스명 | 부모 클래스 | 주요 역할 |
 | :--- | :--- | :--- |
-| `UPhysicAbilitySystemComponent` | `UAbilitySystemComponent` | 캐릭터 어빌리티 부여·활성화, GameplayEffect 적용, GameplayTag 상태 관리 |
+| `UPhysicAbilitySystemComponent` | `UAbilitySystemComponent` | 캐릭터 어빌리티 6종 부여·활성화, GameplayEffect 적용, GameplayTag 상태 관리 |
 | `UPhysicAttributeSet` | `UAttributeSet` | `Health`, `MaxHealth`, `FeverGauge`, `MaxFeverGauge` 어트리뷰트 및 클램핑/피버 트리거 관리 |
-| `UPhysicGameplayAbility` 외 5종 | `UGameplayAbility` | `UGA_PhysicPunch`, `UGA_PhysicKick`, `UGA_PhysicJump`, `UGA_PhysicCrouch`, `UGA_PhysicDodge` 구현 |
-| `UGE_PhysicDamage` 외 3종 | `UGameplayEffect` | 데미지, 피버 충전, 가드 경직(`Stun`), 피버 버프(`Fever`) 이펙트 정의 |
+| `UPhysicGameplayAbility` 외 6종 | `UGameplayAbility` | `UGA_PhysicPunch`, `UGA_PhysicKick`, `UGA_PhysicShockwaveUlt`, `UGA_PhysicJump`, `UGA_PhysicCrouch`, `UGA_PhysicDodge` 구현 |
+| `UGE_PhysicDamage` 외 3종 | `UGameplayEffect` | 데미지, 피버 증감, 가드 경직(`Stun`), 피버 버프(`Fever`) 이펙트 정의 |
+| `UPhysicAudioSynth` | `UObject` | `USoundWaveProcedural` 기반 16-bit PCM 실시간 아케이드 타격음·연쇄 폭발음(콤보 피치 상승)·효과음 합성기 |
 | `APhysicPlayerCharacter` | `APaperCharacter`, `IAbilitySystemInterface` | 입력을 GAS 어빌리티 발동으로 라우팅, 2D 고도 물리 및 플립북 애니메이션 동기화 |
-| `AFlyingObjectBase` | `AActor` | 날아오는 물건 베이스 클래스. 이동 궤적(직선/포물선/바운스) 업데이트 및 피격 시 파편화/반사 물리 전환 |
+| `AFlyingObjectBase` | `AActor` | 날아오는 물건 베이스 클래스. 이동 궤적, 2단 복합 장갑(`BossArmored`), 자세별 반사 탄도 및 연쇄 폭발 처리 |
 | `APhysicFragmentActor` | `AActor` | 물건이 깨질 때 생성되는 개별 파편 액터. 2D 물리 충돌 및 수명 후 풀 복귀 |
 | `UFragmentPoolSubsystem` | `UWorldSubsystem` | 파편 액터를 사전 생성해 재활용하는 오브젝트 풀링 서브시스템 |
 | `AObjectWaveSpawner` | `AActor` | 우측 상/중/하 스폰 포인트에서 `UDataTable` 또는 프로시저럴 패턴에 맞춰 물건들을 스폰하는 매니저 |
@@ -225,24 +231,28 @@ classDiagram
 
 ---
 
-## 6. 타격감(Game Feel) & UI/UX 설계
+## 6. 타격감(Game Feel), 프로시저럴 사운드 & UI/UX 설계
 
 1. **히트스톱 (Hit Stop / Freeze Frame)**
-   * 주먹/발 어빌리티 적중 순간 `0.04초 ~ 0.07초` 동안 `CustomTimeDilation`을 낮춰 묵직한 타격 임팩트 전달.
+   * 주먹/발/필살기 어빌리티 적중 순간 `0.04초 ~ 0.09초` 동안 `CustomTimeDilation`을 낮춰 묵직한 타격 임팩트 전달.
 2. **카메라 쉐이크 & 줌 펀치 (Camera Shake & Ortho Width Pulse)**
    * 주먹/발차기 & 연쇄 충돌 시 트라우마 기반 카메라 흔들림과 직교 카메라(`BaseOrthoWidth = 1460`) 줌 펀치 효과 제공.
-3. **판정 등급 & GAS 피버(Fever) 모드**
+3. **프로시저럴 아케이드 사운드 합성기 (`UPhysicAudioSynth`)**
+   * 외부 오디오 에셋 없이 C++에서 16-bit PCM 파형(사인파 주파수 스윕, 사각파 하모닉스, 화이트 노이즈 버스트, 아르페지오 코드)을 실시간 합성하여 재생합니다.
+   * 특히 볼링 연쇄 폭발(`ChainExplosion`) 시 연쇄 횟수(`1 Chain` -> `2 Chain` -> `3 Chain`...)가 올라갈수록 사운드 피치(Pitch)가 반음씩 상승하여 극적인 쾌감을 제공합니다.
+4. **판정 등급 & GAS 피버(Fever) 모드**
    * 타격 타이밍 거리별로 `PERFECT!` / `GREAT!` / `GOOD!` 판정 표시.
    * `UPhysicAttributeSet::FeverGauge`가 100% 차오르면 `State.Buff.Fever` GameplayTag가 활성화되며 7초간 모든 물체가 황금빛 `[FreeHit]` 상태로 전환됩니다.
-   * HUD 하단에 현재 캐릭터에게 활성화된 **GAS Gameplay Tags** 및 어트리뷰트 상태가 실시간으로 표시됩니다.
+   * HUD 좌측 상단에 현재 캐릭터에게 활성화된 **GAS Gameplay Tags** 및 어트리뷰트 상태가 실시간으로 표시됩니다.
 
 ---
 
-## 7. MVP 개발 마일스톤 (Development Roadmap)
+## 7. 개발 마일스톤 (Development Roadmap)
 
-| 단계 | 목표 | 세부 구현 항목 |
-| :---: | :--- | :--- |
-| **Phase 1** | **기초 프로젝트 & 캐릭터/카메라 프로토타입** | • UE5 C++ 프로젝트 생성 (`Paper2D`, `GameplayAbilities` 플러그인 활성화)<br/>• 2D 직교(Orthographic) 사이드뷰 카메라 및 바닥/배경 스크롤 구성<br/>• `APhysicPlayerCharacter` 확대 스케일 및 상·중·하 반응형 타격 조준점 구현 |
-| **Phase 2** | **GAS 어빌리티 & 약점 매칭 시스템** | • `UPhysicAbilitySystemComponent`, `UPhysicAttributeSet`, Native Gameplay Tags 구현<br/>• `UGA_PhysicPunch`, `UGA_PhysicKick`, `UGA_PhysicJump`, `UGA_PhysicCrouch`, `UGA_PhysicDodge` 및 `UGameplayEffect` 4종 구현 |
-| **Phase 3** | **핵심 물리(Physics) 기믹 구현** | • **주먹 격파**: 파편 오브젝트 풀(`UFragmentPoolSubsystem`) 및 2D 물리 파편 비산 구현<br/>• **발차기 반사**: 물리 임펄스 사출 및 뒤쪽 오브젝트 **연쇄 충돌(Chain Hit)** 구현<br/>• 직선 / 포물선 / 바운스 궤적 오브젝트 구현 |
-| **Phase 4** | **타격감(Juice) & UI/게임 루프 완성** | • 히트스톱, 카메라 쉐이크, 타격 이펙트 연동<br/>• GAS 어트리뷰트(HP/Fever) 및 활성 GameplayTag 연동 UMG HUD 구현<br/>• DataTable 및 프로시저럴 웨이브 난이도 밸런싱 |
+| 단계 | 목표 | 세부 구현 항목 | 상태 |
+| :---: | :--- | :--- | :---: |
+| **Phase 1** | **기초 프로젝트 & 캐릭터/카메라 프로토타입** | • UE5 C++ 프로젝트 생성 (`Paper2D`, `GameplayAbilities` 플러그인 활성화)<br/>• 2D 직교(Orthographic) 사이드뷰 카메라 및 바닥/배경 스크롤 구성<br/>• `APhysicPlayerCharacter` 확대 스케일 및 상·중·하 반응형 타격 조준점 구현 | **완료** |
+| **Phase 2** | **GAS 어빌리티 & 약점 매칭 시스템** | • `UPhysicAbilitySystemComponent`, `UPhysicAttributeSet`, Native Gameplay Tags 구현<br/>• `UGA_PhysicPunch`, `UGA_PhysicKick`, `UGA_PhysicJump`, `UGA_PhysicCrouch`, `UGA_PhysicDodge` 및 `UGameplayEffect` 4종 구현 | **완료** |
+| **Phase 3** | **핵심 물리(Physics) 기믹 구현** | • **주먹 격파**: 파편 오브젝트 풀(`UFragmentPoolSubsystem`) 및 2D 물리 파편 비산 구현<br/>• **발차기 반사**: 물리 임펄스 사출 및 뒤쪽 오브젝트 **연쇄 충돌(Chain Hit)** 구현<br/>• 직선 / 포물선 / 바운스 궤적 오브젝트 구현 | **완료** |
+| **Phase 4** | **타격감(Juice) & UI/게임 루프 완성** | • 히트스톱, 카메라 쉐이크, 타격 이펙트 연동<br/>• GAS 어트리뷰트(HP/Fever) 및 활성 GameplayTag 연동 UMG HUD 구현<br/>• DataTable 및 프로시저럴 웨이브 난이도 밸런싱 | **완료** |
+| **Phase 5** | **심화 액션 & 프로시저럴 사운드 확장** | • **GAS 충격파 필살기(`UGA_PhysicShockwaveUlt`)**: `[Q]`/`[L]`/휠클릭으로 화면 전체 위협 일제 반사·폭파<br/>• **자세 연계 입체 탄도**: 숙여 대각선 어퍼킥(`S+K`), 공중 급강하 바운스킥(`W+K`), 어퍼컷 파편(`S+J`)<br/>• **2단 복합 장갑 보스(`BossArmored`)**: 1타 주먹 외피 파쇄 -> 2타 발차기 코어 반사<br/>• **16-bit PCM 프로시저럴 사운드(`UPhysicAudioSynth`)**: 타격음 및 연쇄 피치 상승 폭발음 | **완료** |

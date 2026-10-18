@@ -131,8 +131,8 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	CreateStyledText(
 		BottomVBox,
 		TEXT("ControlsHintText"),
-		FText::FromString(TEXT("[J / Z / 좌클릭] 주먹(빨간 상자 분쇄)   |   [K / X / 우클릭] 발차기(파란 드럼통 볼링 반사!)   |   [W / Space] 점프(상단)   |   [S / Down] 숙이기(하단)   |   [Shift / A] 회피")),
-		12,
+		FText::FromString(TEXT("[J/Z/좌클릭] 주먹(빨간상자·보스외피 격파)  |  [K/X/우클릭] 발차기(파란드럼통·노출코어 볼링반사!)  |  [Q/L/휠클릭] 충격파 필살기(피버 50%)  |  [W/Space] 점프  |  [S] 숙이기  |  [Shift/A] 회피")),
+		11,
 		FLinearColor(0.75f, 0.84f, 0.96f, 1.0f)
 	);
 

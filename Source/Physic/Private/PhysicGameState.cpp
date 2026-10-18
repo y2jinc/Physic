@@ -2,6 +2,7 @@
 #include "PhysicPlayerCharacter.h"
 #include "PhysicAbilitySystemComponent.h"
 #include "PhysicAttributeSet.h"
+#include "PhysicAudioSynth.h"
 #include "Kismet/GameplayStatics.h"
 
 APhysicGameState::APhysicGameState()
@@ -200,6 +201,13 @@ void APhysicGameState::RegisterMismatchPenalty(EAttackType UsedAttack, EObjectWe
 			FLinearColor(1.0f, 0.42f, 0.15f, 1.0f),
 			1.4f);
 	}
+	else if (TargetWeakness == EObjectWeakness::BossArmored && UsedAttack == EAttackType::Kick)
+	{
+		ShowFeedbackBanner(
+			FText::FromString(TEXT("🛡️ 복합 장갑 튕김! 먼저 주먹[J]으로 장갑을 깬 뒤 발차기[K]를 날리세요!")),
+			FLinearColor(1.0f, 0.42f, 0.15f, 1.0f),
+			1.5f);
+	}
 
 	OnStateChanged.Broadcast();
 }
@@ -256,7 +264,7 @@ bool APhysicGameState::ApplyPlayerDamage(int32 DamageAmount, const FText& HitRea
 
 void APhysicGameState::AddFeverGauge(float Amount)
 {
-	if (bIsGameOver || bIsFeverActive)
+	if (bIsGameOver || (bIsFeverActive && Amount > 0.0f))
 	{
 		return;
 	}
@@ -281,16 +289,18 @@ void APhysicGameState::AddFeverGauge(float Amount)
 		FeverGauge = FMath::Clamp(FeverGauge + Amount, 0.0f, 100.0f);
 	}
 
-	if (FeverGauge >= 100.0f)
+	if (!bIsFeverActive && FeverGauge >= 100.0f)
 	{
 		bIsFeverActive = true;
 		FeverRemainingTime = FeverTotalDuration;
+		UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::FeverStart);
 		ShowFeedbackBanner(
 			FText::FromString(TEXT("🌟 FEVER TIME 발동!! 모든 물건 만능 격파 & 점수 2배! 🌟")),
 			FLinearColor(1.0f, 0.88f, 0.12f, 1.0f),
 			2.0f);
 		OnFeverModeChanged.Broadcast(true);
 	}
+	OnStateChanged.Broadcast();
 }
 
 void APhysicGameState::ShowFeedbackBanner(const FText& Message, const FLinearColor& Color, float Duration)
