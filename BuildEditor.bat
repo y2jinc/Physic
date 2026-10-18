@@ -11,3 +11,4 @@ if %ERRORLEVEL% NEQ 0 (
 )
 echo [SUCCESS] PhysicEditor Win64 Development build completed!
 endlocal
+

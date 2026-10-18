@@ -134,18 +134,18 @@ namespace PhysicConstants
 	/** 지면(바닥) Z 높이 */
 	constexpr float GroundFloorZ = 0.0f;
 
-	/** 각 고도별 Z 좌표 (XZ 2D 평면) */
+	/** 각 고도별 Z 좌표 (XZ 2D 평면 - 확대된 캐릭터의 하단/가슴/점프 높이와 1:1 매칭) */
 	inline float GetLaneHeightZ(EFlightLane Lane)
 	{
 		switch (Lane)
 		{
 		case EFlightLane::High:
-			return 245.0f;
+			return 290.0f;
 		case EFlightLane::Mid:
-			return 135.0f;
+			return 175.0f;
 		case EFlightLane::Low:
 		default:
-			return 52.0f;
+			return 65.0f;
 		}
 	}
 

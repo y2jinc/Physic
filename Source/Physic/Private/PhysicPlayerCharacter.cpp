@@ -33,18 +33,18 @@ APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectI
 	{
 		FlipbookComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		FlipbookComp->SetCastShadow(false);
-		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, 10.0f));
+		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
 	}
 
 	StanceAuraSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("StanceAuraSprite"));
 	StanceAuraSprite->SetupAttachment(GetCapsuleComponent());
-	StanceAuraSprite->SetRelativeLocation(FVector(0.0f, 3.0f, 10.0f));
+	StanceAuraSprite->SetRelativeLocation(FVector(0.0f, 3.0f, 52.0f));
 	StanceAuraSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	StanceAuraSprite->SetCastShadow(false);
 
 	AttackSlashSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("AttackSlashSprite"));
 	AttackSlashSprite->SetupAttachment(GetCapsuleComponent());
-	AttackSlashSprite->SetRelativeLocation(FVector(74.0f, -5.0f, 16.0f));
+	AttackSlashSprite->SetRelativeLocation(FVector(110.0f, -5.0f, 95.0f));
 	AttackSlashSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttackSlashSprite->SetCastShadow(false);
 	AttackSlashSprite->SetVisibility(false);
@@ -56,7 +56,7 @@ void APhysicPlayerCharacter::BeginPlay()
 
 	if (StanceAuraSprite)
 	{
-		StanceAuraSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(66.0f));
+		StanceAuraSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(95.0f));
 		StanceAuraSprite->SetVisibility(false);
 	}
 
@@ -135,8 +135,8 @@ void APhysicPlayerCharacter::ActionJumpPressed()
 	{
 		bIsInAir = true;
 		bWantsCrouch = false;
-		// 상단(High Lane = 245.f) 고도에 정확히 도달하는 점프 초기 속도
-		VerticalVelocityZ = 940.0f;
+		// 상단(High Lane = 290.f) 고도에 정확히 주먹/발이 닿는 점프 초기 속도
+		VerticalVelocityZ = 1040.0f;
 		CurrentStance = ECharacterStance::Jumping;
 		UpdateCharacterFlipbookVisuals();
 	}
@@ -153,7 +153,7 @@ void APhysicPlayerCharacter::ActionCrouchPressed()
 	if (bIsInAir)
 	{
 		// 공중에서 S/아래 키 입력 시 고속 급강하(Fast Fall)!
-		VerticalVelocityZ = FMath::Min(VerticalVelocityZ, -1350.0f);
+		VerticalVelocityZ = FMath::Min(VerticalVelocityZ, -1550.0f);
 	}
 	else
 	{
@@ -258,7 +258,7 @@ void APhysicPlayerCharacter::TriggerHitFeedback(float HitStopDuration, float Sha
 
 EFlightLane APhysicPlayerCharacter::GetActiveAttackLane() const
 {
-	if (bIsInAir || CurrentHeightZ > 140.0f)
+	if (bIsInAir || CurrentHeightZ > 120.0f)
 	{
 		return EFlightLane::High;
 	}
@@ -273,21 +273,21 @@ void APhysicPlayerCharacter::GetBodyVerticalBounds(float& OutBottomZ, float& Out
 {
 	if (CurrentStance == ECharacterStance::Crouching)
 	{
-		// 숙이기 상태: 하단(Low)만 차지하므로 상단(High) 및 중단(Mid) 물체를 안전하게 흘려보냄
-		OutBottomZ = CurrentHeightZ - 25.0f;
-		OutTopZ = CurrentHeightZ + 38.0f;
+		// 숙이기 상태: 하단(Low=65)만 차지하므로 상단(High=290) 및 중단(Mid=175) 물체를 안전하게 흘려보냄
+		OutBottomZ = 10.0f;
+		OutTopZ = 115.0f;
 	}
 	else if (bIsInAir)
 	{
-		// 점프 상태: 하단(Low) 물체를 뛰어넘음
-		OutBottomZ = CurrentHeightZ - 18.0f;
-		OutTopZ = CurrentHeightZ + 95.0f;
+		// 점프 상태: 하단(Low=65) 물체를 뛰어넘음
+		OutBottomZ = CurrentHeightZ + 35.0f;
+		OutTopZ = CurrentHeightZ + 165.0f;
 	}
 	else
 	{
-		// 기본 서 있는 상태: 하단(Low) 및 중단(Mid) 영역 차지, 상단(High=245)은 머리 위로 지나감
-		OutBottomZ = CurrentHeightZ - 25.0f;
-		OutTopZ = CurrentHeightZ + 125.0f;
+		// 기본 서 있는 상태: 하단(Low=65) 및 중단(Mid=175) 영역 차지, 상단(High=290)은 머리 위로 지나감
+		OutBottomZ = 10.0f;
+		OutTopZ = 215.0f;
 	}
 }
 
@@ -317,18 +317,17 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 		const FVector ObjLoc = Obj->GetActorLocation();
 		const float DeltaX = ObjLoc.X - PlayerLoc.X;
 
-		// 전방 타격 판정 구간: 캐릭터 약간 뒤(-70cm) ~ 전방(+255cm)
-		if (DeltaX < -70.0f || DeltaX > 255.0f)
+		// 전방 타격 판정 구간: 캐릭터 약간 뒤(-85cm) ~ 전방(+285cm)
+		if (DeltaX < -85.0f || DeltaX > 285.0f)
 		{
 			continue;
 		}
 
 		// 고도(상·중·하) 일치 여부 또는 Z 거리 허용 오차 검사
-		// 기본 서 있는 상태에서도 중단/하단 근접 물체를 쾌적하게 타격할 수 있도록 관대한 판정 적용
 		const EFlightLane ObjLane = Obj->GetCurrentFlightLane();
 		const float VerticalDiff = FMath::Abs(ObjLoc.Z - TargetLaneCenterZ);
 		const bool bLaneMatches = (ObjLane == PlayerAttackLane)
-			|| (VerticalDiff <= 98.0f)
+			|| (VerticalDiff <= 110.0f)
 			|| (!bIsInAir && !bWantsCrouch && (ObjLane == EFlightLane::Mid || ObjLane == EFlightLane::Low));
 
 		if (!bLaneMatches)
@@ -336,7 +335,7 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 			continue;
 		}
 
-		const float AbsDistX = FMath::Abs(DeltaX - 75.0f);
+		const float AbsDistX = FMath::Abs(DeltaX - 115.0f);
 		if (AbsDistX < BestDistX)
 		{
 			BestDistX = AbsDistX;
@@ -347,11 +346,11 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 	if (BestTarget)
 	{
 		EHitJudgement Judgement = EHitJudgement::Good;
-		if (BestDistX <= 52.0f)
+		if (BestDistX <= 60.0f)
 		{
 			Judgement = EHitJudgement::Perfect;
 		}
-		else if (BestDistX <= 105.0f)
+		else if (BestDistX <= 120.0f)
 		{
 			Judgement = EHitJudgement::Great;
 		}
@@ -483,11 +482,17 @@ void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
 	const float TargetX = IsDodgingInvincible() ? PhysicConstants::PlayerDodgeX : PhysicConstants::PlayerRunnerX;
 	const float NewX = FMath::FInterpTo(GetActorLocation().X, TargetX, DeltaTime, 18.0f);
 
-	// 공격 슬래시 이펙트 위치 보정 (숙이기/기본/점프)
+	if (UPaperFlipbookComponent* FlipbookComp = GetSprite())
+	{
+		const float SpriteRelZ = (CurrentStance == ECharacterStance::Crouching) ? 28.0f : 52.0f;
+		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, SpriteRelZ));
+	}
+
+	// 공격 슬래시 이펙트 위치 보정 (숙이기=하단 Low / 기본=중단 Mid / 점프=상단 High)
 	if (AttackSlashSprite && bIsAttacking)
 	{
-		const float SlashZ = (CurrentStance == ECharacterStance::Crouching) ? -14.0f : 26.0f;
-		AttackSlashSprite->SetRelativeLocation(FVector(78.0f, -5.0f, SlashZ));
+		const float SlashZ = (CurrentStance == ECharacterStance::Crouching) ? 12.0f : 98.0f;
+		AttackSlashSprite->SetRelativeLocation(FVector(115.0f, -5.0f, SlashZ));
 	}
 
 	SetActorLocation(FVector(NewX, 0.0f, CurrentHeightZ));

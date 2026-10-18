@@ -2,10 +2,12 @@
 #include "PhysicTypes.h"
 #include "PhysicSpriteFactory.h"
 #include "PhysicGameState.h"
+#include "PhysicPlayerCharacter.h"
 #include "Components/BoxComponent.h"
 #include "PaperSpriteComponent.h"
 #include "PaperSprite.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 
 APhysicStageScenery::APhysicStageScenery()
 {
@@ -17,14 +19,6 @@ APhysicStageScenery::APhysicStageScenery()
 	SolidGroundCollision->InitBoxExtent(FVector(3000.0f, 400.0f, 50.0f));
 	SolidGroundCollision->SetRelativeLocation(FVector(0.0f, 0.0f, -50.0f));
 	SolidGroundCollision->SetCollisionProfileName(TEXT("BlockAll"));
-
-	// 플레이어 전방 Sweet Spot 타격 링 마커
-	HitZoneRingSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("HitZoneRingSprite"));
-	HitZoneRingSprite->SetupAttachment(SolidGroundCollision);
-	HitZoneRingSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	// Z 오프셋은 Root(-50)를 감안하여 월드 Z = 135(Mid 레인) 근처에 배치
-	HitZoneRingSprite->SetRelativeLocation(FVector(PhysicConstants::PlayerRunnerX + 98.0f, 5.0f, 185.0f));
-	HitZoneRingSprite->SetRelativeScale3D(FVector(1.8f, 1.0f, 3.2f));
 }
 
 void APhysicStageScenery::BeginPlay()
@@ -47,13 +41,7 @@ void APhysicStageScenery::BeginPlay()
 		FColor(32, 39, 58, 255),
 		true
 	);
-	UPaperSprite* RingSprite = UPhysicSpriteFactory::GetAuraRingSprite(54.0f);
-
-	if (RingSprite)
-	{
-		HitZoneRingSprite->SetSprite(RingSprite);
-		HitZoneRingSprite->SetSpriteColor(FLinearColor(0.25f, 0.95f, 1.0f, 0.55f));
-	}
+	UPaperSprite* ReticleSprite = UPhysicSpriteFactory::GetAuraRingSprite(44.0f);
 
 	// 1. 원경 네온 스카이라인 빌딩 패럴랙스 레이어 (Y = +45, 카메라에서 먼 쪽)
 	const int32 NumBuildings = 10;
@@ -65,35 +53,47 @@ void APhysicStageScenery::BeginPlay()
 		BuildingComp->SetSprite(BgPanelSprite);
 
 		const float PosX = -1400.0f + Index * BuildingSpacing;
-		const float ScaleZ = 4.5f + (Index % 3) * 1.4f;
+		const float ScaleZ = 5.0f + (Index % 3) * 1.6f;
 		BuildingComp->SetRelativeLocation(FVector(PosX, 45.0f, 50.0f + ScaleZ * 28.0f));
 		BuildingComp->SetRelativeScale3D(FVector(3.2f, 1.0f, ScaleZ));
-		BuildingComp->SetSpriteColor(FLinearColor(0.16f, 0.20f, 0.34f, 0.85f));
+		BuildingComp->SetSpriteColor(FLinearColor(0.14f, 0.18f, 0.30f, 0.85f));
 		BuildingComp->RegisterComponent();
 		ParallaxBuildings.Add(BuildingComp);
 	}
 
-	// 2. 상·중·하 3단 고도(High=245, Mid=135, Low=52) 가이드 라인 스트립 (Y = +25)
+	// 2. 상·중·하 3단 고도(Low=65, Mid=175, High=290) 가이드 라인 & 전방 타격 조준점(Reticle)
 	const EFlightLane Lanes[3] = { EFlightLane::Low, EFlightLane::Mid, EFlightLane::High };
 	const FLinearColor LaneColors[3] = {
-		FLinearColor(0.2f, 0.85f, 1.0f, 0.16f),
-		FLinearColor(1.0f, 0.85f, 0.25f, 0.20f),
-		FLinearColor(1.0f, 0.35f, 0.55f, 0.16f)
+		FLinearColor(0.20f, 0.90f, 1.0f, 0.24f), // 하단 (Low - 청록)
+		FLinearColor(1.0f, 0.88f, 0.25f, 0.28f), // 중단 (Mid - 골드)
+		FLinearColor(1.0f, 0.38f, 0.60f, 0.24f)  // 상단 (High - 핑크/마젠타)
 	};
 
 	for (int32 LaneIdx = 0; LaneIdx < 3; ++LaneIdx)
 	{
+		const float WorldLaneZ = PhysicConstants::GetLaneHeightZ(Lanes[LaneIdx]);
+
+		// 가로 고도 가이드 라인
 		UPaperSpriteComponent* StripComp = NewObject<UPaperSpriteComponent>(this);
 		StripComp->SetupAttachment(SolidGroundCollision);
 		StripComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		StripComp->SetSprite(BgPanelSprite);
-
-		const float WorldLaneZ = PhysicConstants::GetLaneHeightZ(Lanes[LaneIdx]);
 		StripComp->SetRelativeLocation(FVector(150.0f, 25.0f, WorldLaneZ + 50.0f));
-		StripComp->SetRelativeScale3D(FVector(32.0f, 1.0f, 0.06f));
+		StripComp->SetRelativeScale3D(FVector(34.0f, 1.0f, 0.07f));
 		StripComp->SetSpriteColor(LaneColors[LaneIdx]);
 		StripComp->RegisterComponent();
 		LaneGuideStrips.Add(StripComp);
+
+		// 캐릭터 주먹/발이 닿는 전방 타격 스윗스팟 조준점 (PlayerRunnerX + 115)
+		UPaperSpriteComponent* ReticleComp = NewObject<UPaperSpriteComponent>(this);
+		ReticleComp->SetupAttachment(SolidGroundCollision);
+		ReticleComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ReticleComp->SetSprite(ReticleSprite);
+		ReticleComp->SetRelativeLocation(FVector(PhysicConstants::PlayerRunnerX + 115.0f, 4.0f, WorldLaneZ + 50.0f));
+		ReticleComp->SetRelativeScale3D(FVector(0.35f, 1.0f, 0.35f));
+		ReticleComp->SetSpriteColor(FLinearColor(1.0f, 1.0f, 1.0f, 0.20f));
+		ReticleComp->RegisterComponent();
+		LaneTargetReticles.Add(ReticleComp);
 	}
 
 	// 3. 우->좌 고속 스크롤되는 바닥 타일 (Y = +10)
@@ -164,13 +164,33 @@ void APhysicStageScenery::Tick(float DeltaTime)
 		}
 	}
 
-	// 타격 판정 존(Hit Zone) 호흡 펄스 연출
-	if (HitZoneRingSprite)
+	// 플레이어의 현재 자세(점프=High, 서기=Mid, 숙이기=Low)에 해당하는 타격 조준점만 선명하게 점등!
+	APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	const EFlightLane ActiveLane = PlayerChar ? PlayerChar->GetActiveAttackLane() : EFlightLane::Mid;
+	const EFlightLane Lanes[3] = { EFlightLane::Low, EFlightLane::Mid, EFlightLane::High };
+
+	for (int32 LaneIdx = 0; LaneIdx < LaneTargetReticles.Num() && LaneIdx < 3; ++LaneIdx)
 	{
-		const float ScaleWave = 1.0f + 0.08f * FMath::Sin(PulseAccum * 8.0f);
-		HitZoneRingSprite->SetRelativeScale3D(FVector(1.8f * ScaleWave, 1.0f, 3.2f));
-		HitZoneRingSprite->SetSpriteColor(bFever
-			? FLinearColor(1.0f, 0.85f, 0.15f, 0.75f)
-			: FLinearColor(0.25f, 0.95f, 1.0f, 0.50f));
+		UPaperSpriteComponent* Reticle = LaneTargetReticles[LaneIdx];
+		if (!Reticle)
+		{
+			continue;
+		}
+
+		const bool bIsActiveTarget = (Lanes[LaneIdx] == ActiveLane);
+		if (bIsActiveTarget)
+		{
+			const float Pulse = 0.95f + 0.08f * FMath::Sin(PulseAccum * 9.0f);
+			Reticle->SetRelativeScale3D(FVector(Pulse, 1.0f, Pulse));
+			Reticle->SetSpriteColor(bFever
+				? FLinearColor(1.0f, 0.88f, 0.15f, 0.92f)
+				: FLinearColor(0.30f, 1.0f, 0.85f, 0.88f));
+		}
+		else
+		{
+			// 비활성 고도는 아주 작은 점으로만 위치를 안내하여 시야 방해 제거
+			Reticle->SetRelativeScale3D(FVector(0.28f, 1.0f, 0.28f));
+			Reticle->SetSpriteColor(FLinearColor(0.65f, 0.75f, 0.90f, 0.20f));
+		}
 	}
 }

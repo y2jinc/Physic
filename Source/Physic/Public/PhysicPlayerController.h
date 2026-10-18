@@ -46,8 +46,8 @@ protected:
 	TObjectPtr<ACameraActor> SideViewCamera;
 
 private:
-	FVector BaseCameraLocation = FVector(120.0f, -1100.0f, 165.0f);
-	float BaseOrthoWidth = 1920.0f;
+	FVector BaseCameraLocation = FVector(60.0f, -1100.0f, 185.0f);
+	float BaseOrthoWidth = 1460.0f;
 	float CurrentShakeTrauma = 0.0f;
 	float CurrentZoomPunch = 0.0f;
 };

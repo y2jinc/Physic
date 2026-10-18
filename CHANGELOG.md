@@ -4,6 +4,12 @@
 
 ## [2026-10-18]
 
+### Changed
+- **캐릭터 가시성 확대 및 상·중·하 3단 타격 조준점(Reticle) 직관화 (`PhysicTypes.h`, `PhysicSpriteFactory.cpp`, `PhysicPlayerCharacter.cpp`, `PhysicStageScenery.cpp`, `PhysicPlayerController.h`)**:
+  - 캐릭터 스프라이트 크기를 `128x128`에서 `230x230 UU`로 대폭 확대하고 2D 직교 카메라 폭(`BaseOrthoWidth`)을 `1920`에서 `1460`으로 줌인하여 화면 내 캐릭터와 상·중·하 고도 비율을 명확히 개선
+  - 상(`High=290`)·중(`Mid=175`)·하(`Low=65`) 고도를 캐릭터의 실제 신체 부위(서 있을 때 다리=하단, 가슴/주먹=중단, 머리 위/점프=상단)와 1:1 매칭
+  - 캐릭터 전방에 떠 있던 단일 거대 타원을 제거하고, 상·중·하 각 레인 높이에 개별 조준점(`LaneTargetReticles`)을 배치하여 현재 캐릭터 자세가 겨냥하는 고도의 조준점 하나만 밝게 점등되도록 개선
+
 ### Added
 - **Phase 1 ~ Phase 4 전체 게임플레이 C++ 구현 및 빌드 검증 완료 (`Physic Smasher`)**:
   - **프로젝트 및 설정 구성 (`Physic.uproject`, `Config/*.ini`, `Source/Physic/*`)**:

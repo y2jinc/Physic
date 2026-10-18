@@ -160,7 +160,7 @@ namespace
 			DrawCircle(Pixels, W, H, 38, 4, 3, FColor(255, 120, 30, 255), Outline, 1);
 		}
 
-		return UPhysicSpriteFactory::CreateSpriteFromPixels(FrameKey, W, H, 128.0f, 128.0f, Pixels);
+		return UPhysicSpriteFactory::CreateSpriteFromPixels(FrameKey, W, H, 230.0f, 230.0f, Pixels);
 	}
 }
 
@@ -319,7 +319,7 @@ UPaperSprite* UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType AttackType)
 		DrawCircle(Pixels, W, H, 18, 32, 22, FColor(0, 0, 0, 0), FColor(0, 0, 0, 0), 0);
 	}
 
-	return CreateSpriteFromPixels(Key, W, H, 110.0f, 110.0f, Pixels);
+	return CreateSpriteFromPixels(Key, W, H, 145.0f, 145.0f, Pixels);
 }
 
 UPaperSprite* UPhysicSpriteFactory::GetFlyingObjectSprite(EObjectWeakness Weakness)
@@ -383,7 +383,7 @@ UPaperSprite* UPhysicSpriteFactory::GetFlyingObjectSprite(EObjectWeakness Weakne
 	}
 	}
 
-	return CreateSpriteFromPixels(Key, W, H, 84.0f, 84.0f, Pixels);
+	return CreateSpriteFromPixels(Key, W, H, 96.0f, 96.0f, Pixels);
 }
 
 UPaperSprite* UPhysicSpriteFactory::GetAuraRingSprite(float RadiusUU)

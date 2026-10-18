@@ -110,11 +110,11 @@ void AFlyingObjectBase::DeactivateFlyingObject()
 EFlightLane AFlyingObjectBase::GetCurrentFlightLane() const
 {
 	const float Z = GetActorLocation().Z;
-	if (Z >= 190.0f)
+	if (Z >= 230.0f)
 	{
 		return EFlightLane::High;
 	}
-	if (Z >= 92.0f)
+	if (Z >= 115.0f)
 	{
 		return EFlightLane::Mid;
 	}
