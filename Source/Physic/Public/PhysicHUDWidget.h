@@ -43,6 +43,9 @@ private:
 	TObjectPtr<UTextBlock> StanceText;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> GASTagsText;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> WaveAndSpeedText;
 
 	UPROPERTY(Transient)

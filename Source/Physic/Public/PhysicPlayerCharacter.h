@@ -2,32 +2,41 @@
 
 #include "CoreMinimal.h"
 #include "PaperCharacter.h"
+#include "AbilitySystemInterface.h"
 #include "PhysicTypes.h"
 #include "PhysicPlayerCharacter.generated.h"
 
 class UPaperSpriteComponent;
-class UInputMappingContext;
-class UInputAction;
+class UPhysicAbilitySystemComponent;
+class UPhysicAttributeSet;
 
 /**
- * 2D 횡스크롤 물리 격파 액션 플레이어 캐릭터 (APaperCharacter 상속).
+ * 2D 횡스크롤 물리 격파 액션 플레이어 캐릭터 (APaperCharacter + IAbilitySystemInterface).
+ * - Unreal Gameplay Ability System (GAS)을 통해 모든 액션(주먹, 발차기, 점프, 숙이기, 회피)을 어빌리티로 발동
  * - 상(점프 W/Space) · 중(기본) · 하(숙이기 S) 고도 제어 및 회피(Shift/A) 무적 액션
  * - 주먹(J/좌클릭) 파편 격파 & 발차기(K/우클릭) 물리 반사 사출 판정
  * - 역경직(Hit Stop) 및 카메라 쉐이크/줌 펀치 피드백 제어
  */
 UCLASS()
-class PHYSIC_API APhysicPlayerCharacter : public APaperCharacter
+class PHYSIC_API APhysicPlayerCharacter : public APaperCharacter, public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
 public:
 	APhysicPlayerCharacter(const FObjectInitializer& ObjectInitializer);
 
+	// IAbilitySystemInterface 구현
+	virtual class UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+
+	UPhysicAbilitySystemComponent* GetPhysicAbilitySystemComponent() const { return AbilitySystemComp; }
+	UPhysicAttributeSet* GetPhysicAttributeSet() const { return AttributeSet; }
+
 	virtual void BeginPlay() override;
+	virtual void PossessedBy(AController* NewController) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
-	// 액션 입력 핸들러
+	// 입력 핸들러 (GAS 어빌리티 발동 요청)
 	UFUNCTION(BlueprintCallable, Category = "Physic|Actions")
 	void ActionJumpPressed();
 
@@ -46,13 +55,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|Actions")
 	void ActionKickPressed();
 
-	/** 오판정(약점 불일치) 또는 폭발 시 가드 튕김 경직 부여 */
+	// GAS GameplayAbility 내부 실행 콜백
+	void ExecuteJumpAbilityInternal();
+	void ExecuteCrouchAbilityInternal();
+	void ExecuteDodgeAbilityInternal();
+	void ExecutePunchAbilityInternal();
+	void ExecuteKickAbilityInternal();
+
+	/** 오판정(약점 불일치) 또는 폭발 시 가드 튕김 경직 부여 (GAS State.Debuff.Stunned 태그 활성화) */
 	void ApplyStunState(float DurationSeconds);
 
 	/** 타격 역경직(Hit Stop) 및 화면 흔들림 부여 */
 	void TriggerHitFeedback(float HitStopDuration, float ShakeIntensity);
 
-	/** 라운드 재시작 시 캐릭터 위치 및 상태 초기화 */
+	/** 라운드 재시작 시 캐릭터 위치, 어트리뷰트 및 태그 초기화 */
 	void ResetCharacterForNewRound();
 
 	// 상태 조회
@@ -63,10 +79,10 @@ public:
 	EFlightLane GetActiveAttackLane() const;
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
-	bool IsDodgingInvincible() const { return CurrentStance == ECharacterStance::Dodging && DodgeRemainingTime > 0.0f; }
+	bool IsDodgingInvincible() const;
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
-	bool IsStunned() const { return CurrentStance == ECharacterStance::Stunned && StunRemainingTime > 0.0f; }
+	bool IsStunned() const;
 
 	/** 현재 캐릭터의 상·하 피격 판정 Z 범위 반환 */
 	void GetBodyVerticalBounds(float& OutBottomZ, float& OutTopZ) const;
@@ -75,6 +91,13 @@ protected:
 	void ExecuteAttackHitCheck(EAttackType AttackType);
 	void UpdateVerticalPhysics(float DeltaTime);
 	void UpdateCharacterFlipbookVisuals();
+	void SyncGameplayTagsWithState();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|GAS")
+	TObjectPtr<UPhysicAbilitySystemComponent> AbilitySystemComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|GAS")
+	TObjectPtr<UPhysicAttributeSet> AttributeSet;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|Components")
 	TObjectPtr<UPaperSpriteComponent> AttackSlashSprite;
@@ -83,12 +106,14 @@ protected:
 	TObjectPtr<UPaperSpriteComponent> StanceAuraSprite;
 
 private:
+	void SetLooseTagState(const struct FGameplayTag& Tag, bool bShouldHaveTag);
+
 	ECharacterStance CurrentStance = ECharacterStance::Standing;
 	bool bWantsCrouch = false;
 	bool bIsAttacking = false;
 	EAttackType ActiveAttackType = EAttackType::Punch;
 
-	float CurrentHeightZ = 52.0f;
+	float CurrentHeightZ = 65.0f;
 	float VerticalVelocityZ = 0.0f;
 	bool bIsInAir = false;
 
@@ -97,6 +122,4 @@ private:
 	float DodgeCooldownTimer = 0.0f;
 	float StunRemainingTime = 0.0f;
 	float HitStopRemainingTime = 0.0f;
-	float InvincibleBlinkTimer = 0.0f;
 };
-

@@ -11,6 +11,7 @@
 			"AdditionalDependencies": [
 				"Engine",
 				"Paper2D",
+				"GameplayAbilities",
 				"UMG",
 				"CoreUObject"
 			]
@@ -19,6 +20,10 @@
 	"Plugins": [
 		{
 			"Name": "Paper2D",
+			"Enabled": true
+		},
+		{
+			"Name": "GameplayAbilities",
 			"Enabled": true
 		},
 		{

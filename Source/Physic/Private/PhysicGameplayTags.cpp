@@ -1,0 +1,21 @@
+#include "PhysicGameplayTags.h"
+
+namespace PhysicGameplayTags
+{
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_Action_Punch, "Ability.Action.Punch", "주먹 파편 격파 어빌리티");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_Action_Kick, "Ability.Action.Kick", "발차기 물리 반사 사출 어빌리티");
+
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_Movement_Jump, "Ability.Movement.Jump", "상단 고도 도약 점프 어빌리티");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_Movement_Crouch, "Ability.Movement.Crouch", "하단 고도 숙이기/급강하 어빌리티");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Ability_Movement_Dodge, "Ability.Movement.Dodge", "백스텝 무적 회피 어빌리티");
+
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Stance_Standing, "State.Stance.Standing", "기본 중단(Mid) 자세 상태");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Stance_Jumping, "State.Stance.Jumping", "공중 상단(High) 점프 상태");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Stance_Crouching, "State.Stance.Crouching", "지상 하단(Low) 숙이기 상태");
+
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Dodging_Invincible, "State.Dodging.Invincible", "회피 백스텝 I-Frame 무적 상태");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Debuff_Stunned, "State.Debuff.Stunned", "약점 불일치 가드 경직 상태 (모든 어빌리티 발동 차단)");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_State_Buff_Fever, "State.Buff.Fever", "피버 타임 만능 타격 버프 활성 상태");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Cooldown_Movement_Dodge, "Cooldown.Movement.Dodge", "회피 어빌리티 재사용 대기시간 상태");
+}
+

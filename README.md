@@ -31,16 +31,19 @@ Unreal Engine 5 (**Paper2D + C++ & Blueprint**) 기반 **2D 횡스크롤 물리 
 
 ---
 
-## 3. C++ 아키텍처 (`Source/Physic`)
+## 3. C++ & GAS 아키텍처 (`Source/Physic`)
 
+- [`PhysicGameplayTags.h`](Source/Physic/Public/PhysicGameplayTags.h): 어빌리티(`Ability.Action.Punch/Kick`, `Ability.Movement.Jump/Crouch/Dodge`), 자세(`State.Stance.*`), 무적(`State.Dodging.Invincible`), 경직(`State.Debuff.Stunned`), 피버(`State.Buff.Fever`) Native Gameplay Tags 정의
+- [`UPhysicAbilitySystemComponent`](Source/Physic/Public/PhysicAbilitySystemComponent.h) & [`UPhysicAttributeSet`](Source/Physic/Public/PhysicAttributeSet.h): GAS 어빌리티 부여·태그 발동 컴포넌트 및 `Health`/`MaxHealth`, `FeverGauge`/`MaxFeverGauge` 어트리뷰트 셋
+- [`UPhysicGameplayAbility` 외 5종](Source/Physic/Public/PhysicGameplayAbilities.h): `UGA_PhysicPunch`, `UGA_PhysicKick`, `UGA_PhysicJump`, `UGA_PhysicCrouch`, `UGA_PhysicDodge` 및 `UGameplayEffect` 4종(`UGE_PhysicDamage`, `UGE_PhysicFeverGain`, `UGE_PhysicStun`, `UGE_PhysicFeverState`)
 - [`PhysicTypes.h`](Source/Physic/Public/PhysicTypes.h): 고도(`EFlightLane`), 자세(`ECharacterStance`), 공격(`EAttackType`), 약점(`EObjectWeakness`), 궤적(`EFlyingTrajectory`), 판정(`EHitJudgement`) 열거형 및 DataTable 행 구조체(`FFlyingObjectWaveRow`), 물리 상수 정의
 - [`UPhysicSpriteFactory`](Source/Physic/Public/PhysicSpriteFactory.h): 외부 바이너리 텍스처 의존 없이 즉시 실행·시각 구분이 가능한 Paper2D 런타임 픽셀아트 `UTexture2D` · `UPaperSprite` · `UPaperFlipbook` 프로시저럴 생성 및 캐싱 팩토리
-- [`APhysicPlayerCharacter`](Source/Physic/Public/PhysicPlayerCharacter.h): `APaperCharacter` 기반 3단 고도 제어(점프/숙이기/회피), 주먹·발차기 스윗스팟 타이밍 판정(`PERFECT`/`GREAT`/`GOOD`), 역경직(Hit Stop) 구현
+- [`APhysicPlayerCharacter`](Source/Physic/Public/PhysicPlayerCharacter.h): `APaperCharacter` + `IAbilitySystemInterface` 기반 3단 고도 제어(점프/숙이기/회피 어빌리티), 주먹·발차기 어빌리티 스윗스팟 타이밍 판정(`PERFECT`/`GREAT`/`GOOD`), 역경직(Hit Stop) 구현
 - [`AFlyingObjectBase`](Source/Physic/Public/FlyingObjectBase.h): 직선·포물선·바운스 2D 비행 물리, 주먹 타격 시 파편화, 발차기 타격 시 우측 역방향 반사 사출 및 후속 오브젝트 도미노 연쇄 격파(`ShatterFromChainHit`) 구현
 - [`APhysicFragmentActor`](Source/Physic/Public/PhysicFragmentActor.h) & [`UFragmentPoolSubsystem`](Source/Physic/Public/FragmentPoolSubsystem.h): XZ 2D 평면 물리 및 바닥 바운스/회전이 적용된 파편 액터와 `UWorldSubsystem` 기반 오브젝트 풀링 시스템
 - [`AObjectWaveSpawner`](Source/Physic/Public/ObjectWaveSpawner.h): `UDataTable` 기반 웨이브 및 6종의 프로시저럴 리듬/도미노 볼링 웨이브 패턴 생성기 & 오브젝트 풀 매니저
-- [`APhysicStageScenery`](Source/Physic/Public/PhysicStageScenery.h): 물리 바닥 콜리전, 우→좌 무한 스크롤 바닥 타일 및 패럴랙스 빌딩 배경, 3단 고도 가이드 라인, 전방 타격 존(Hit Zone) 링 마커
-- [`APhysicGameMode`](Source/Physic/Public/PhysicGameMode.h), [`APhysicGameState`](Source/Physic/Public/PhysicGameState.h), [`APhysicPlayerController`](Source/Physic/Public/PhysicPlayerController.h), [`UPhysicHUDWidget`](Source/Physic/Public/PhysicHUDWidget.h): 2D 직교(Orthographic) 사이드뷰 카메라 제어, 타격 카메라 쉐이크 & 줌 펀치(Zoom Punch), C++ 전용 UMG HUD 및 게임오버/재시작 루프
+- [`APhysicStageScenery`](Source/Physic/Public/PhysicStageScenery.h): 물리 바닥 콜리전, 우→좌 무한 스크롤 바닥 타일 및 패럴랙스 빌딩 배경, 3단 고도 가이드 라인, 자세 연동 3단 타격 조준점(`LaneTargetReticles`)
+- [`APhysicGameMode`](Source/Physic/Public/PhysicGameMode.h), [`APhysicGameState`](Source/Physic/Public/PhysicGameState.h), [`APhysicPlayerController`](Source/Physic/Public/PhysicPlayerController.h), [`UPhysicHUDWidget`](Source/Physic/Public/PhysicHUDWidget.h): 2D 직교(Orthographic) 사이드뷰 카메라 제어, 타격 카메라 쉐이크 & 줌 펀치(Zoom Punch), GAS 활성 태그 연동 C++ UMG HUD 및 게임오버/재시작 루프
 
 ---
 

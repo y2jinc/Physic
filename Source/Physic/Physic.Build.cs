@@ -14,6 +14,9 @@ public class Physic : ModuleRules
 			"InputCore",
 			"EnhancedInput",
 			"Paper2D",
+			"GameplayAbilities",
+			"GameplayTags",
+			"GameplayTasks",
 			"UMG"
 		});
 

@@ -1,6 +1,9 @@
 #include "PhysicPlayerCharacter.h"
 #include "FlyingObjectBase.h"
 #include "ObjectWaveSpawner.h"
+#include "PhysicAbilitySystemComponent.h"
+#include "PhysicAttributeSet.h"
+#include "PhysicGameplayTags.h"
 #include "PhysicGameState.h"
 #include "PhysicPlayerController.h"
 #include "PhysicSpriteFactory.h"
@@ -20,6 +23,10 @@ APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectI
 
 	GetCapsuleComponent()->InitCapsuleSize(36.0f, 64.0f);
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+
+	// 1. Gameplay Ability System (GAS) 컴포넌트 및 어트리뷰트 셋 생성
+	AbilitySystemComp = CreateDefaultSubobject<UPhysicAbilitySystemComponent>(TEXT("AbilitySystemComp"));
+	AttributeSet = CreateDefaultSubobject<UPhysicAttributeSet>(TEXT("AttributeSet"));
 
 	// 2D XZ 평면 이동 구속
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
@@ -50,9 +57,20 @@ APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectI
 	AttackSlashSprite->SetVisibility(false);
 }
 
+UAbilitySystemComponent* APhysicPlayerCharacter::GetAbilitySystemComponent() const
+{
+	return AbilitySystemComp;
+}
+
 void APhysicPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (AbilitySystemComp)
+	{
+		AbilitySystemComp->InitAbilityActorInfo(this, this);
+		AbilitySystemComp->GrantDefaultPhysicAbilities();
+	}
 
 	if (StanceAuraSprite)
 	{
@@ -63,6 +81,17 @@ void APhysicPlayerCharacter::BeginPlay()
 	ResetCharacterForNewRound();
 }
 
+void APhysicPlayerCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+
+	if (AbilitySystemComp)
+	{
+		AbilitySystemComp->InitAbilityActorInfo(this, this);
+		AbilitySystemComp->GrantDefaultPhysicAbilities();
+	}
+}
+
 void APhysicPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -71,29 +100,29 @@ void APhysicPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 		return;
 	}
 
-	// 점프 (상단 고도 대응 & 하단 위험물 회피): W / SpaceBar / Up
+	// 점프 어빌리티 (UGA_PhysicJump - 상단 고도 대응 & 하단 위험물 회피): W / SpaceBar / Up
 	PlayerInputComponent->BindKey(EKeys::W, IE_Pressed, this, &APhysicPlayerCharacter::ActionJumpPressed);
 	PlayerInputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &APhysicPlayerCharacter::ActionJumpPressed);
 	PlayerInputComponent->BindKey(EKeys::Up, IE_Pressed, this, &APhysicPlayerCharacter::ActionJumpPressed);
 
-	// 숙이기 (하단 고도 타격 & 상·중단 위험물 회피): S / Down
+	// 숙이기 어빌리티 (UGA_PhysicCrouch - 하단 고도 타격 & 상·중단 위험물 회피): S / Down
 	PlayerInputComponent->BindKey(EKeys::S, IE_Pressed, this, &APhysicPlayerCharacter::ActionCrouchPressed);
 	PlayerInputComponent->BindKey(EKeys::S, IE_Released, this, &APhysicPlayerCharacter::ActionCrouchReleased);
 	PlayerInputComponent->BindKey(EKeys::Down, IE_Pressed, this, &APhysicPlayerCharacter::ActionCrouchPressed);
 	PlayerInputComponent->BindKey(EKeys::Down, IE_Released, this, &APhysicPlayerCharacter::ActionCrouchReleased);
 
-	// 회피/백스텝 (무적 프레임 I-Frame): LeftShift / RightShift / A / Left
+	// 회피/백스텝 어빌리티 (UGA_PhysicDodge - 무적 프레임 I-Frame): LeftShift / RightShift / A / Left
 	PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &APhysicPlayerCharacter::ActionDodgePressed);
 	PlayerInputComponent->BindKey(EKeys::RightShift, IE_Pressed, this, &APhysicPlayerCharacter::ActionDodgePressed);
 	PlayerInputComponent->BindKey(EKeys::A, IE_Pressed, this, &APhysicPlayerCharacter::ActionDodgePressed);
 	PlayerInputComponent->BindKey(EKeys::Left, IE_Pressed, this, &APhysicPlayerCharacter::ActionDodgePressed);
 
-	// 주먹 (Punch - 파편 격파): J / Z / 마우스 좌클릭
+	// 주먹 어빌리티 (UGA_PhysicPunch - 파편 격파): J / Z / 마우스 좌클릭
 	PlayerInputComponent->BindKey(EKeys::J, IE_Pressed, this, &APhysicPlayerCharacter::ActionPunchPressed);
 	PlayerInputComponent->BindKey(EKeys::Z, IE_Pressed, this, &APhysicPlayerCharacter::ActionPunchPressed);
 	PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &APhysicPlayerCharacter::ActionPunchPressed);
 
-	// 발차기 (Kick - 물리 반사 연쇄): K / X / 마우스 우클릭
+	// 발차기 어빌리티 (UGA_PhysicKick - 물리 반사 연쇄): K / X / 마우스 우클릭
 	PlayerInputComponent->BindKey(EKeys::K, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
 	PlayerInputComponent->BindKey(EKeys::X, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
 	PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
@@ -114,6 +143,13 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 	HitStopRemainingTime = 0.0f;
 	CustomTimeDilation = 1.0f;
 
+	if (AttributeSet)
+	{
+		AttributeSet->ResetAttributes(5.0f, 100.0f);
+	}
+
+	SyncGameplayTagsWithState();
+
 	SetActorLocationAndRotation(
 		FVector(PhysicConstants::PlayerRunnerX, 0.0f, CurrentHeightZ),
 		FRotator::ZeroRotator,
@@ -124,41 +160,23 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 	UpdateCharacterFlipbookVisuals();
 }
 
+// ============================================================================
+// 입력 -> GAS 어빌리티 활성화 요청
+// ============================================================================
 void APhysicPlayerCharacter::ActionJumpPressed()
 {
-	if (IsStunned())
+	if (AbilitySystemComp)
 	{
-		return;
-	}
-
-	if (!bIsInAir)
-	{
-		bIsInAir = true;
-		bWantsCrouch = false;
-		// 상단(High Lane = 290.f) 고도에 정확히 주먹/발이 닿는 점프 초기 속도
-		VerticalVelocityZ = 1040.0f;
-		CurrentStance = ECharacterStance::Jumping;
-		UpdateCharacterFlipbookVisuals();
+		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Movement_Jump);
 	}
 }
 
 void APhysicPlayerCharacter::ActionCrouchPressed()
 {
 	bWantsCrouch = true;
-	if (IsStunned())
+	if (AbilitySystemComp)
 	{
-		return;
-	}
-
-	if (bIsInAir)
-	{
-		// 공중에서 S/아래 키 입력 시 고속 급강하(Fast Fall)!
-		VerticalVelocityZ = FMath::Min(VerticalVelocityZ, -1550.0f);
-	}
-	else
-	{
-		CurrentStance = ECharacterStance::Crouching;
-		UpdateCharacterFlipbookVisuals();
+		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Movement_Crouch);
 	}
 }
 
@@ -168,30 +186,78 @@ void APhysicPlayerCharacter::ActionCrouchReleased()
 	if (!bIsInAir && CurrentStance == ECharacterStance::Crouching)
 	{
 		CurrentStance = ECharacterStance::Standing;
+		SyncGameplayTagsWithState();
 		UpdateCharacterFlipbookVisuals();
 	}
 }
 
 void APhysicPlayerCharacter::ActionDodgePressed()
 {
-	if (IsStunned() || DodgeCooldownTimer > 0.0f)
+	if (AbilitySystemComp)
 	{
-		return;
+		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Movement_Dodge);
 	}
-
-	DodgeRemainingTime = 0.36f;
-	DodgeCooldownTimer = 0.62f;
-	CurrentStance = ECharacterStance::Dodging;
-	UpdateCharacterFlipbookVisuals();
 }
 
 void APhysicPlayerCharacter::ActionPunchPressed()
 {
-	if (IsStunned())
+	if (AbilitySystemComp)
 	{
-		return;
+		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Action_Punch);
 	}
+}
 
+void APhysicPlayerCharacter::ActionKickPressed()
+{
+	if (AbilitySystemComp)
+	{
+		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Action_Kick);
+	}
+}
+
+// ============================================================================
+// GAS GameplayAbility 내부 실행 동작
+// ============================================================================
+void APhysicPlayerCharacter::ExecuteJumpAbilityInternal()
+{
+	if (!bIsInAir)
+	{
+		bIsInAir = true;
+		bWantsCrouch = false;
+		// 상단(High Lane = 290.f) 고도에 정확히 주먹/발이 닿는 점프 초기 속도
+		VerticalVelocityZ = 1040.0f;
+		CurrentStance = ECharacterStance::Jumping;
+		SyncGameplayTagsWithState();
+		UpdateCharacterFlipbookVisuals();
+	}
+}
+
+void APhysicPlayerCharacter::ExecuteCrouchAbilityInternal()
+{
+	if (bIsInAir)
+	{
+		// 공중에서 S/아래 키 입력 시 고속 급강하(Fast Fall)!
+		VerticalVelocityZ = FMath::Min(VerticalVelocityZ, -1550.0f);
+	}
+	else
+	{
+		CurrentStance = ECharacterStance::Crouching;
+		SyncGameplayTagsWithState();
+		UpdateCharacterFlipbookVisuals();
+	}
+}
+
+void APhysicPlayerCharacter::ExecuteDodgeAbilityInternal()
+{
+	DodgeRemainingTime = 0.36f;
+	DodgeCooldownTimer = 0.62f;
+	CurrentStance = ECharacterStance::Dodging;
+	SyncGameplayTagsWithState();
+	UpdateCharacterFlipbookVisuals();
+}
+
+void APhysicPlayerCharacter::ExecutePunchAbilityInternal()
+{
 	bIsAttacking = true;
 	ActiveAttackType = EAttackType::Punch;
 	AttackAnimTimer = 0.17f;
@@ -207,13 +273,8 @@ void APhysicPlayerCharacter::ActionPunchPressed()
 	ExecuteAttackHitCheck(EAttackType::Punch);
 }
 
-void APhysicPlayerCharacter::ActionKickPressed()
+void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
 {
-	if (IsStunned())
-	{
-		return;
-	}
-
 	bIsAttacking = true;
 	ActiveAttackType = EAttackType::Kick;
 	AttackAnimTimer = 0.22f;
@@ -239,6 +300,7 @@ void APhysicPlayerCharacter::ApplyStunState(float DurationSeconds)
 		AttackSlashSprite->SetVisibility(false);
 	}
 	CurrentStance = ECharacterStance::Stunned;
+	SyncGameplayTagsWithState();
 	UpdateCharacterFlipbookVisuals();
 }
 
@@ -254,6 +316,24 @@ void APhysicPlayerCharacter::TriggerHitFeedback(float HitStopDuration, float Sha
 	{
 		PC->TriggerCameraImpact(ShakeIntensity);
 	}
+}
+
+bool APhysicPlayerCharacter::IsDodgingInvincible() const
+{
+	if (AbilitySystemComp && AbilitySystemComp->HasMatchingGameplayTag(PhysicGameplayTags::TAG_State_Dodging_Invincible))
+	{
+		return true;
+	}
+	return CurrentStance == ECharacterStance::Dodging && DodgeRemainingTime > 0.0f;
+}
+
+bool APhysicPlayerCharacter::IsStunned() const
+{
+	if (AbilitySystemComp && AbilitySystemComp->HasMatchingGameplayTag(PhysicGameplayTags::TAG_State_Debuff_Stunned))
+	{
+		return true;
+	}
+	return CurrentStance == ECharacterStance::Stunned && StunRemainingTime > 0.0f;
 }
 
 EFlightLane APhysicPlayerCharacter::GetActiveAttackLane() const
@@ -414,7 +494,7 @@ void APhysicPlayerCharacter::Tick(float DeltaTime)
 		if (DodgeRemainingTime <= 0.0f)
 		{
 			DodgeRemainingTime = 0.0f;
-			if (!IsStunned())
+			if (StunRemainingTime <= 0.0f)
 			{
 				CurrentStance = bIsInAir ? ECharacterStance::Jumping : (bWantsCrouch ? ECharacterStance::Crouching : ECharacterStance::Standing);
 			}
@@ -423,6 +503,7 @@ void APhysicPlayerCharacter::Tick(float DeltaTime)
 	}
 
 	UpdateVerticalPhysics(DeltaTime);
+	SyncGameplayTagsWithState();
 
 	if (bVisualStateDirty)
 	{
@@ -509,5 +590,42 @@ void APhysicPlayerCharacter::UpdateCharacterFlipbookVisuals()
 			FlipbookComp->PlayFromStart();
 		}
 	}
+}
+
+void APhysicPlayerCharacter::SetLooseTagState(const FGameplayTag& Tag, bool bShouldHaveTag)
+{
+	if (!AbilitySystemComp)
+	{
+		return;
+	}
+
+	const bool bHasTag = AbilitySystemComp->HasMatchingGameplayTag(Tag);
+	if (bShouldHaveTag && !bHasTag)
+	{
+		AbilitySystemComp->AddLooseGameplayTag(Tag);
+	}
+	else if (!bShouldHaveTag && bHasTag)
+	{
+		AbilitySystemComp->RemoveLooseGameplayTags(FGameplayTagContainer(Tag), 99);
+	}
+}
+
+void APhysicPlayerCharacter::SyncGameplayTagsWithState()
+{
+	if (!AbilitySystemComp)
+	{
+		return;
+	}
+
+	const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
+	const bool bFever = GS && GS->IsFeverActive();
+
+	SetLooseTagState(PhysicGameplayTags::TAG_State_Stance_Standing, CurrentStance == ECharacterStance::Standing);
+	SetLooseTagState(PhysicGameplayTags::TAG_State_Stance_Jumping, bIsInAir || CurrentStance == ECharacterStance::Jumping);
+	SetLooseTagState(PhysicGameplayTags::TAG_State_Stance_Crouching, CurrentStance == ECharacterStance::Crouching);
+	SetLooseTagState(PhysicGameplayTags::TAG_State_Dodging_Invincible, DodgeRemainingTime > 0.0f);
+	SetLooseTagState(PhysicGameplayTags::TAG_Cooldown_Movement_Dodge, DodgeCooldownTimer > 0.0f);
+	SetLooseTagState(PhysicGameplayTags::TAG_State_Debuff_Stunned, StunRemainingTime > 0.0f);
+	SetLooseTagState(PhysicGameplayTags::TAG_State_Buff_Fever, bFever);
 }
 

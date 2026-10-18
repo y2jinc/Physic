@@ -1,6 +1,7 @@
 #include "PhysicHUDWidget.h"
 #include "PhysicGameState.h"
 #include "PhysicPlayerCharacter.h"
+#include "PhysicAbilitySystemComponent.h"
 #include "PhysicPlayerController.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
@@ -26,7 +27,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	WidgetTree->RootWidget = RootCanvas;
 
 	// =========================================================================
-	// 1. 좌측 상단: 체력(HP), 현재 스탠스/고도, 웨이브 속도 정보 패널
+	// 1. 좌측 상단: 체력(HP), 현재 스탠스/고도, GAS 태그, 웨이브 속도 정보 패널
 	// =========================================================================
 	UBorder* LeftPanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LeftPanelBorder"));
 	LeftPanelBorder->SetBrushColor(FLinearColor(0.03f, 0.05f, 0.11f, 0.82f));
@@ -36,7 +37,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 		LeftSlot->SetAnchors(FAnchors(0.0f, 0.0f));
 		LeftSlot->SetAlignment(FVector2D(0.0f, 0.0f));
 		LeftSlot->SetPosition(FVector2D(28.0f, 24.0f));
-		LeftSlot->SetSize(FVector2D(390.0f, 155.0f));
+		LeftSlot->SetSize(FVector2D(430.0f, 180.0f));
 	}
 
 	UVerticalBox* LeftVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LeftVBox"));
@@ -53,6 +54,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	}
 
 	StanceText = CreateStyledText(LeftVBox, TEXT("StanceText"), FText::FromString(TEXT("STANCE: STAND (MID LANE)")), 15, FLinearColor(0.45f, 0.92f, 1.0f, 1.0f));
+	GASTagsText = CreateStyledText(LeftVBox, TEXT("GASTagsText"), FText::FromString(TEXT("GAS TAGS: State.Stance.Standing")), 12, FLinearColor(0.65f, 1.0f, 0.78f, 1.0f));
 	WaveAndSpeedText = CreateStyledText(LeftVBox, TEXT("WaveAndSpeedText"), FText::FromString(TEXT("WAVE 1 | SPEED x1.00")), 14, FLinearColor(0.82f, 0.86f, 0.95f, 1.0f));
 
 	// =========================================================================
@@ -246,6 +248,14 @@ void UPhysicHUDWidget::RefreshHUD()
 				break;
 			}
 			StanceText->SetText(FText::FromString(FString::Printf(TEXT("STANCE: %s"), *StanceLabel)));
+
+			if (GASTagsText && PlayerChar->GetPhysicAbilitySystemComponent())
+			{
+				GASTagsText->SetText(FText::FromString(FString::Printf(
+					TEXT("GAS TAGS: %s"),
+					*PlayerChar->GetPhysicAbilitySystemComponent()->GetFormattedActiveTagsString()
+				)));
+			}
 		}
 	}
 

@@ -5,6 +5,11 @@
 ## [2026-10-18]
 
 ### Changed
+- **언리얼 게임플레이 어빌리티 시스템(GAS) 전면 도입 및 기획서 반영 (`docs/GDD.md`, `Physic.uproject`, `Physic.Build.cs`, `PhysicGameplayTags.*`, `PhysicAttributeSet.*`, `PhysicAbilitySystemComponent.*`, `PhysicGameplayAbilities.*`)**:
+  - 기획서(`docs/GDD.md`)에 GAS 아키텍처(`UPhysicAbilitySystemComponent`, `UPhysicAttributeSet`, Native Gameplay Tags, `UGameplayAbility` 5종, `UGameplayEffect` 4종) 명세 추가
+  - `APhysicPlayerCharacter`에 `IAbilitySystemInterface`를 구현하고 모든 입력(주먹, 발차기, 점프, 숙이기, 회피)을 `TryActivateAbilityByTagName`을 통한 GAS 어빌리티(`UGA_PhysicPunch`, `UGA_PhysicKick`, `UGA_PhysicJump`, `UGA_PhysicCrouch`, `UGA_PhysicDodge`) 발동으로 전환
+  - 가드 경직(`State.Debuff.Stunned`) 태그 활성 시 모든 어빌리티의 `ActivationBlockedTags`가 작동하여 행동을 자동 차단하고, 회피 쿨다운(`Cooldown.Movement.Dodge`), 무적(`State.Dodging.Invincible`), 피버(`State.Buff.Fever`) 태그 및 `Health`/`FeverGauge` 어트리뷰트를 `UGameplayEffect`로 동기화
+  - HUD 좌측 상단에 현재 활성화된 GAS GameplayTag 목록(`GAS TAGS`)을 실시간 표시
 - **캐릭터 가시성 확대 및 상·중·하 3단 타격 조준점(Reticle) 직관화 (`PhysicTypes.h`, `PhysicSpriteFactory.cpp`, `PhysicPlayerCharacter.cpp`, `PhysicStageScenery.cpp`, `PhysicPlayerController.h`)**:
   - 캐릭터 스프라이트 크기를 `128x128`에서 `230x230 UU`로 대폭 확대하고 2D 직교 카메라 폭(`BaseOrthoWidth`)을 `1920`에서 `1460`으로 줌인하여 화면 내 캐릭터와 상·중·하 고도 비율을 명확히 개선
   - 상(`High=290`)·중(`Mid=175`)·하(`Low=65`) 고도를 캐릭터의 실제 신체 부위(서 있을 때 다리=하단, 가슴/주먹=중단, 머리 위/점프=상단)와 1:1 매칭

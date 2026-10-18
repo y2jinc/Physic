@@ -1,4 +1,8 @@
 #include "PhysicGameState.h"
+#include "PhysicPlayerCharacter.h"
+#include "PhysicAbilitySystemComponent.h"
+#include "PhysicAttributeSet.h"
+#include "Kismet/GameplayStatics.h"
 
 APhysicGameState::APhysicGameState()
 {
@@ -20,6 +24,14 @@ void APhysicGameState::ResetStateForNewGame()
 	StageWaveNumber = 1;
 	ElapsedSurvivalTime = 0.0f;
 	bIsGameOver = false;
+
+	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		if (UPhysicAttributeSet* AttrSet = PlayerChar->GetPhysicAttributeSet())
+		{
+			AttrSet->ResetAttributes(static_cast<float>(MaxPlayerHP), 100.0f);
+		}
+	}
 
 	ShowFeedbackBanner(
 		FText::FromString(TEXT("🥊 붉은 물건은 주먹[J] 격파!  🦵 푸른 물건은 발차기[K]로 날려 연쇄 폭파!")),
@@ -49,6 +61,14 @@ void APhysicGameState::TickGameState(float DeltaTime)
 	{
 		FeverRemainingTime -= DeltaTime;
 		FeverGauge = FMath::Clamp((FeverRemainingTime / FeverTotalDuration) * 100.0f, 0.0f, 100.0f);
+		if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+		{
+			if (UPhysicAttributeSet* AttrSet = PlayerChar->GetPhysicAttributeSet())
+			{
+				AttrSet->SetFeverGauge(FeverGauge);
+			}
+		}
+
 		if (FeverRemainingTime <= 0.0f)
 		{
 			bIsFeverActive = false;
@@ -191,7 +211,27 @@ bool APhysicGameState::ApplyPlayerDamage(int32 DamageAmount, const FText& HitRea
 		return true;
 	}
 
-	PlayerHP = FMath::Max(0, PlayerHP - FMath::Max(1, DamageAmount));
+	const int32 ClampedDmg = FMath::Max(1, DamageAmount);
+	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
+		{
+			ASC->ApplyHealthDeltaViaEffect(-static_cast<float>(ClampedDmg));
+		}
+		if (const UPhysicAttributeSet* AttrSet = PlayerChar->GetPhysicAttributeSet())
+		{
+			PlayerHP = FMath::RoundToInt(AttrSet->GetHealth());
+		}
+		else
+		{
+			PlayerHP = FMath::Max(0, PlayerHP - ClampedDmg);
+		}
+	}
+	else
+	{
+		PlayerHP = FMath::Max(0, PlayerHP - ClampedDmg);
+	}
+
 	CurrentCombo = 0;
 
 	if (PlayerHP <= 0)
@@ -221,7 +261,26 @@ void APhysicGameState::AddFeverGauge(float Amount)
 		return;
 	}
 
-	FeverGauge = FMath::Clamp(FeverGauge + Amount, 0.0f, 100.0f);
+	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
+		{
+			ASC->ApplyFeverDeltaViaEffect(Amount);
+		}
+		if (const UPhysicAttributeSet* AttrSet = PlayerChar->GetPhysicAttributeSet())
+		{
+			FeverGauge = AttrSet->GetFeverGauge();
+		}
+		else
+		{
+			FeverGauge = FMath::Clamp(FeverGauge + Amount, 0.0f, 100.0f);
+		}
+	}
+	else
+	{
+		FeverGauge = FMath::Clamp(FeverGauge + Amount, 0.0f, 100.0f);
+	}
+
 	if (FeverGauge >= 100.0f)
 	{
 		bIsFeverActive = true;
@@ -240,4 +299,3 @@ void APhysicGameState::ShowFeedbackBanner(const FText& Message, const FLinearCol
 	LastFeedbackColor = Color;
 	FeedbackDisplayTimer = Duration;
 }
-
