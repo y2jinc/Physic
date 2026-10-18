@@ -10,3 +10,4 @@
 * **엔진/언어 표준**: Unreal Engine 5 C++ 코딩 표준(`UCLASS`, `UPROPERTY`, `UFUNCTION`, `TObjectPtr` 등)을 준수한다.
 * **2D 물리 구속**: 모든 물리 시뮬레이션 대상 오브젝트는 Y축 이동 및 X/Z축 회전을 잠가(2D Planar Constraint) XZ 평면에서만 물리 연산이 일어나도록 구성한다.
 * **성능 최적화**: 다수의 파편(Fragments) 및 날아오는 오브젝트는 반드시 오브젝트 풀(`UFragmentPoolSubsystem`)을 통해 재사용한다.
+

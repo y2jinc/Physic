@@ -1,0 +1,31 @@
+# Auto detect text files and perform LF normalization
+* text=auto eol=lf
+
+# C++ / Unreal Source & Config Files
+*.h text diff=cpp
+*.cpp text diff=cpp
+*.cs text diff=csharp
+*.ini text
+*.uproject text
+*.uplugin text
+*.md text
+*.json text
+
+# Unreal Engine Binary Assets
+*.uasset binary
+*.umap binary
+*.upk binary
+*.udk binary
+
+# 2D / Audio / Media Binary Assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tga binary
+*.bmp binary
+*.psd binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.ttf binary
+*.otf binary
