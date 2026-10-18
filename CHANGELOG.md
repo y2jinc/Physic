@@ -5,6 +5,25 @@
 ## [2026-10-18]
 
 ### Added
+- **Phase 1 ~ Phase 4 전체 게임플레이 C++ 구현 및 빌드 검증 완료 (`Physic Smasher`)**:
+  - **프로젝트 및 설정 구성 (`Physic.uproject`, `Config/*.ini`, `Source/Physic/*`)**:
+    - Unreal Engine 5.8 (`Paper2D`, `EnhancedInput`, `UMG`, `Slate`) 모듈 및 입력 매핑(`JumpAction`, `CrouchAction`, `DodgeAction`, `PunchAction`, `KickAction`) 구성
+    - VS Code 원클릭 빌드/디버깅 설정(`.vscode/tasks.json`, `.vscode/launch.json`) 및 배치 스크립트(`GenerateVSCodeProject.bat`, `BuildEditor.bat`, `PlayStandaloneGame.bat`) 추가
+  - **프로시저럴 Paper2D 픽셀아트 팩토리 (`UPhysicSpriteFactory`)**:
+    - 무도가 캐릭터 자세별(Standing, Jumping, Crouching, Dodging, Stunned) 및 공격별(Punch, Kick) 애니메이션 플립북(`UPaperFlipbook`) 런타임 생성
+    - 약점 속성별 오브젝트(붉은 오라 나무 상자, 푸른 오라 철제 드럼통, 황금 스타 코어, 보라 가시 철퇴), 오라 링, 타격 슬래시, 파편(`Variant 0~3`), 배경/바닥 타일 `UPaperSprite` 생성 및 캐싱
+  - **플레이어 3단 고도 & 자세·타격 액션 (`APhysicPlayerCharacter`, `APhysicPlayerController`)**:
+    - 점프(상단 타격/하단 회피), 숙이기(하단 타격/상·중단 회피), 백스텝 회피(무적 I-Frame 및 `JUST DODGE!` 판정) 구현
+    - 주먹(`J`/좌클릭) 및 발차기(`K`/우클릭) 거리 기반 `PERFECT` / `GREAT` / `GOOD` 타이밍 판정, 역경직(Hit Stop), 2D 직교 카메라 트라우마 쉐이크 및 줌 펀치(Zoom Punch) 구현
+  - **비행 오브젝트 & 2D 물리 파편화/볼링 반사 연쇄 격파 (`AFlyingObjectBase`, `APhysicFragmentActor`, `UFragmentPoolSubsystem`)**:
+    - 직선(`Linear`), 포물선(`Parabolic`), 바닥 바운스(`Bouncing`) 3종 비행 궤적 구현
+    - `[PunchOnly]` 주먹 적중 시 `UFragmentPoolSubsystem`을 통해 다수의 2D 물리 파편 사출 및 지면 바운스 연출
+    - `[KickOnly]` 발차기 적중 시 우측(`+X`) 고속 반사 사출 및 후속 오브젝트 도미노 연쇄 폭발(`ShatterFromChainHit`,危險 장애물 포함 분쇄) 구현
+    - 약점 불일치(Mismatch) 시 가드/손 저림 경직(`0.42s`) 및 콤보 리셋 페널티 구현
+  - **웨이브 스포너, 스크롤 무대 및 UMG HUD (`AObjectWaveSpawner`, `APhysicStageScenery`, `APhysicGameMode`, `APhysicGameState`, `UPhysicHUDWidget`)**:
+    - `UDataTable` 연동 및 6종의 프로시저럴 리듬/도미노 웨이브 패턴 무한 생성기 구현
+    - 우→좌 무한 스크롤 바닥 타일, 패럴랙스 빌딩 스카이라인, 상·중·하 레인 가이드 라인 및 타격 판정 존(Hit Zone) 호흡 링 구현
+    - 체력(HP), 자세(Stance), 웨이브/배속, 스코어/최고점수, 콤보, 최장 볼링 연쇄 기록, 피버 게이지 바 및 게임오버/즉시 재시작(`[R]`/`[Enter]`) UMG HUD 구현
 - **기획서 작성 (`docs/GDD.md`)**: 언리얼 엔진 5 (Paper2D + C++ & Blueprint) 기반 2D 횡스크롤 물리 격파 액션 게임 기획서 초안 작성
   - 상·중·하 3단 고도 라인 및 점프/숙이기/회피 조작 체계 정의
   - 주먹(파편화 파괴) vs 발차기(물리 반사 사출 및 뒤쪽 물건 연쇄 격파) 약점 매칭 시스템 설계
@@ -13,4 +32,3 @@
   - `main` 브랜치 기반 로컬 Git 저장소 초기화 및 작업 단위별 자동 커밋 체계 구성
   - 언리얼 엔진 5 C++/에셋용 `.gitignore`, `.gitattributes` 및 프로젝트 개요 `README.md` 추가
   - VS Code(`geminicodeassist.agentYoloMode: true`) 및 Antigravity(`CASCADE_COMMANDS_AUTO_EXECUTION_EAGER`, `ARTIFACT_REVIEW_MODE_TURBO`) YOLO 자동 승인 설정 적용
-

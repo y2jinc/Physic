@@ -1,0 +1,48 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UObject/NoExportTypes.h"
+#include "PhysicTypes.h"
+#include "PhysicSpriteFactory.generated.h"
+
+class UPaperSprite;
+class UPaperFlipbook;
+class UTexture2D;
+class UMaterialInterface;
+
+/**
+ * Paper2D 런타임/에디터 픽셀아트 스프라이트 및 플립북 생성 팩토리
+ * 별도의 외부 바이너리 텍스처 임포트 없이도 즉시 플레이 및 시각적 구분이 가능하도록
+ * 프로시저럴 2D 픽셀아트 텍스처와 UPaperSprite / UPaperFlipbook을 생성 및 캐싱합니다.
+ */
+UCLASS()
+class PHYSIC_API UPhysicSpriteFactory : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	/** 캐릭터 자세 및 공격 상태에 맞는 PaperFlipbook 반환 */
+	static UPaperFlipbook* GetCharacterFlipbook(ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType);
+
+	/** 공격 이펙트(주먹 임팩트 / 발차기 슬래시) 스프라이트 반환 */
+	static UPaperSprite* GetAttackSlashSprite(EAttackType AttackType);
+
+	/** 날아오는 물체의 약점 속성별 메인 스프라이트 반환 */
+	static UPaperSprite* GetFlyingObjectSprite(EObjectWeakness Weakness);
+
+	/** 약점 외곽선(오라/글로우) 스프라이트 반환 */
+	static UPaperSprite* GetAuraRingSprite(float RadiusUU = 54.0f);
+
+	/** 파편(Fragment) 스프라이트 반환 (Variant 0 ~ 3) */
+	static UPaperSprite* GetFragmentSprite(int32 VariantIndex);
+
+	/** 단색/그라데이션 직사각형 PaperSprite 반환 (배경, 레인 가이드라인, 바닥 타일용) */
+	static UPaperSprite* GetQuadSprite(FName KeyName, float WidthUU, float HeightUU, FColor PrimaryColor, FColor SecondaryColor, bool bCheckerboard = false);
+
+	/** 픽셀 배열로부터 PaperSprite를 생성 및 캐싱합니다. */
+	static UPaperSprite* CreateSpriteFromPixels(FName SpriteName, int32 TexWidth, int32 TexHeight, float WidthUU, float HeightUU, const TArray<FColor>& Pixels);
+
+private:
+	static UMaterialInterface* GetDefaultUnlitSpriteMaterial();
+};
+

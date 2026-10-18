@@ -1,0 +1,508 @@
+#include "PhysicPlayerCharacter.h"
+#include "FlyingObjectBase.h"
+#include "ObjectWaveSpawner.h"
+#include "PhysicGameState.h"
+#include "PhysicPlayerController.h"
+#include "PhysicSpriteFactory.h"
+#include "PaperFlipbookComponent.h"
+#include "PaperSpriteComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/InputComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "InputCoreTypes.h"
+
+APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	GetCapsuleComponent()->InitCapsuleSize(36.0f, 64.0f);
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+
+	// 2D XZ 평면 이동 구속
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->bConstrainToPlane = true;
+		MoveComp->SetPlaneConstraintNormal(FVector(0.0f, 1.0f, 0.0f));
+		MoveComp->GravityScale = 0.0f; // 커스텀 2D 고도 점프 물리로 정교하게 제어
+	}
+
+	if (UPaperFlipbookComponent* FlipbookComp = GetSprite())
+	{
+		FlipbookComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		FlipbookComp->SetCastShadow(false);
+		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, 10.0f));
+	}
+
+	StanceAuraSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("StanceAuraSprite"));
+	StanceAuraSprite->SetupAttachment(GetCapsuleComponent());
+	StanceAuraSprite->SetRelativeLocation(FVector(0.0f, 3.0f, 10.0f));
+	StanceAuraSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StanceAuraSprite->SetCastShadow(false);
+
+	AttackSlashSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("AttackSlashSprite"));
+	AttackSlashSprite->SetupAttachment(GetCapsuleComponent());
+	AttackSlashSprite->SetRelativeLocation(FVector(74.0f, -5.0f, 16.0f));
+	AttackSlashSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AttackSlashSprite->SetCastShadow(false);
+	AttackSlashSprite->SetVisibility(false);
+}
+
+void APhysicPlayerCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (StanceAuraSprite)
+	{
+		StanceAuraSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(66.0f));
+		StanceAuraSprite->SetVisibility(false);
+	}
+
+	ResetCharacterForNewRound();
+}
+
+void APhysicPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+	if (!PlayerInputComponent)
+	{
+		return;
+	}
+
+	// 점프 (상단 고도 대응 & 하단 위험물 회피): W / SpaceBar / Up
+	PlayerInputComponent->BindKey(EKeys::W, IE_Pressed, this, &APhysicPlayerCharacter::ActionJumpPressed);
+	PlayerInputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &APhysicPlayerCharacter::ActionJumpPressed);
+	PlayerInputComponent->BindKey(EKeys::Up, IE_Pressed, this, &APhysicPlayerCharacter::ActionJumpPressed);
+
+	// 숙이기 (하단 고도 타격 & 상·중단 위험물 회피): S / Down
+	PlayerInputComponent->BindKey(EKeys::S, IE_Pressed, this, &APhysicPlayerCharacter::ActionCrouchPressed);
+	PlayerInputComponent->BindKey(EKeys::S, IE_Released, this, &APhysicPlayerCharacter::ActionCrouchReleased);
+	PlayerInputComponent->BindKey(EKeys::Down, IE_Pressed, this, &APhysicPlayerCharacter::ActionCrouchPressed);
+	PlayerInputComponent->BindKey(EKeys::Down, IE_Released, this, &APhysicPlayerCharacter::ActionCrouchReleased);
+
+	// 회피/백스텝 (무적 프레임 I-Frame): LeftShift / RightShift / A / Left
+	PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &APhysicPlayerCharacter::ActionDodgePressed);
+	PlayerInputComponent->BindKey(EKeys::RightShift, IE_Pressed, this, &APhysicPlayerCharacter::ActionDodgePressed);
+	PlayerInputComponent->BindKey(EKeys::A, IE_Pressed, this, &APhysicPlayerCharacter::ActionDodgePressed);
+	PlayerInputComponent->BindKey(EKeys::Left, IE_Pressed, this, &APhysicPlayerCharacter::ActionDodgePressed);
+
+	// 주먹 (Punch - 파편 격파): J / Z / 마우스 좌클릭
+	PlayerInputComponent->BindKey(EKeys::J, IE_Pressed, this, &APhysicPlayerCharacter::ActionPunchPressed);
+	PlayerInputComponent->BindKey(EKeys::Z, IE_Pressed, this, &APhysicPlayerCharacter::ActionPunchPressed);
+	PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &APhysicPlayerCharacter::ActionPunchPressed);
+
+	// 발차기 (Kick - 물리 반사 연쇄): K / X / 마우스 우클릭
+	PlayerInputComponent->BindKey(EKeys::K, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
+	PlayerInputComponent->BindKey(EKeys::X, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
+	PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &APhysicPlayerCharacter::ActionKickPressed);
+}
+
+void APhysicPlayerCharacter::ResetCharacterForNewRound()
+{
+	CurrentStance = ECharacterStance::Standing;
+	bWantsCrouch = false;
+	bIsAttacking = false;
+	bIsInAir = false;
+	CurrentHeightZ = PhysicConstants::GetLaneHeightZ(EFlightLane::Low);
+	VerticalVelocityZ = 0.0f;
+	AttackAnimTimer = 0.0f;
+	DodgeRemainingTime = 0.0f;
+	DodgeCooldownTimer = 0.0f;
+	StunRemainingTime = 0.0f;
+	HitStopRemainingTime = 0.0f;
+	CustomTimeDilation = 1.0f;
+
+	SetActorLocationAndRotation(
+		FVector(PhysicConstants::PlayerRunnerX, 0.0f, CurrentHeightZ),
+		FRotator::ZeroRotator,
+		false,
+		nullptr,
+		ETeleportType::TeleportPhysics);
+
+	UpdateCharacterFlipbookVisuals();
+}
+
+void APhysicPlayerCharacter::ActionJumpPressed()
+{
+	if (IsStunned())
+	{
+		return;
+	}
+
+	if (!bIsInAir)
+	{
+		bIsInAir = true;
+		bWantsCrouch = false;
+		// 상단(High Lane = 245.f) 고도에 정확히 도달하는 점프 초기 속도
+		VerticalVelocityZ = 940.0f;
+		CurrentStance = ECharacterStance::Jumping;
+		UpdateCharacterFlipbookVisuals();
+	}
+}
+
+void APhysicPlayerCharacter::ActionCrouchPressed()
+{
+	bWantsCrouch = true;
+	if (IsStunned())
+	{
+		return;
+	}
+
+	if (bIsInAir)
+	{
+		// 공중에서 S/아래 키 입력 시 고속 급강하(Fast Fall)!
+		VerticalVelocityZ = FMath::Min(VerticalVelocityZ, -1350.0f);
+	}
+	else
+	{
+		CurrentStance = ECharacterStance::Crouching;
+		UpdateCharacterFlipbookVisuals();
+	}
+}
+
+void APhysicPlayerCharacter::ActionCrouchReleased()
+{
+	bWantsCrouch = false;
+	if (!bIsInAir && CurrentStance == ECharacterStance::Crouching)
+	{
+		CurrentStance = ECharacterStance::Standing;
+		UpdateCharacterFlipbookVisuals();
+	}
+}
+
+void APhysicPlayerCharacter::ActionDodgePressed()
+{
+	if (IsStunned() || DodgeCooldownTimer > 0.0f)
+	{
+		return;
+	}
+
+	DodgeRemainingTime = 0.36f;
+	DodgeCooldownTimer = 0.62f;
+	CurrentStance = ECharacterStance::Dodging;
+	UpdateCharacterFlipbookVisuals();
+}
+
+void APhysicPlayerCharacter::ActionPunchPressed()
+{
+	if (IsStunned())
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+	ActiveAttackType = EAttackType::Punch;
+	AttackAnimTimer = 0.17f;
+
+	if (AttackSlashSprite)
+	{
+		AttackSlashSprite->SetSprite(UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType::Punch));
+		AttackSlashSprite->SetSpriteColor(FLinearColor(1.0f, 0.85f, 0.35f, 0.95f));
+		AttackSlashSprite->SetVisibility(true);
+	}
+
+	UpdateCharacterFlipbookVisuals();
+	ExecuteAttackHitCheck(EAttackType::Punch);
+}
+
+void APhysicPlayerCharacter::ActionKickPressed()
+{
+	if (IsStunned())
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+	ActiveAttackType = EAttackType::Kick;
+	AttackAnimTimer = 0.22f;
+
+	if (AttackSlashSprite)
+	{
+		AttackSlashSprite->SetSprite(UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType::Kick));
+		AttackSlashSprite->SetSpriteColor(FLinearColor(0.35f, 0.95f, 1.0f, 0.95f));
+		AttackSlashSprite->SetVisibility(true);
+	}
+
+	UpdateCharacterFlipbookVisuals();
+	ExecuteAttackHitCheck(EAttackType::Kick);
+}
+
+void APhysicPlayerCharacter::ApplyStunState(float DurationSeconds)
+{
+	StunRemainingTime = FMath::Max(StunRemainingTime, DurationSeconds);
+	DodgeRemainingTime = 0.0f;
+	bIsAttacking = false;
+	if (AttackSlashSprite)
+	{
+		AttackSlashSprite->SetVisibility(false);
+	}
+	CurrentStance = ECharacterStance::Stunned;
+	UpdateCharacterFlipbookVisuals();
+}
+
+void APhysicPlayerCharacter::TriggerHitFeedback(float HitStopDuration, float ShakeIntensity)
+{
+	if (HitStopDuration > 0.0f)
+	{
+		HitStopRemainingTime = FMath::Max(HitStopRemainingTime, HitStopDuration);
+		CustomTimeDilation = 0.08f;
+	}
+
+	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetController()))
+	{
+		PC->TriggerCameraImpact(ShakeIntensity);
+	}
+}
+
+EFlightLane APhysicPlayerCharacter::GetActiveAttackLane() const
+{
+	if (bIsInAir || CurrentHeightZ > 140.0f)
+	{
+		return EFlightLane::High;
+	}
+	if (CurrentStance == ECharacterStance::Crouching || bWantsCrouch)
+	{
+		return EFlightLane::Low;
+	}
+	return EFlightLane::Mid;
+}
+
+void APhysicPlayerCharacter::GetBodyVerticalBounds(float& OutBottomZ, float& OutTopZ) const
+{
+	if (CurrentStance == ECharacterStance::Crouching)
+	{
+		// 숙이기 상태: 하단(Low)만 차지하므로 상단(High) 및 중단(Mid) 물체를 안전하게 흘려보냄
+		OutBottomZ = CurrentHeightZ - 25.0f;
+		OutTopZ = CurrentHeightZ + 38.0f;
+	}
+	else if (bIsInAir)
+	{
+		// 점프 상태: 하단(Low) 물체를 뛰어넘음
+		OutBottomZ = CurrentHeightZ - 18.0f;
+		OutTopZ = CurrentHeightZ + 95.0f;
+	}
+	else
+	{
+		// 기본 서 있는 상태: 하단(Low) 및 중단(Mid) 영역 차지, 상단(High=245)은 머리 위로 지나감
+		OutBottomZ = CurrentHeightZ - 25.0f;
+		OutTopZ = CurrentHeightZ + 125.0f;
+	}
+}
+
+void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FVector PlayerLoc = GetActorLocation();
+	const EFlightLane PlayerAttackLane = GetActiveAttackLane();
+	const float TargetLaneCenterZ = PhysicConstants::GetLaneHeightZ(PlayerAttackLane);
+
+	AFlyingObjectBase* BestTarget = nullptr;
+	float BestDistX = TNumericLimits<float>::Max();
+
+	for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
+	{
+		AFlyingObjectBase* Obj = *It;
+		if (!IsValid(Obj) || !Obj->IsObjectActive() || Obj->IsReflectedProjectile())
+		{
+			continue;
+		}
+
+		const FVector ObjLoc = Obj->GetActorLocation();
+		const float DeltaX = ObjLoc.X - PlayerLoc.X;
+
+		// 전방 타격 판정 구간: 캐릭터 약간 뒤(-70cm) ~ 전방(+255cm)
+		if (DeltaX < -70.0f || DeltaX > 255.0f)
+		{
+			continue;
+		}
+
+		// 고도(상·중·하) 일치 여부 또는 Z 거리 허용 오차 검사
+		// 기본 서 있는 상태에서도 중단/하단 근접 물체를 쾌적하게 타격할 수 있도록 관대한 판정 적용
+		const EFlightLane ObjLane = Obj->GetCurrentFlightLane();
+		const float VerticalDiff = FMath::Abs(ObjLoc.Z - TargetLaneCenterZ);
+		const bool bLaneMatches = (ObjLane == PlayerAttackLane)
+			|| (VerticalDiff <= 98.0f)
+			|| (!bIsInAir && !bWantsCrouch && (ObjLane == EFlightLane::Mid || ObjLane == EFlightLane::Low));
+
+		if (!bLaneMatches)
+		{
+			continue;
+		}
+
+		const float AbsDistX = FMath::Abs(DeltaX - 75.0f);
+		if (AbsDistX < BestDistX)
+		{
+			BestDistX = AbsDistX;
+			BestTarget = Obj;
+		}
+	}
+
+	if (BestTarget)
+	{
+		EHitJudgement Judgement = EHitJudgement::Good;
+		if (BestDistX <= 52.0f)
+		{
+			Judgement = EHitJudgement::Perfect;
+		}
+		else if (BestDistX <= 105.0f)
+		{
+			Judgement = EHitJudgement::Great;
+		}
+
+		BestTarget->OnHitByPlayer(AttackType, Judgement, this);
+	}
+}
+
+void APhysicPlayerCharacter::Tick(float DeltaTime)
+{
+	// 역경직(Hit Stop) 타이머는 실제 경과 시간 기준으로 복구
+	const float RealDelta = DeltaTime / FMath::Max(0.01f, CustomTimeDilation);
+	if (HitStopRemainingTime > 0.0f)
+	{
+		HitStopRemainingTime -= RealDelta;
+		if (HitStopRemainingTime <= 0.0f)
+		{
+			HitStopRemainingTime = 0.0f;
+			CustomTimeDilation = 1.0f;
+		}
+	}
+
+	Super::Tick(DeltaTime);
+
+	if (DodgeCooldownTimer > 0.0f)
+	{
+		DodgeCooldownTimer = FMath::Max(0.0f, DodgeCooldownTimer - DeltaTime);
+	}
+
+	bool bVisualStateDirty = false;
+
+	if (AttackAnimTimer > 0.0f)
+	{
+		AttackAnimTimer -= DeltaTime;
+		if (AttackAnimTimer <= 0.0f)
+		{
+			AttackAnimTimer = 0.0f;
+			bIsAttacking = false;
+			if (AttackSlashSprite)
+			{
+				AttackSlashSprite->SetVisibility(false);
+			}
+			bVisualStateDirty = true;
+		}
+	}
+
+	if (StunRemainingTime > 0.0f)
+	{
+		StunRemainingTime -= DeltaTime;
+		if (StunRemainingTime <= 0.0f)
+		{
+			StunRemainingTime = 0.0f;
+			CurrentStance = bIsInAir ? ECharacterStance::Jumping : (bWantsCrouch ? ECharacterStance::Crouching : ECharacterStance::Standing);
+			bVisualStateDirty = true;
+		}
+	}
+
+	if (DodgeRemainingTime > 0.0f)
+	{
+		DodgeRemainingTime -= DeltaTime;
+		if (DodgeRemainingTime <= 0.0f)
+		{
+			DodgeRemainingTime = 0.0f;
+			if (!IsStunned())
+			{
+				CurrentStance = bIsInAir ? ECharacterStance::Jumping : (bWantsCrouch ? ECharacterStance::Crouching : ECharacterStance::Standing);
+			}
+			bVisualStateDirty = true;
+		}
+	}
+
+	UpdateVerticalPhysics(DeltaTime);
+
+	if (bVisualStateDirty)
+	{
+		UpdateCharacterFlipbookVisuals();
+	}
+
+	// 회피 무적 또는 피버 모드 시 캐릭터 주변 오라 링 표시
+	if (StanceAuraSprite)
+	{
+		const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
+		const bool bFever = GS && GS->IsFeverActive();
+		if (IsDodgingInvincible())
+		{
+			StanceAuraSprite->SetVisibility(true);
+			StanceAuraSprite->SetSpriteColor(FLinearColor(0.15f, 0.95f, 1.0f, 0.85f));
+		}
+		else if (bFever)
+		{
+			StanceAuraSprite->SetVisibility(true);
+			StanceAuraSprite->SetSpriteColor(FLinearColor(1.0f, 0.85f, 0.15f, 0.80f));
+		}
+		else
+		{
+			StanceAuraSprite->SetVisibility(false);
+		}
+	}
+}
+
+void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
+{
+	const float GroundZ = PhysicConstants::GetLaneHeightZ(EFlightLane::Low);
+
+	if (bIsInAir)
+	{
+		constexpr float JumpGravityZ = -2450.0f;
+		VerticalVelocityZ += JumpGravityZ * DeltaTime;
+		CurrentHeightZ += VerticalVelocityZ * DeltaTime;
+
+		if (CurrentHeightZ <= GroundZ)
+		{
+			CurrentHeightZ = GroundZ;
+			VerticalVelocityZ = 0.0f;
+			bIsInAir = false;
+			if (!IsStunned() && !IsDodgingInvincible())
+			{
+				CurrentStance = bWantsCrouch ? ECharacterStance::Crouching : ECharacterStance::Standing;
+				UpdateCharacterFlipbookVisuals();
+			}
+		}
+	}
+	else
+	{
+		CurrentHeightZ = GroundZ;
+	}
+
+	// 회피(Dodge) 중에는 살짝 좌측 뒤로 백스텝했다가 원위치로 부드럽게 복귀
+	const float TargetX = IsDodgingInvincible() ? PhysicConstants::PlayerDodgeX : PhysicConstants::PlayerRunnerX;
+	const float NewX = FMath::FInterpTo(GetActorLocation().X, TargetX, DeltaTime, 18.0f);
+
+	// 공격 슬래시 이펙트 위치 보정 (숙이기/기본/점프)
+	if (AttackSlashSprite && bIsAttacking)
+	{
+		const float SlashZ = (CurrentStance == ECharacterStance::Crouching) ? -14.0f : 26.0f;
+		AttackSlashSprite->SetRelativeLocation(FVector(78.0f, -5.0f, SlashZ));
+	}
+
+	SetActorLocation(FVector(NewX, 0.0f, CurrentHeightZ));
+}
+
+void APhysicPlayerCharacter::UpdateCharacterFlipbookVisuals()
+{
+	if (UPaperFlipbookComponent* FlipbookComp = GetSprite())
+	{
+		UPaperFlipbook* TargetFB = UPhysicSpriteFactory::GetCharacterFlipbook(CurrentStance, bIsAttacking, ActiveAttackType);
+		if (TargetFB && FlipbookComp->GetFlipbook() != TargetFB)
+		{
+			FlipbookComp->SetFlipbook(TargetFB);
+			FlipbookComp->PlayFromStart();
+		}
+	}
+}
+

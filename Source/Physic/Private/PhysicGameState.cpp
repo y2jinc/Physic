@@ -1,0 +1,243 @@
+#include "PhysicGameState.h"
+
+APhysicGameState::APhysicGameState()
+{
+	ResetStateForNewGame();
+}
+
+void APhysicGameState::ResetStateForNewGame()
+{
+	CurrentScore = 0;
+	CurrentCombo = 0;
+	MaxCombo = 0;
+	TotalChainHits = 0;
+	MaxChainRecord = 0;
+	PlayerHP = MaxPlayerHP;
+	FeverGauge = 0.0f;
+	bIsFeverActive = false;
+	FeverRemainingTime = 0.0f;
+	ScrollSpeedMultiplier = 1.0f;
+	StageWaveNumber = 1;
+	ElapsedSurvivalTime = 0.0f;
+	bIsGameOver = false;
+
+	ShowFeedbackBanner(
+		FText::FromString(TEXT("🥊 붉은 물건은 주먹[J] 격파!  🦵 푸른 물건은 발차기[K]로 날려 연쇄 폭파!")),
+		FLinearColor(1.0f, 0.92f, 0.35f, 1.0f),
+		3.2f);
+
+	OnStateChanged.Broadcast();
+}
+
+void APhysicGameState::TickGameState(float DeltaTime)
+{
+	if (bIsGameOver)
+	{
+		return;
+	}
+
+	ElapsedSurvivalTime += DeltaTime;
+	StageWaveNumber = 1 + FMath::FloorToInt(ElapsedSurvivalTime / 18.0f);
+	ScrollSpeedMultiplier = FMath::Clamp(1.0f + (ElapsedSurvivalTime * 0.012f), 1.0f, 2.25f);
+
+	if (FeedbackDisplayTimer > 0.0f)
+	{
+		FeedbackDisplayTimer = FMath::Max(0.0f, FeedbackDisplayTimer - DeltaTime);
+	}
+
+	if (bIsFeverActive)
+	{
+		FeverRemainingTime -= DeltaTime;
+		FeverGauge = FMath::Clamp((FeverRemainingTime / FeverTotalDuration) * 100.0f, 0.0f, 100.0f);
+		if (FeverRemainingTime <= 0.0f)
+		{
+			bIsFeverActive = false;
+			FeverRemainingTime = 0.0f;
+			FeverGauge = 0.0f;
+			ShowFeedbackBanner(FText::FromString(TEXT("FEVER TIME 종료!")), FLinearColor(0.85f, 0.85f, 0.95f, 1.0f), 1.0f);
+			OnFeverModeChanged.Broadcast(false);
+		}
+	}
+}
+
+void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Judgement, EAttackType AttackType, bool bLaunchedKick)
+{
+	if (bIsGameOver)
+	{
+		return;
+	}
+
+	CurrentCombo++;
+	MaxCombo = FMath::Max(MaxCombo, CurrentCombo);
+
+	float JudgementMult = 1.0f;
+	FString JudgeLabel = TEXT("GOOD");
+	FLinearColor BannerColor(0.55f, 0.95f, 0.55f, 1.0f);
+
+	if (Judgement == EHitJudgement::Perfect)
+	{
+		JudgementMult = 1.5f;
+		JudgeLabel = TEXT("PERFECT!");
+		BannerColor = FLinearColor(1.0f, 0.88f, 0.18f, 1.0f);
+	}
+	else if (Judgement == EHitJudgement::Great)
+	{
+		JudgementMult = 1.25f;
+		JudgeLabel = TEXT("GREAT!");
+		BannerColor = FLinearColor(0.25f, 0.85f, 1.0f, 1.0f);
+	}
+
+	const float ComboMult = 1.0f + FMath::Min(CurrentCombo * 0.05f, 2.0f);
+	const float FeverMult = bIsFeverActive ? 2.0f : 1.0f;
+	const int32 FinalPoints = FMath::RoundToInt(BasePoints * JudgementMult * ComboMult * FeverMult);
+
+	CurrentScore += FinalPoints;
+	HighScore = FMath::Max(HighScore, CurrentScore);
+
+	AddFeverGauge((Judgement == EHitJudgement::Perfect) ? 14.0f : 9.5f);
+
+	const FString ActionName = bLaunchedKick
+		? TEXT("🦵 발차기 반사 사출!")
+		: ((AttackType == EAttackType::Punch) ? TEXT("🥊 주먹 파편 격파!") : TEXT("🦵 발차기 격파!"));
+
+	ShowFeedbackBanner(
+		FText::FromString(FString::Printf(TEXT("%s %s (+%d)"), *JudgeLabel, *ActionName, FinalPoints)),
+		BannerColor,
+		0.9f);
+
+	OnStateChanged.Broadcast();
+}
+
+void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoints)
+{
+	if (bIsGameOver)
+	{
+		return;
+	}
+
+	TotalChainHits++;
+	MaxChainRecord = FMath::Max(MaxChainRecord, ChainIndex);
+	CurrentCombo++;
+	MaxCombo = FMath::Max(MaxCombo, CurrentCombo);
+
+	const int32 ChainBonus = BasePoints * FMath::Clamp(ChainIndex, 1, 10) * (bIsFeverActive ? 3 : 2);
+	CurrentScore += ChainBonus;
+	HighScore = FMath::Max(HighScore, CurrentScore);
+
+	AddFeverGauge(16.0f);
+
+	ShowFeedbackBanner(
+		FText::FromString(FString::Printf(TEXT("🔥 %d CHAIN 연쇄 폭파!! (+%d)"), ChainIndex, ChainBonus)),
+		FLinearColor(0.18f, 0.92f, 1.0f, 1.0f),
+		1.25f);
+
+	OnStateChanged.Broadcast();
+}
+
+void APhysicGameState::RegisterJustDodge()
+{
+	if (bIsGameOver)
+	{
+		return;
+	}
+
+	CurrentCombo++;
+	MaxCombo = FMath::Max(MaxCombo, CurrentCombo);
+	const int32 DodgeBonus = 250;
+	CurrentScore += DodgeBonus;
+	HighScore = FMath::Max(HighScore, CurrentScore);
+
+	AddFeverGauge(18.0f);
+
+	ShowFeedbackBanner(
+		FText::FromString(FString::Printf(TEXT("⚡ JUST DODGE! 아슬아슬 회피 (+%d)"), DodgeBonus)),
+		FLinearColor(0.35f, 1.0f, 0.85f, 1.0f),
+		1.0f);
+
+	OnStateChanged.Broadcast();
+}
+
+void APhysicGameState::RegisterMismatchPenalty(EAttackType UsedAttack, EObjectWeakness TargetWeakness)
+{
+	if (bIsGameOver)
+	{
+		return;
+	}
+
+	CurrentCombo = 0;
+
+	if (TargetWeakness == EObjectWeakness::KickOnly && UsedAttack == EAttackType::Punch)
+	{
+		ShowFeedbackBanner(
+			FText::FromString(TEXT("💥 가드 튕김 경직! (푸른 철제 물건은 발차기[K]로 차야 합니다!)")),
+			FLinearColor(1.0f, 0.42f, 0.15f, 1.0f),
+			1.4f);
+	}
+	else if (TargetWeakness == EObjectWeakness::PunchOnly && UsedAttack == EAttackType::Kick)
+	{
+		ShowFeedbackBanner(
+			FText::FromString(TEXT("💥 약점 불일치 경직! (붉은 상자는 주먹[J]으로 깨야 합니다!)")),
+			FLinearColor(1.0f, 0.42f, 0.15f, 1.0f),
+			1.4f);
+	}
+
+	OnStateChanged.Broadcast();
+}
+
+bool APhysicGameState::ApplyPlayerDamage(int32 DamageAmount, const FText& HitReason)
+{
+	if (bIsGameOver)
+	{
+		return true;
+	}
+
+	PlayerHP = FMath::Max(0, PlayerHP - FMath::Max(1, DamageAmount));
+	CurrentCombo = 0;
+
+	if (PlayerHP <= 0)
+	{
+		bIsGameOver = true;
+		ShowFeedbackBanner(
+			FText::FromString(TEXT("💀 GAME OVER! [R] 또는 [Enter] 키로 즉시 재도전")),
+			FLinearColor(1.0f, 0.18f, 0.22f, 1.0f),
+			10.0f);
+	}
+	else
+	{
+		ShowFeedbackBanner(
+			FText::FromString(FString::Printf(TEXT("💔 피격! %s (남은 체력: %d / %d)"), *HitReason.ToString(), PlayerHP, MaxPlayerHP)),
+			FLinearColor(1.0f, 0.22f, 0.28f, 1.0f),
+			1.35f);
+	}
+
+	OnStateChanged.Broadcast();
+	return bIsGameOver;
+}
+
+void APhysicGameState::AddFeverGauge(float Amount)
+{
+	if (bIsGameOver || bIsFeverActive)
+	{
+		return;
+	}
+
+	FeverGauge = FMath::Clamp(FeverGauge + Amount, 0.0f, 100.0f);
+	if (FeverGauge >= 100.0f)
+	{
+		bIsFeverActive = true;
+		FeverRemainingTime = FeverTotalDuration;
+		ShowFeedbackBanner(
+			FText::FromString(TEXT("🌟 FEVER TIME 발동!! 모든 물건 만능 격파 & 점수 2배! 🌟")),
+			FLinearColor(1.0f, 0.88f, 0.12f, 1.0f),
+			2.0f);
+		OnFeverModeChanged.Broadcast(true);
+	}
+}
+
+void APhysicGameState::ShowFeedbackBanner(const FText& Message, const FLinearColor& Color, float Duration)
+{
+	LastFeedbackText = Message;
+	LastFeedbackColor = Color;
+	FeedbackDisplayTimer = Duration;
+}
+

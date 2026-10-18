@@ -1,0 +1,48 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "PhysicEditor Win64 Development Build",
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
+			"command": "D:\\git_repository\\UnrealEngine\\Engine\\Build\\BatchFiles\\Build.bat",
+			"args": [
+				"PhysicEditor",
+				"Win64",
+				"Development",
+				"${workspaceFolder}\\Physic.uproject",
+				"-WaitMutex"
+			],
+			"problemMatcher": "$msCompile",
+			"type": "process"
+		},
+		{
+			"label": "PhysicEditor Win64 DebugGame Build",
+			"group": "build",
+			"command": "D:\\git_repository\\UnrealEngine\\Engine\\Build\\BatchFiles\\Build.bat",
+			"args": [
+				"PhysicEditor",
+				"Win64",
+				"DebugGame",
+				"${workspaceFolder}\\Physic.uproject",
+				"-WaitMutex"
+			],
+			"problemMatcher": "$msCompile",
+			"type": "process"
+		},
+		{
+			"label": "Launch Physic Smasher (Standalone Game)",
+			"command": "D:\\git_repository\\UnrealEngine\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+			"args": [
+				"${workspaceFolder}\\Physic.uproject",
+				"-game",
+				"-ResX=1600",
+				"-ResY=900",
+				"-Windowed"
+			],
+			"type": "process"
+		}
+	]
+}

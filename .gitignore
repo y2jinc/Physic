@@ -8,7 +8,10 @@ DerivedDataCache/
 
 # Visual Studio / Rider / IDE files
 .vs/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
 .idea/
 *.sln
 *.suo
@@ -17,6 +20,7 @@ DerivedDataCache/
 *.VC.db
 *.VC.VC.opendb
 .vsconfig
+*.code-workspace
 
 # Built data for maps
 *_BuiltData.uasset

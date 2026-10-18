@@ -1,0 +1,33 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"name": "Launch PhysicEditor (Development)",
+			"request": "launch",
+			"preLaunchTask": "PhysicEditor Win64 Development Build",
+			"program": "D:\\git_repository\\UnrealEngine\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+			"args": [
+				"${workspaceFolder}\\Physic.uproject"
+			],
+			"cwd": "D:\\git_repository\\UnrealEngine",
+			"type": "cppvsdbg",
+			"visualizerFile": "D:\\git_repository\\UnrealEngine\\Engine\\Extras\\VisualStudioDebugging\\Unreal.natvis"
+		},
+		{
+			"name": "Play Physic Smasher Standalone (-game)",
+			"request": "launch",
+			"preLaunchTask": "PhysicEditor Win64 Development Build",
+			"program": "D:\\git_repository\\UnrealEngine\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+			"args": [
+				"${workspaceFolder}\\Physic.uproject",
+				"-game",
+				"-ResX=1600",
+				"-ResY=900",
+				"-Windowed"
+			],
+			"cwd": "D:\\git_repository\\UnrealEngine",
+			"type": "cppvsdbg",
+			"visualizerFile": "D:\\git_repository\\UnrealEngine\\Engine\\Extras\\VisualStudioDebugging\\Unreal.natvis"
+		}
+	]
+}
