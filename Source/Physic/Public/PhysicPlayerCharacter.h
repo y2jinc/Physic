@@ -58,6 +58,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|Actions")
 	void ActionUltimatePressed();
 
+	/** AI 자동 시연(Auto-Demo Showcase) 모드 토글 (Tab / F1 키 또는 -AutoDemo 실행 옵션) */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Demo")
+	void ToggleAutoDemoMode();
+
+	UFUNCTION(BlueprintPure, Category = "Physic|Demo")
+	bool IsAutoDemoMode() const { return bAutoPlayDemoMode; }
+
 	// GAS GameplayAbility 내부 실행 콜백
 	void ExecuteJumpAbilityInternal();
 	void ExecuteCrouchAbilityInternal();
@@ -96,6 +103,7 @@ protected:
 	void UpdateVerticalPhysics(float DeltaTime);
 	void UpdateCharacterFlipbookVisuals();
 	void SyncGameplayTagsWithState();
+	void UpdateAutoDemoAI(float DeltaTime);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|GAS")
 	TObjectPtr<UPhysicAbilitySystemComponent> AbilitySystemComp;
@@ -115,6 +123,7 @@ private:
 	ECharacterStance CurrentStance = ECharacterStance::Standing;
 	bool bWantsCrouch = false;
 	bool bIsAttacking = false;
+	bool bAutoPlayDemoMode = false;
 	EAttackType ActiveAttackType = EAttackType::Punch;
 
 	float CurrentHeightZ = 65.0f;

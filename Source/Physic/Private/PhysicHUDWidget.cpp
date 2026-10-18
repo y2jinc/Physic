@@ -131,7 +131,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	CreateStyledText(
 		BottomVBox,
 		TEXT("ControlsHintText"),
-		FText::FromString(TEXT("[J/Z/좌클릭] 주먹(빨간상자·보스외피 격파)  |  [K/X/우클릭] 발차기(파란드럼통·노출코어 볼링반사!)  |  [Q/L/휠클릭] 충격파 필살기(피버 50%)  |  [W/Space] 점프  |  [S] 숙이기  |  [Shift/A] 회피")),
+		FText::FromString(TEXT("[J/Z/좌클릭] 주먹(상자·보스외피)  |  [K/X/우클릭] 발차기(드럼통·코어 볼링반사!)  |  [Q/L/휠클릭] 필살기  |  [W/Space] 점프  |  [S] 숙이기  |  [Shift/A] 회피  |  [Tab/F1] AI 자동시연")),
 		11,
 		FLinearColor(0.75f, 0.84f, 0.96f, 1.0f)
 	);
@@ -247,7 +247,8 @@ void UPhysicHUDWidget::RefreshHUD()
 			default:
 				break;
 			}
-			StanceText->SetText(FText::FromString(FString::Printf(TEXT("STANCE: %s"), *StanceLabel)));
+			const FString DemoPrefix = PlayerChar->IsAutoDemoMode() ? TEXT("[🤖 AI DEMO ON] ") : TEXT("");
+			StanceText->SetText(FText::FromString(FString::Printf(TEXT("%sSTANCE: %s"), *DemoPrefix, *StanceLabel)));
 
 			if (GASTagsText && PlayerChar->GetPhysicAbilitySystemComponent())
 			{

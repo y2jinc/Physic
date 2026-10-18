@@ -29,3 +29,4 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Physic|SaveData")
 	int32 TotalObjectsSmashed = 0;
 };
+

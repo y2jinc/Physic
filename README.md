@@ -29,6 +29,7 @@ Unreal Engine 5 (**Paper2D + C++ & Blueprint**) 기반 **2D 횡스크롤 물리 
 | **점프 (Jump)** | `W`, `Space`, `Up` | 하단 장애물 회피 및 상단(High) 라인 타격 |
 | **숙이기 (Crouch)** | `S`, `Down`, `Left Ctrl` | 상·중단 장애물 회피 및 하단(Low) 라인 타격 (공중 입력 시 급강하) |
 | **회피 (Dodge)** | `Left Shift`, `A`, `Left` | 백스텝 무적(I-Frame) 회피 및 `JUST DODGE!` 보너스 |
+| **AI 자동 시연 토글** | `Tab`, `F1` | 실시간 AI 오토플레이 쇼케이스 모드 ON/OFF 전환 |
 | **라운드 재시작** | `R`, `Enter` (또는 UI 버튼) | 즉시 라운드 초기화 및 재시작 |
 
 ---
@@ -42,7 +43,7 @@ Unreal Engine 5 (**Paper2D + C++ & Blueprint**) 기반 **2D 횡스크롤 물리 
 - [`UPhysicSaveGame`](Source/Physic/Public/PhysicSaveGame.h): 최고 점수(`BestScore`), 최대 콤보(`BestCombo`), 최장 볼링 연쇄(`BestBowlingChain`), 누적 격파 수(`TotalObjectsSmashed`) 영구 로컬 저장(`PhysicSmasherCareer.sav`) 클래스
 - [`PhysicTypes.h`](Source/Physic/Public/PhysicTypes.h): 고도(`EFlightLane`), 자세(`ECharacterStance`), 공격(`EAttackType`), 약점(`EObjectWeakness`, `BossArmored` 포함), 궤적(`EFlyingTrajectory`), 판정(`EHitJudgement`) 열거형 및 DataTable 행 구조체(`FFlyingObjectWaveRow`), 물리 상수 정의
 - [`UPhysicSpriteFactory`](Source/Physic/Public/PhysicSpriteFactory.h): 외부 바이너리 텍스처 의존 없이 즉시 실행·시각 구분이 가능한 Paper2D 런타임 픽셀아트 `UTexture2D` · `UPaperSprite` · `UPaperFlipbook` 프로시저럴 생성 및 캐싱 팩토리
-- [`APhysicPlayerCharacter`](Source/Physic/Public/PhysicPlayerCharacter.h): `APaperCharacter` + `IAbilitySystemInterface` 기반 3단 고도 제어, 주먹·발차기·필살기 어빌리티 발동, 스윗스팟 타이밍 판정(`PERFECT`/`GREAT`/`GOOD`), 역경직(Hit Stop) 구현
+- [`APhysicPlayerCharacter`](Source/Physic/Public/PhysicPlayerCharacter.h): `APaperCharacter` + `IAbilitySystemInterface` 기반 3단 고도 제어, 주먹·발차기·필살기 어빌리티 발동, 스윗스팟 타이밍 판정(`PERFECT`/`GREAT`/`GOOD`), 역경직(Hit Stop) 및 AI 자동 시연(`UpdateAutoDemoAI`) 구현
 - [`AFlyingObjectBase`](Source/Physic/Public/FlyingObjectBase.h): 직선·포물선·바운스 2D 비행 물리, 2단 복합 장갑(`BossArmored`) 주먹→발차기 연계 기믹(성공 시 `+1 HP` 회복), 자세별 입체 반사 탄도(어퍼킥/다이버킥) 및 후속 오브젝트 도미노 연쇄 격파(`ShatterFromChainHit`) 구현
 - [`APhysicFragmentActor` & `APhysicImpactRingActor`](Source/Physic/Public/PhysicFragmentActor.h) & [`UFragmentPoolSubsystem`](Source/Physic/Public/FragmentPoolSubsystem.h): XZ 2D 평면 물리 파편 액터, GAS GameplayCue 연동 2D 확산 충격파 링/월드 플로팅 텍스트 액터 및 `UWorldSubsystem` 기반 오브젝트 풀링 시스템
 - [`AObjectWaveSpawner`](Source/Physic/Public/ObjectWaveSpawner.h): `UDataTable` 기반 웨이브 및 6종의 프로시저럴 리듬/도미노/복합장갑 보스 웨이브 패턴 생성기 & 오브젝트 풀 매니저
@@ -64,6 +65,10 @@ Unreal Engine 5 (**Paper2D + C++ & Blueprint**) 기반 **2D 횡스크롤 물리 
 3. **2D 스탠드얼론 게임 즉시 실행 (`1600x900 Windowed`)**:
    ```bat
    .\PlayStandaloneGame.bat
+   ```
+4. **실시간 AI 자동 시연 쇼케이스 실행 (`-AutoDemo`)**:
+   ```bat
+   .\PlayDemoShowcase.bat
    ```
 
 ---

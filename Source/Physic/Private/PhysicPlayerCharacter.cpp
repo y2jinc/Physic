@@ -16,6 +16,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputCoreTypes.h"
+#include "Misc/CommandLine.h"
 
 APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -79,6 +80,11 @@ void APhysicPlayerCharacter::BeginPlay()
 		StanceAuraSprite->SetVisibility(false);
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("AutoDemo")))
+	{
+		bAutoPlayDemoMode = true;
+	}
+
 	ResetCharacterForNewRound();
 }
 
@@ -132,6 +138,31 @@ void APhysicPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
 	PlayerInputComponent->BindKey(EKeys::Q, IE_Pressed, this, &APhysicPlayerCharacter::ActionUltimatePressed);
 	PlayerInputComponent->BindKey(EKeys::L, IE_Pressed, this, &APhysicPlayerCharacter::ActionUltimatePressed);
 	PlayerInputComponent->BindKey(EKeys::MiddleMouseButton, IE_Pressed, this, &APhysicPlayerCharacter::ActionUltimatePressed);
+
+	// AI 자동 시연(Auto-Demo Showcase) 모드 토글: Tab / F1
+	PlayerInputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &APhysicPlayerCharacter::ToggleAutoDemoMode);
+	PlayerInputComponent->BindKey(EKeys::F1, IE_Pressed, this, &APhysicPlayerCharacter::ToggleAutoDemoMode);
+}
+
+void APhysicPlayerCharacter::ToggleAutoDemoMode()
+{
+	bAutoPlayDemoMode = !bAutoPlayDemoMode;
+	if (!bAutoPlayDemoMode && bWantsCrouch)
+	{
+		ActionCrouchReleased();
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (APhysicGameState* GS = World->GetGameState<APhysicGameState>())
+		{
+			GS->ShowFeedbackBanner(
+				FText::FromString(bAutoPlayDemoMode
+					? TEXT("🤖 [AI 자동 시연 모드 ON] GAS 어빌리티·2단 장갑·볼링 연쇄 자동 시연 중! (Tab/F1로 수동 전환)")
+					: TEXT("🎮 [수동 조작 모드 ON] 직접 플레이합니다! (Tab/F1로 AI 자동 시연 전환)")),
+				bAutoPlayDemoMode ? FLinearColor(0.30f, 1.0f, 0.75f, 1.0f) : FLinearColor(1.0f, 0.90f, 0.30f, 1.0f),
+				2.2f);
+		}
+	}
 }
 
 void APhysicPlayerCharacter::ResetCharacterForNewRound()
@@ -583,6 +614,11 @@ void APhysicPlayerCharacter::Tick(float DeltaTime)
 		}
 	}
 
+	if (bAutoPlayDemoMode)
+	{
+		UpdateAutoDemoAI(DeltaTime);
+	}
+
 	UpdateVerticalPhysics(DeltaTime);
 	SyncGameplayTagsWithState();
 
@@ -609,6 +645,141 @@ void APhysicPlayerCharacter::Tick(float DeltaTime)
 		else
 		{
 			StanceAuraSprite->SetVisibility(false);
+		}
+	}
+}
+
+void APhysicPlayerCharacter::UpdateAutoDemoAI(float DeltaTime)
+{
+	UWorld* World = GetWorld();
+	APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
+	if (!World || !GS || GS->IsGameOver() || IsStunned())
+	{
+		return;
+	}
+
+	const FVector PlayerLoc = GetActorLocation();
+	AFlyingObjectBase* ClosestObj = nullptr;
+	float ClosestDeltaX = TNumericLimits<float>::Max();
+	int32 ScreenObjectCount = 0;
+
+	for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
+	{
+		AFlyingObjectBase* Obj = *It;
+		if (!IsValid(Obj) || !Obj->IsObjectActive() || Obj->IsReflectedProjectile())
+		{
+			continue;
+		}
+
+		const float DeltaX = Obj->GetActorLocation().X - PlayerLoc.X;
+		if (DeltaX > -35.0f && DeltaX < 850.0f)
+		{
+			++ScreenObjectCount;
+			if (DeltaX < ClosestDeltaX)
+			{
+				ClosestDeltaX = DeltaX;
+				ClosestObj = Obj;
+			}
+		}
+	}
+
+	// 화면에 물체가 3개 이상 몰려 있고 피버 게이지가 55% 이상(또는 피버 타임 중)이면 GAS 충격파 필살기 자동 시연!
+	if (ScreenObjectCount >= 3 && UltimateCooldownTimer <= 0.0f && (GS->IsFeverActive() || GS->GetFeverPercent() >= 0.55f))
+	{
+		ActionUltimatePressed();
+		return;
+	}
+
+	if (!ClosestObj)
+	{
+		if (bWantsCrouch)
+		{
+			ActionCrouchReleased();
+		}
+		return;
+	}
+
+	const EFlightLane ObjLane = ClosestObj->GetCurrentFlightLane();
+	const EObjectWeakness EffWeakness = ClosestObj->GetEffectiveWeakness();
+
+	// 1. 파괴 불가 위험물(HazardUnbreakable) 접근 시: 고도별 점프/숙이기/저스트 회피(Dodge) 자동 수행
+	if (EffWeakness == EObjectWeakness::HazardUnbreakable)
+	{
+		if (ClosestDeltaX <= 380.0f)
+		{
+			if (ObjLane == EFlightLane::High)
+			{
+				if (!bWantsCrouch)
+				{
+					ActionCrouchPressed();
+				}
+			}
+			else if (ObjLane == EFlightLane::Low)
+			{
+				if (bWantsCrouch)
+				{
+					ActionCrouchReleased();
+				}
+				if (!bIsInAir && ClosestDeltaX <= 260.0f)
+				{
+					ActionJumpPressed();
+				}
+			}
+			else // Mid Lane Hazard -> Just Dodge!
+			{
+				if (ClosestDeltaX <= 150.0f && DodgeCooldownTimer <= 0.0f)
+				{
+					ActionDodgePressed();
+				}
+				else if (!bWantsCrouch && ClosestDeltaX <= 220.0f)
+				{
+					ActionCrouchPressed();
+				}
+			}
+		}
+		return;
+	}
+
+	// 2. 타격 가능 오브젝트(주먹/발/복합장갑/피버) 접근 시: 상·중·하 자세 정렬
+	if (ClosestDeltaX <= 340.0f)
+	{
+		if (ObjLane == EFlightLane::High)
+		{
+			if (bWantsCrouch)
+			{
+				ActionCrouchReleased();
+			}
+			if (!bIsInAir && ClosestDeltaX <= 285.0f && ClosestDeltaX >= 95.0f)
+			{
+				ActionJumpPressed();
+			}
+		}
+		else if (ObjLane == EFlightLane::Low)
+		{
+			if (!bIsInAir && !bWantsCrouch)
+			{
+				ActionCrouchPressed();
+			}
+		}
+		else // Mid Lane
+		{
+			if (bWantsCrouch)
+			{
+				ActionCrouchReleased();
+			}
+		}
+	}
+
+	// 3. PERFECT 스윗스팟(DeltaX 65 ~ 145 UU) 진입 시 약점 맞춤형 GAS 공격 어빌리티 발동!
+	if (ClosestDeltaX >= 55.0f && ClosestDeltaX <= 155.0f && AttackAnimTimer <= 0.02f)
+	{
+		if (EffWeakness == EObjectWeakness::PunchOnly || EffWeakness == EObjectWeakness::BossArmored)
+		{
+			ActionPunchPressed();
+		}
+		else if (EffWeakness == EObjectWeakness::KickOnly || EffWeakness == EObjectWeakness::FreeHit)
+		{
+			ActionKickPressed();
 		}
 	}
 }
