@@ -194,6 +194,19 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 
 	const float BaseSpeed = 720.0f + FMath::Min(280.0f, (CurrentWaveLevel - 1) * 32.0f);
 
+	// 3웨이브마다(Wave 3, 6, 9...) 중장갑 보스 코어 집중 공세(Boss Wave Barrage) 발동!
+	if (CurrentWaveLevel >= 3 && (CurrentWaveLevel % 3 == 0) && (GeneratedPatternCounter % 2 == 1))
+	{
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.88f, 0.36f, EFlyingTrajectory::Linear, 380, 16);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.30f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.30f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.58f, EFlyingTrajectory::Linear, 220, 12);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::BossArmored, BaseSpeed * 0.90f, 0.36f, EFlyingTrajectory::Linear, 380, 16);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed, 0.32f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.85f, EFlyingTrajectory::Linear, 200, 12);
+		return;
+	}
+
 	switch (PatternType)
 	{
 	case 1:

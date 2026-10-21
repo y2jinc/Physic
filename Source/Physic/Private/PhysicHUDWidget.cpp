@@ -262,10 +262,13 @@ void UPhysicHUDWidget::RefreshHUD()
 
 	if (WaveAndSpeedText)
 	{
+		const FString BossBadge = GS->IsBossWave() ? TEXT(" [🚨 BOSS WAVE]") : TEXT("");
 		WaveAndSpeedText->SetText(FText::FromString(FString::Printf(
-			TEXT("WAVE %d  |  SCROLL SPEED x%.2f"),
+			TEXT("WAVE %d%s | x%.2f | %s"),
 			GS->GetStageWaveNumber(),
-			GS->GetScrollSpeedMultiplier()
+			*BossBadge,
+			GS->GetScrollSpeedMultiplier(),
+			*GS->GetActivePerkSummary()
 		)));
 	}
 

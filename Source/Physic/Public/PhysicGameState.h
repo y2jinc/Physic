@@ -95,6 +95,24 @@ public:
 	int32 GetStageWaveNumber() const { return StageWaveNumber; }
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	bool IsBossWave() const { return (StageWaveNumber >= 3) && (StageWaveNumber % 3 == 0); }
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	int32 GetUnlockedPerkLevel() const { return FMath::Max(0, StageWaveNumber - 1); }
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	float GetStrikeReachMultiplier() const { return StrikeReachBonusMultiplier; }
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	float GetFeverGainMultiplier() const { return FeverGainBonusMultiplier; }
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	float GetChainScoreMultiplier() const { return ChainScoreBonusMultiplier; }
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	FString GetActivePerkSummary() const;
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	float GetElapsedSurvivalTime() const { return ElapsedSurvivalTime; }
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
@@ -132,8 +150,16 @@ private:
 
 	float ScrollSpeedMultiplier = 1.0f;
 	int32 StageWaveNumber = 1;
+	int32 LastAnnouncedWave = 1;
 	float ElapsedSurvivalTime = 0.0f;
 	bool bIsGameOver = false;
+
+	// 웨이브 돌파 시 누적 각성되는 GAS 패시브 특성(Perk) 배율
+	float StrikeReachBonusMultiplier = 1.0f;
+	float FeverGainBonusMultiplier = 1.0f;
+	float ChainScoreBonusMultiplier = 1.0f;
+
+	void HandleWaveAdvanced(int32 NewWave);
 
 	FText LastFeedbackText;
 	FLinearColor LastFeedbackColor = FLinearColor::White;

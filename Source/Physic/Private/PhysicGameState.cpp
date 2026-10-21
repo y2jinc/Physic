@@ -3,6 +3,7 @@
 #include "PhysicAbilitySystemComponent.h"
 #include "PhysicAttributeSet.h"
 #include "PhysicAudioSynth.h"
+#include "PhysicGameplayTags.h"
 #include "PhysicSaveGame.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -60,8 +61,12 @@ void APhysicGameState::ResetStateForNewGame()
 	FeverRemainingTime = 0.0f;
 	ScrollSpeedMultiplier = 1.0f;
 	StageWaveNumber = 1;
+	LastAnnouncedWave = 1;
 	ElapsedSurvivalTime = 0.0f;
 	bIsGameOver = false;
+	StrikeReachBonusMultiplier = 1.0f;
+	FeverGainBonusMultiplier = 1.0f;
+	ChainScoreBonusMultiplier = 1.0f;
 
 	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
@@ -87,7 +92,12 @@ void APhysicGameState::TickGameState(float DeltaTime)
 	}
 
 	ElapsedSurvivalTime += DeltaTime;
-	StageWaveNumber = 1 + FMath::FloorToInt(ElapsedSurvivalTime / 18.0f);
+	const int32 ComputedWave = 1 + FMath::FloorToInt(ElapsedSurvivalTime / 18.0f);
+	if (ComputedWave > StageWaveNumber)
+	{
+		StageWaveNumber = ComputedWave;
+		HandleWaveAdvanced(StageWaveNumber);
+	}
 	ScrollSpeedMultiplier = FMath::Clamp(1.0f + (ElapsedSurvivalTime * 0.012f), 1.0f, 2.25f);
 
 	if (FeedbackDisplayTimer > 0.0f)
@@ -188,7 +198,7 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 	CurrentCombo++;
 	MaxCombo = FMath::Max(MaxCombo, CurrentCombo);
 
-	const int32 ChainBonus = BasePoints * FMath::Clamp(ChainIndex, 1, 10) * (bIsFeverActive ? 3 : 2);
+	const int32 ChainBonus = FMath::RoundToInt(BasePoints * FMath::Clamp(ChainIndex, 1, 10) * (bIsFeverActive ? 3.0f : 2.0f) * ChainScoreBonusMultiplier);
 	CurrentScore += ChainBonus;
 	HighScore = FMath::Max(HighScore, CurrentScore);
 
@@ -358,11 +368,13 @@ void APhysicGameState::AddFeverGauge(float Amount)
 		return;
 	}
 
+	const float ScaledAmount = (Amount > 0.0f) ? (Amount * FeverGainBonusMultiplier) : Amount;
+
 	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
 		if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
 		{
-			ASC->ApplyFeverDeltaViaEffect(Amount);
+			ASC->ApplyFeverDeltaViaEffect(ScaledAmount);
 		}
 		if (const UPhysicAttributeSet* AttrSet = PlayerChar->GetPhysicAttributeSet())
 		{
@@ -370,12 +382,12 @@ void APhysicGameState::AddFeverGauge(float Amount)
 		}
 		else
 		{
-			FeverGauge = FMath::Clamp(FeverGauge + Amount, 0.0f, 100.0f);
+			FeverGauge = FMath::Clamp(FeverGauge + ScaledAmount, 0.0f, 100.0f);
 		}
 	}
 	else
 	{
-		FeverGauge = FMath::Clamp(FeverGauge + Amount, 0.0f, 100.0f);
+		FeverGauge = FMath::Clamp(FeverGauge + ScaledAmount, 0.0f, 100.0f);
 	}
 
 	if (!bIsFeverActive && FeverGauge >= 100.0f)
@@ -397,4 +409,78 @@ void APhysicGameState::ShowFeedbackBanner(const FText& Message, const FLinearCol
 	LastFeedbackText = Message;
 	LastFeedbackColor = Color;
 	FeedbackDisplayTimer = Duration;
+}
+
+void APhysicGameState::HandleWaveAdvanced(int32 NewWave)
+{
+	if (NewWave <= LastAnnouncedWave)
+	{
+		return;
+	}
+	LastAnnouncedWave = NewWave;
+
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::FeverStart);
+
+	APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	const int32 PerkIndex = (NewWave - 2) % 3;
+	FString CueLabel = FString::Printf(TEXT("WAVE %d PERK UP!"), NewWave);
+
+	if (PerkIndex == 0)
+	{
+		// 달인의 안목: 타격 사거리 및 PERFECT 판정 범위 +12% 확장
+		StrikeReachBonusMultiplier = FMath::Min(1.48f, StrikeReachBonusMultiplier + 0.12f);
+		ShowFeedbackBanner(
+			FText::FromString(FString::Printf(TEXT("⚡ WAVE %d 돌파! [특성 각성: 달인의 안목] 타격 사거리 & PERFECT 판정 +12%% 확장!"), NewWave)),
+			FLinearColor(0.35f, 0.95f, 1.0f, 1.0f),
+			2.4f);
+		CueLabel = TEXT("PERK: MASTER'S EYE!");
+	}
+	else if (PerkIndex == 1)
+	{
+		// 보스 웨이브 돌입 + 기공 공명: 피버 게이지 충전량 +20% 증가
+		FeverGainBonusMultiplier = FMath::Min(1.80f, FeverGainBonusMultiplier + 0.20f);
+		ShowFeedbackBanner(
+			FText::FromString(FString::Printf(TEXT("🚨 BOSS WAVE %d 돌입! [특성 각성: 기공 공명] 피버 충전 +20%% & 중장갑 보스 집중 공세!"), NewWave)),
+			FLinearColor(1.0f, 0.45f, 0.18f, 1.0f),
+			2.8f);
+		CueLabel = TEXT("BOSS WAVE! KI RESONANCE!");
+	}
+	else
+	{
+		// 금강불괴: 볼링 연쇄 점수 배율 +25% 강화 & 체력 +1 회복
+		ChainScoreBonusMultiplier = FMath::Min(2.0f, ChainScoreBonusMultiplier + 0.25f);
+		RestorePlayerHealth(1);
+		ShowFeedbackBanner(
+			FText::FromString(FString::Printf(TEXT("🛡️ WAVE %d 돌파! [특성 각성: 금강불괴] 볼링 연쇄 점수 +25%% 강화 & 체력 +1 회복!"), NewWave)),
+			FLinearColor(0.45f, 1.0f, 0.55f, 1.0f),
+			2.5f);
+		CueLabel = TEXT("PERK: IRON BODY +1 HP!");
+	}
+
+	if (PlayerChar && PlayerChar->GetPhysicAbilitySystemComponent())
+	{
+		PlayerChar->GetPhysicAbilitySystemComponent()->TriggerPhysicGameplayCue(
+			PhysicGameplayTags::TAG_GameplayCue_Physic_ShockwaveUlt,
+			PlayerChar->GetActorLocation() + FVector(40.0f, 0.0f, 95.0f),
+			IsBossWave() ? FLinearColor(1.0f, 0.35f, 0.15f, 1.0f) : FLinearColor(0.25f, 0.95f, 1.0f, 1.0f),
+			CueLabel,
+			4.2f);
+	}
+
+	OnStateChanged.Broadcast();
+}
+
+FString APhysicGameState::GetActivePerkSummary() const
+{
+	const int32 PerkLv = GetUnlockedPerkLevel();
+	if (PerkLv <= 0)
+	{
+		return TEXT("PERK Lv.0 (Wave 2 돌파 시 특성 각성)");
+	}
+	return FString::Printf(
+		TEXT("PERK Lv.%d [사거리 +%d%% | 피버 +%d%% | 연쇄 +%d%%]"),
+		PerkLv,
+		FMath::RoundToInt((StrikeReachBonusMultiplier - 1.0f) * 100.0f),
+		FMath::RoundToInt((FeverGainBonusMultiplier - 1.0f) * 100.0f),
+		FMath::RoundToInt((ChainScoreBonusMultiplier - 1.0f) * 100.0f));
 }

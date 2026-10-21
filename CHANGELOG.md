@@ -2,6 +2,16 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-10-21]
+
+### Added
+- **Phase 8 웨이브 돌파 GAS 패시브 특성(Perk) 각성 시스템 및 보스 웨이브(Boss Wave) 공세 패턴 (`PhysicGameState.*`, `PhysicPlayerCharacter.cpp`, `ObjectWaveSpawner.cpp`, `PhysicHUDWidget.cpp`, `docs/GDD.md`)**:
+  - **웨이브 돌파 3종 무술 특성(Perk) 순환 각성 (`HandleWaveAdvanced`)**:
+    - **달인의 안목 (Master's Eye)**: 전방 타격 사거리 및 `PERFECT!` / `GREAT!` 스윗스팟 판정 구간 `+12%` 누적 확장
+    - **기공 공명 (Ki Resonance)**: 타격 및 연쇄 격파 시 피버 게이지 충전 속도 `+20%` 누적 증가
+    - **금강불괴 (Iron Body)**: 볼링 연쇄 폭파 점수 배율 `+25%` 누적 강화 및 체력 `+1 HP` 즉시 회복
+  - **3웨이브 주기 보스 웨이브(`IsBossWave`: Wave 3, 6, 9...) 집중 공세**: 고배점 `BossArmored` 중장갑 코어와 4연속 도미노 대열이 연속 출격하는 전용 보스 웨이브 패턴 및 HUD `[🚨 BOSS WAVE]` / `PERK Lv.X` 실시간 표시 추가
+
 ## [2026-10-19]
 
 ### Changed

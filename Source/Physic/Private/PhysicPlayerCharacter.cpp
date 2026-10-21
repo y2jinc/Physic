@@ -489,6 +489,11 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 	const FVector PlayerLoc = GetActorLocation();
 	const EFlightLane PlayerAttackLane = GetActiveAttackLane();
 	const float TargetLaneCenterZ = PhysicConstants::GetLaneHeightZ(PlayerAttackLane);
+	const APhysicGameState* GS = World->GetGameState<APhysicGameState>();
+	const float ReachMult = GS ? GS->GetStrikeReachMultiplier() : 1.0f;
+	const float MaxForwardReachX = 285.0f * ReachMult;
+	const float PerfectWindowX = 60.0f * ReachMult;
+	const float GreatWindowX = 120.0f * ReachMult;
 
 	AFlyingObjectBase* BestTarget = nullptr;
 	float BestDistX = TNumericLimits<float>::Max();
@@ -504,8 +509,8 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 		const FVector ObjLoc = Obj->GetActorLocation();
 		const float DeltaX = ObjLoc.X - PlayerLoc.X;
 
-		// 전방 타격 판정 구간: 캐릭터 약간 뒤(-85cm) ~ 전방(+285cm)
-		if (DeltaX < -85.0f || DeltaX > 285.0f)
+		// 전방 타격 판정 구간: 캐릭터 약간 뒤(-85cm) ~ 전방(+285cm * 달인의 안목 특성 배율)
+		if (DeltaX < -85.0f || DeltaX > MaxForwardReachX)
 		{
 			continue;
 		}
@@ -533,11 +538,11 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 	if (BestTarget)
 	{
 		EHitJudgement Judgement = EHitJudgement::Good;
-		if (BestDistX <= 60.0f)
+		if (BestDistX <= PerfectWindowX)
 		{
 			Judgement = EHitJudgement::Perfect;
 		}
-		else if (BestDistX <= 120.0f)
+		else if (BestDistX <= GreatWindowX)
 		{
 			Judgement = EHitJudgement::Great;
 		}
