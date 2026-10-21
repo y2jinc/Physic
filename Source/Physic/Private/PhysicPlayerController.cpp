@@ -55,12 +55,12 @@ void APhysicPlayerController::EnsureSideViewOrthoCamera()
 		FActorSpawnParameters SpawnParams;
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-		// Y = -1100에서 +Y 방향(FRotator(0, 90, 0))을 바라보면
-		// 화면 좌측이 -X(플레이어), 화면 우측이 +X(오브젝트 스폰), 화면 상단이 +Z가 됩니다.
+		// 언리얼 좌수 좌표계 기준 Y = +1100에서 -Y 방향(FRotator(0, -90, 0))을 바라보면
+		// 화면 좌측이 -X(플레이어), 화면 우측이 +X(진행 방향 & 오브젝트 스폰), 화면 상단이 +Z가 됩니다.
 		SideViewCamera = World->SpawnActor<ACameraActor>(
 			ACameraActor::StaticClass(),
 			BaseCameraLocation,
-			FRotator(0.0f, 90.0f, 0.0f),
+			FRotator(0.0f, -90.0f, 0.0f),
 			SpawnParams
 		);
 

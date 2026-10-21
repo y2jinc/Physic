@@ -43,7 +43,7 @@ void APhysicStageScenery::BeginPlay()
 	);
 	UPaperSprite* ReticleSprite = UPhysicSpriteFactory::GetAuraRingSprite(44.0f);
 
-	// 1. 원경 네온 스카이라인 빌딩 패럴랙스 레이어 (Y = +45, 카메라에서 먼 쪽)
+	// 1. 원경 네온 스카이라인 빌딩 패럴랙스 레이어 (Y = -45, 카메라(Y=+1100)에서 먼 배경 쪽)
 	const int32 NumBuildings = 10;
 	for (int32 Index = 0; Index < NumBuildings; ++Index)
 	{
@@ -54,7 +54,7 @@ void APhysicStageScenery::BeginPlay()
 
 		const float PosX = -1400.0f + Index * BuildingSpacing;
 		const float ScaleZ = 5.0f + (Index % 3) * 1.6f;
-		BuildingComp->SetRelativeLocation(FVector(PosX, 45.0f, 50.0f + ScaleZ * 28.0f));
+		BuildingComp->SetRelativeLocation(FVector(PosX, -45.0f, 50.0f + ScaleZ * 28.0f));
 		BuildingComp->SetRelativeScale3D(FVector(3.2f, 1.0f, ScaleZ));
 		BuildingComp->SetSpriteColor(FLinearColor(0.14f, 0.18f, 0.30f, 0.85f));
 		BuildingComp->RegisterComponent();
@@ -78,7 +78,7 @@ void APhysicStageScenery::BeginPlay()
 		StripComp->SetupAttachment(SolidGroundCollision);
 		StripComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		StripComp->SetSprite(BgPanelSprite);
-		StripComp->SetRelativeLocation(FVector(150.0f, 25.0f, WorldLaneZ + 50.0f));
+		StripComp->SetRelativeLocation(FVector(150.0f, -25.0f, WorldLaneZ + 50.0f));
 		StripComp->SetRelativeScale3D(FVector(34.0f, 1.0f, 0.07f));
 		StripComp->SetSpriteColor(LaneColors[LaneIdx]);
 		StripComp->RegisterComponent();
@@ -89,14 +89,14 @@ void APhysicStageScenery::BeginPlay()
 		ReticleComp->SetupAttachment(SolidGroundCollision);
 		ReticleComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		ReticleComp->SetSprite(ReticleSprite);
-		ReticleComp->SetRelativeLocation(FVector(PhysicConstants::PlayerRunnerX + 115.0f, 4.0f, WorldLaneZ + 50.0f));
+		ReticleComp->SetRelativeLocation(FVector(PhysicConstants::PlayerRunnerX + 115.0f, -4.0f, WorldLaneZ + 50.0f));
 		ReticleComp->SetRelativeScale3D(FVector(0.35f, 1.0f, 0.35f));
 		ReticleComp->SetSpriteColor(FLinearColor(1.0f, 1.0f, 1.0f, 0.20f));
 		ReticleComp->RegisterComponent();
 		LaneTargetReticles.Add(ReticleComp);
 	}
 
-	// 3. 우->좌 고속 스크롤되는 바닥 타일 (Y = +10)
+	// 3. 우->좌 고속 스크롤되는 바닥 타일 (Y = -10, 캐릭터 뒤쪽 배경)
 	const int32 NumFloorTiles = 16;
 	for (int32 Index = 0; Index < NumFloorTiles; ++Index)
 	{
@@ -106,7 +106,7 @@ void APhysicStageScenery::BeginPlay()
 		TileComp->SetSprite(FloorTileSprite);
 
 		const float PosX = -1500.0f + Index * TileWidthWorld;
-		TileComp->SetRelativeLocation(FVector(PosX, 10.0f, 18.0f));
+		TileComp->SetRelativeLocation(FVector(PosX, -10.0f, 18.0f));
 		TileComp->SetRelativeScale3D(FVector(1.0f, 1.0f, 1.0f));
 		TileComp->RegisterComponent();
 		ScrollingFloorTiles.Add(TileComp);
@@ -185,9 +185,10 @@ void APhysicStageScenery::Tick(float DeltaTime)
 		}
 	}
 
-	// 플레이어의 현재 자세(점프=High, 서기=Mid, 숙이기=Low)에 해당하는 타격 조준점만 선명하게 점등!
+	// 플레이어의 현재 자세(점프=High, 서기=Mid, 숙이기=Low) 및 좌->우 전진 X 위치에 맞춰 타격 조준점 동기화!
 	APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
 	const EFlightLane ActiveLane = PlayerChar ? PlayerChar->GetActiveAttackLane() : EFlightLane::Mid;
+	const float CurrentPlayerX = PlayerChar ? PlayerChar->GetActorLocation().X : PhysicConstants::PlayerRunnerX;
 	const EFlightLane Lanes[3] = { EFlightLane::Low, EFlightLane::Mid, EFlightLane::High };
 
 	for (int32 LaneIdx = 0; LaneIdx < LaneTargetReticles.Num() && LaneIdx < 3; ++LaneIdx)
@@ -197,6 +198,9 @@ void APhysicStageScenery::Tick(float DeltaTime)
 		{
 			continue;
 		}
+
+		const float WorldLaneZ = PhysicConstants::GetLaneHeightZ(Lanes[LaneIdx]);
+		Reticle->SetRelativeLocation(FVector(CurrentPlayerX + 115.0f, -4.0f, WorldLaneZ + 50.0f));
 
 		const bool bIsActiveTarget = (Lanes[LaneIdx] == ActiveLane);
 		if (bIsActiveTarget)

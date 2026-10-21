@@ -4,6 +4,11 @@
 
 ## [2026-10-21]
 
+### Changed
+- **2D 직교 카메라 좌->우 방향 수정 및 웨이브 전진 이동 구현 (`PhysicPlayerController.*`, `PhysicStageScenery.cpp`, `PhysicPlayerCharacter.cpp`, `FlyingObjectBase.cpp`, `PhysicFragmentActor.cpp`)**:
+  - 언리얼 좌수 좌표계(Left-Handed)에서 기존 `Y = -1100, Yaw = +90` 카메라가 `-X`(플레이어)를 화면 오른쪽, `+X`(스포너)를 화면 왼쪽에 투영하던 좌우 반전 문제를 해결하기 위해 카메라를 `Y = +1100, Yaw = -90`으로 재배치하고 배경·타일·조준점·이펙트·파편·플로팅 텍스트의 Y 깊이 정렬을 전면 재조정
+  - 캐릭터가 화면 왼쪽(`X = -560`)에서 출발해 우측(`+X`)을 바라보며 웨이브 진행도에 따라 실제로 왼쪽에서 오른쪽(`-560 -> -160`)으로 전진하고, 전방 3단 타격 조준점(`LaneTargetReticles`)이 캐릭터 전방(`PlayerX + 115`)을 실시간 추적하도록 개선
+
 ### Added
 - **Phase 8 웨이브 돌파 GAS 패시브 특성(Perk) 각성 시스템 및 보스 웨이브(Boss Wave) 공세 패턴 (`PhysicGameState.*`, `PhysicPlayerCharacter.cpp`, `ObjectWaveSpawner.cpp`, `PhysicHUDWidget.cpp`, `docs/GDD.md`)**:
   - **웨이브 돌파 3종 무술 특성(Perk) 순환 각성 (`HandleWaveAdvanced`)**:

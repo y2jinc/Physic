@@ -29,7 +29,7 @@ AFlyingObjectBase::AFlyingObjectBase()
 
 	AuraSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("AuraSprite"));
 	AuraSprite->SetupAttachment(CollisionSphere);
-	AuraSprite->SetRelativeLocation(FVector(0.0f, 2.0f, 0.0f));
+	AuraSprite->SetRelativeLocation(FVector(0.0f, -2.0f, 0.0f));
 	AuraSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AuraSprite->SetCastShadow(false);
 

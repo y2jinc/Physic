@@ -47,13 +47,13 @@ APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectI
 
 	StanceAuraSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("StanceAuraSprite"));
 	StanceAuraSprite->SetupAttachment(GetCapsuleComponent());
-	StanceAuraSprite->SetRelativeLocation(FVector(0.0f, 3.0f, 52.0f));
+	StanceAuraSprite->SetRelativeLocation(FVector(0.0f, -3.0f, 52.0f));
 	StanceAuraSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	StanceAuraSprite->SetCastShadow(false);
 
 	AttackSlashSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("AttackSlashSprite"));
 	AttackSlashSprite->SetupAttachment(GetCapsuleComponent());
-	AttackSlashSprite->SetRelativeLocation(FVector(110.0f, -5.0f, 95.0f));
+	AttackSlashSprite->SetRelativeLocation(FVector(110.0f, 5.0f, 95.0f));
 	AttackSlashSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttackSlashSprite->SetCastShadow(false);
 	AttackSlashSprite->SetVisibility(false);
@@ -816,9 +816,14 @@ void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
 		CurrentHeightZ = GroundZ;
 	}
 
-	// 회피(Dodge) 중에는 살짝 좌측 뒤로 백스텝했다가 원위치로 부드럽게 복귀
-	const float TargetX = IsDodgingInvincible() ? PhysicConstants::PlayerDodgeX : PhysicConstants::PlayerRunnerX;
-	const float NewX = FMath::FInterpTo(GetActorLocation().X, TargetX, DeltaTime, 18.0f);
+	// 웨이브 진행도에 따라 화면 왼쪽(-560)에서 오른쪽(-160)으로 실제 전진하며,
+	// 공격 시 우측(+28)으로 쇄도하고 회피(Dodge) 중에는 좌측(-110)으로 백스텝
+	const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
+	const float WaveProgress = GS ? (FMath::Fmod(GS->GetElapsedSurvivalTime(), 18.0f) / 18.0f) : 0.0f;
+	const float BaseForwardX = FMath::Lerp(-560.0f, -160.0f, WaveProgress);
+	const float ActionOffsetX = IsDodgingInvincible() ? -110.0f : (bIsAttacking ? 28.0f : 0.0f);
+	const float TargetX = BaseForwardX + ActionOffsetX;
+	const float NewX = FMath::FInterpTo(GetActorLocation().X, TargetX, DeltaTime, 16.0f);
 
 	if (UPaperFlipbookComponent* FlipbookComp = GetSprite())
 	{
@@ -830,7 +835,7 @@ void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
 	if (AttackSlashSprite && bIsAttacking)
 	{
 		const float SlashZ = (CurrentStance == ECharacterStance::Crouching) ? 12.0f : 98.0f;
-		AttackSlashSprite->SetRelativeLocation(FVector(115.0f, -5.0f, SlashZ));
+		AttackSlashSprite->SetRelativeLocation(FVector(115.0f, 5.0f, SlashZ));
 	}
 
 	SetActorLocation(FVector(NewX, 0.0f, CurrentHeightZ));

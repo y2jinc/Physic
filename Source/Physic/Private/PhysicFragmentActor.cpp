@@ -42,9 +42,9 @@ void APhysicFragmentActor::ActivateFragment(
 	TotalLife = FMath::Max(0.2f, LifeTimeSeconds);
 	RemainingLife = TotalLife;
 
-	// XZ 2D 평면 구속 강제 (Y = -8.0f로 전경에 표시)
+	// XZ 2D 평면 구속 강제 (Y = +8.0f로 카메라(Y=+1100) 쪽 전경에 표시)
 	FVector ConstrainedLoc = SpawnLocation;
-	ConstrainedLoc.Y = -8.0f;
+	ConstrainedLoc.Y = 8.0f;
 
 	Velocity2D = InitialVelocity;
 	Velocity2D.Y = 0.0f;
@@ -105,7 +105,7 @@ void APhysicFragmentActor::Tick(float DeltaTime)
 	Velocity2D.X *= FMath::Clamp(1.0f - (0.6f * DeltaTime), 0.8f, 1.0f);
 
 	FVector NewLoc = GetActorLocation() + (Velocity2D * DeltaTime);
-	NewLoc.Y = -8.0f; // Y축 평면 구속 유지
+	NewLoc.Y = 8.0f; // Y축 평면 구속 유지
 
 	// 바닥(Z = GroundFloorZ + 12.f) 충돌 및 탄성 바운스(Restitution) 처리
 	const float FloorLimitZ = PhysicConstants::GroundFloorZ + 12.0f;
@@ -155,9 +155,9 @@ APhysicImpactRingActor::APhysicImpactRingActor()
 	FloatingPopupText->SetHorizontalAlignment(EHTA_Center);
 	FloatingPopupText->SetVerticalAlignment(EVRTA_TextCenter);
 	FloatingPopupText->SetWorldSize(34.0f);
-	// 2D 사이드뷰 카메라(-Y 위치에서 +Y 방향을 바라봄)를 정면으로 향하도록 회전 설정
-	FloatingPopupText->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
-	FloatingPopupText->SetRelativeLocation(FVector(0.0f, -6.0f, 38.0f));
+	// 2D 사이드뷰 카메라(+Y 위치에서 -Y 방향을 바라봄)를 정면으로 향하도록 회전 설정
+	FloatingPopupText->SetRelativeRotation(FRotator(0.0f, 90.0f, 0.0f));
+	FloatingPopupText->SetRelativeLocation(FVector(0.0f, 6.0f, 38.0f));
 
 	SetActorHiddenInGame(true);
 }
@@ -176,7 +176,7 @@ void APhysicImpactRingActor::ActivateImpactRing(
 	BaseColor = RingColor;
 
 	StartLocation = SpawnLocation;
-	StartLocation.Y = -14.0f;
+	StartLocation.Y = 14.0f;
 	SetActorLocation(StartLocation);
 
 	if (ShockwaveRingSprite)
@@ -190,7 +190,7 @@ void APhysicImpactRingActor::ActivateImpactRing(
 	{
 		FloatingPopupText->SetText(FText::FromString(PopupLabel));
 		FloatingPopupText->SetTextRenderColor(BaseColor.ToFColor(true));
-		FloatingPopupText->SetRelativeLocation(FVector(0.0f, -6.0f, 36.0f));
+		FloatingPopupText->SetRelativeLocation(FVector(0.0f, 6.0f, 36.0f));
 		FloatingPopupText->SetVisibility(!PopupLabel.IsEmpty());
 	}
 
@@ -246,7 +246,7 @@ void APhysicImpactRingActor::Tick(float DeltaTime)
 	if (FloatingPopupText && FloatingPopupText->IsVisible())
 	{
 		const float FloatZ = 36.0f + (EaseOut * 88.0f);
-		FloatingPopupText->SetRelativeLocation(FVector(0.0f, -6.0f, FloatZ));
+		FloatingPopupText->SetRelativeLocation(FVector(0.0f, 6.0f, FloatZ));
 		FLinearColor TextCol = BaseColor;
 		TextCol.A = Alpha;
 		FloatingPopupText->SetTextRenderColor(TextCol.ToFColor(true));

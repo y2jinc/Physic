@@ -46,7 +46,9 @@ protected:
 	TObjectPtr<ACameraActor> SideViewCamera;
 
 private:
-	FVector BaseCameraLocation = FVector(60.0f, -1100.0f, 185.0f);
+	// 언리얼 좌수 좌표계(Left-Handed)에서 Y = +1100 위치에서 -Y 방향(Yaw = -90)을 바라봐야
+	// 화면 좌측이 -X(플레이어 출발점), 화면 우측이 +X(진행 방향 & 스포너), 화면 상단이 +Z가 됩니다.
+	FVector BaseCameraLocation = FVector(60.0f, 1100.0f, 185.0f);
 	float BaseOrthoWidth = 1460.0f;
 	float CurrentShakeTrauma = 0.0f;
 	float CurrentZoomPunch = 0.0f;
