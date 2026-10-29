@@ -70,6 +70,10 @@ Unreal Engine 5 (**Paper2D + C++ & Blueprint**) 기반 **2D 횡스크롤 물리 
    ```bat
    .\PlayDemoShowcase.bat
    ```
+5. **Win64 독립 실행 패키지 배포 빌드 (`Dist/Windows/Physic.exe`)**:
+   ```bat
+   .\PackageWin64Release.bat
+   ```
 
 ---
 

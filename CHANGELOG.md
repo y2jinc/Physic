@@ -2,6 +2,14 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-10-29]
+
+### Added
+- **Win64 독립 실행 파일(`Physic.exe`) 배포 패키징 스크립트 및 런타임 쿠킹 설정 추가 (`PackageWin64Release.bat`, `Config/DefaultGame.ini`, `Config/DefaultEngine.ini`, `PhysicSpriteFactory.cpp`)**:
+  - 언리얼 에디터가 없는 PC에서도 단독 실행 가능한 Windows 배포 패키지(`Dist/Windows/Physic.exe`)를 원클릭으로 생성하는 `PackageWin64Release.bat` (`RunUAT.bat BuildCookRun`) 추가
+  - 패키징된 빌드(`!WITH_EDITOR`)에서도 런타임 프로시저럴 `UPaperSprite`의 `BakedSourceTexture`, `DefaultMaterial`, `BakedSourceDimension`, `PixelsPerUnrealUnit` 프로퍼티가 정상 바인딩되도록 리플렉션 초기화 보강
+  - `Config/DefaultGame.ini` 및 `Config/DefaultEngine.ini`에 기본 엔트리 맵(`/Engine/Maps/Entry`) 및 `/Paper2D` 머티리얼 강제 쿠킹(`DirectoriesToAlwaysCook`) 설정 추가
+
 ## [2026-10-21]
 
 ### Changed

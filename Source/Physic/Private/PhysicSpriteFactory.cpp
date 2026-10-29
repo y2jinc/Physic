@@ -5,6 +5,7 @@
 #include "Materials/MaterialInterface.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
+#include "UObject/UnrealType.h"
 
 namespace
 {
@@ -660,6 +661,27 @@ UPaperSprite* UPhysicSpriteFactory::CreateSpriteFromPixels(FName SpriteName, int
 	// bRebuildData = false로 호출하고 BakedRenderData를 직접 채워 런타임/에디터 모두에서 안전하게 렌더링
 	NewSprite->InitializeSprite(InitParams, false);
 #endif
+
+	// 패키징된 독립 실행 빌드(!WITH_EDITOR)에서도 BakedSourceTexture와 DefaultMaterial이 정상 바인딩되도록 리플렉션으로 주입
+	if (FObjectPropertyBase* BakedTexProp = FindFProperty<FObjectPropertyBase>(UPaperSprite::StaticClass(), TEXT("BakedSourceTexture")))
+	{
+		BakedTexProp->SetObjectPropertyValue_InContainer(NewSprite, RuntimeTex);
+	}
+	if (FObjectPropertyBase* DefaultMatProp = FindFProperty<FObjectPropertyBase>(UPaperSprite::StaticClass(), TEXT("DefaultMaterial")))
+	{
+		DefaultMatProp->SetObjectPropertyValue_InContainer(NewSprite, GetDefaultUnlitSpriteMaterial());
+	}
+	if (FStructProperty* BakedDimProp = FindFProperty<FStructProperty>(UPaperSprite::StaticClass(), TEXT("BakedSourceDimension")))
+	{
+		if (FVector2D* DimPtr = BakedDimProp->ContainerPtrToValuePtr<FVector2D>(NewSprite))
+		{
+			*DimPtr = FVector2D(static_cast<float>(TexWidth), static_cast<float>(TexHeight));
+		}
+	}
+	if (FFloatProperty* PpuProp = FindFProperty<FFloatProperty>(UPaperSprite::StaticClass(), TEXT("PixelsPerUnrealUnit")))
+	{
+		PpuProp->SetPropertyValue_InContainer(NewSprite, static_cast<float>(TexWidth) / FMath::Max(1.0f, WidthUU));
+	}
 
 	NewSprite->AlternateMaterialSplitIndex = INDEX_NONE;
 	const float HalfW = WidthUU * 0.5f;
