@@ -2,6 +2,13 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-10-31]
+
+### Fixed
+- **UE 5.8 쿠킹 시 `GameFeatureData` 에셋 매니저 규칙 누락 오류 해결 및 Win64 독립 배포 패키지(`Dist/Windows/Physic.exe`) 생성 완료 (`Config/DefaultGame.ini`, `PackageWin64Release.bat`)**:
+  - `Config/DefaultGame.ini`의 `[/Script/Engine.AssetManagerSettings]` 섹션에 `GameFeatureData` (`PrimaryAssetTypesToScan`) 스캔 규칙을 추가하여 UE 5.8 `GameFeatures` 플러그인 쿠킹 검증 오류(`ExitCode=25`) 해결
+  - `PackageWin64Release.bat`의 배치 `echo` 구문 내 이스케이프되지 않은 `&` 문자를 수정하고, 전체 C++ 타겟(`Physic`, `PhysicEditor`, `UnrealPak`, `ShaderCompileWorker`, `BootstrapPackagedGame`) 빌드·쿠킹·IoStore/Pak 압축·스테이징·아카이빙을 완료하여 `Dist/Windows/Physic.exe` 독립 실행 패키지 생성 완료
+
 ## [2026-10-29]
 
 ### Added

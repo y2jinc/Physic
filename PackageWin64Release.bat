@@ -10,7 +10,7 @@ if not exist "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" (
 )
 
 echo ============================================================================
-echo [Physic] Building & Packaging Standalone Win64 Executable (Physic.exe)...
+echo [Physic] Building, Cooking and Packaging Standalone Win64 Executable...
 echo Target Output Directory: "%ARCHIVE_DIR%\Windows"
 echo ============================================================================
 
@@ -26,7 +26,8 @@ call "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun ^
     -stage ^
     -pak ^
     -archive ^
-    -archivedirectory="%ARCHIVE_DIR%"
+    -archivedirectory="%ARCHIVE_DIR%" ^
+    -nocompileuat
 
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Packaging failed with code %ERRORLEVEL%.
