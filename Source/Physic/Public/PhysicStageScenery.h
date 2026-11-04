@@ -39,10 +39,17 @@ protected:
 	TArray<TObjectPtr<UPaperSpriteComponent>> ScrollingFloorTiles;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UPaperSpriteComponent> FloorFoundationComp;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UPaperSpriteComponent> FloorTopEdgeComp;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPaperSpriteComponent>> LaneGuideStrips;
 
 private:
 	float TileWidthWorld = 256.0f;
 	float BuildingSpacing = 360.0f;
+	float FloorScrollOffset = 0.0f;
 	float PulseAccum = 0.0f;
 };

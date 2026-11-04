@@ -26,6 +26,7 @@ APhysicFragmentActor::APhysicFragmentActor()
 	FragmentSprite->SetupAttachment(PhysicsSphere);
 	FragmentSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	FragmentSprite->SetCastShadow(false);
+	FragmentSprite->SetTranslucentSortPriority(30);
 
 	SetActorHiddenInGame(true);
 }
@@ -149,9 +150,11 @@ APhysicImpactRingActor::APhysicImpactRingActor()
 	ShockwaveRingSprite->SetupAttachment(RootScene);
 	ShockwaveRingSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ShockwaveRingSprite->SetCastShadow(false);
+	ShockwaveRingSprite->SetTranslucentSortPriority(70);
 
 	FloatingPopupText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("FloatingPopupText"));
 	FloatingPopupText->SetupAttachment(RootScene);
+	FloatingPopupText->SetTranslucentSortPriority(80);
 	FloatingPopupText->SetHorizontalAlignment(EHTA_Center);
 	FloatingPopupText->SetVerticalAlignment(EVRTA_TextCenter);
 	FloatingPopupText->SetWorldSize(34.0f);

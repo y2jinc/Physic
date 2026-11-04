@@ -74,6 +74,10 @@ void APhysicPlayerController::EnsureSideViewOrthoCamera()
 			CamComp->SetOrthoNearClipPlane(-2000.0f);
 			CamComp->SetOrthoFarClipPlane(4000.0f);
 		}
+
+		// 2D 직교 카메라에서 TAA 서브픽셀 지터링 및 3D 유클리드 거리 기반 반투명 정렬 역전(바닥 플리커링) 방지
+		ConsoleCommand(TEXT("r.AntiAliasingMethod 0"), false);
+		ConsoleCommand(TEXT("r.TranslucencySortPolicy 2"), false);
 	}
 
 	if (SideViewCamera)
@@ -139,8 +143,8 @@ void APhysicPlayerController::UpdateCameraEffects(float DeltaTime)
 	if (CurrentShakeTrauma > 0.01f)
 	{
 		const float ShakeMag = CurrentShakeTrauma * CurrentShakeTrauma * 22.0f;
-		ShakeOffset.X = FMath::FRandRange(-ShakeMag, ShakeMag);
-		ShakeOffset.Z = FMath::FRandRange(-ShakeMag, ShakeMag);
+		ShakeOffset.X = FMath::RoundToFloat(FMath::FRandRange(-ShakeMag, ShakeMag));
+		ShakeOffset.Z = FMath::RoundToFloat(FMath::FRandRange(-ShakeMag, ShakeMag));
 	}
 
 	SideViewCamera->SetActorLocation(BaseCameraLocation + ShakeOffset);

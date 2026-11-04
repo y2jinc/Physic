@@ -39,6 +39,9 @@ public:
 	/** 단색/그라데이션 직사각형 PaperSprite 반환 (배경, 레인 가이드라인, 바닥 타일용) */
 	static UPaperSprite* GetQuadSprite(FName KeyName, float WidthUU, float HeightUU, FColor PrimaryColor, FColor SecondaryColor, bool bCheckerboard = false);
 
+	/** 고속 스크롤 시 플리커링(Strobe/Seam)이 발생하지 않는 고해상도(128x64) 무대 바닥 타일 PaperSprite 반환 */
+	static UPaperSprite* GetFloorTileSprite(float WidthUU = 256.0f, float HeightUU = 96.0f);
+
 	/** 픽셀 배열로부터 PaperSprite를 생성 및 캐싱합니다. */
 	static UPaperSprite* CreateSpriteFromPixels(FName SpriteName, int32 TexWidth, int32 TexHeight, float WidthUU, float HeightUU, const TArray<FColor>& Pixels);
 

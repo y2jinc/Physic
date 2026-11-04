@@ -2,6 +2,14 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-11-04]
+
+### Fixed
+- **2D 무대 바닥 타일 깜빡임(플리커링/정렬 역전/스트로브) 현상 근본 해결 (`PhysicStageScenery.*`, `PhysicSpriteFactory.*`, `PhysicPlayerController.cpp`, `PhysicPlayerCharacter.cpp`, `FlyingObjectBase.cpp`, `PhysicFragmentActor.cpp`, `Config/DefaultEngine.ini`)**:
+  - **반투명 깊이 정렬(Translucency Sort) 역전 수정**: 기본 3D 유클리드 거리 정렬(`r.TranslucencySortPolicy=0`)에서 바닥 타일과 배경 빌딩이 서로 다른 속도로 횡스크롤될 때 카메라 중심 거리 역전으로 인해 그리기 순서가 매초 뒤집히던 문제를 해결하기 위해 `r.TranslucencySortPolicy=2`(`SortAlongAxis`, `-Y` 축 기준)로 전환하고 모든 `UPaperSpriteComponent` / `UPaperFlipbookComponent`에 명시적 `SetTranslucentSortPriority(-100 ~ +80)` 계층을 부여
+  - **배경 빌딩 바닥 침범 제거 및 고정 하부 지반(`FloorFoundationComp`) / 상단 접촉 레일(`FloorTopEdgeComp`) 추가**: 원경 빌딩 하단이 바닥(`World Z = 0`) 아래로 내려오지 않도록 Z 좌표를 정렬하고, 스크롤 타일 뒤편에 불투명 고정 지반 백드롭(`SortPriority = -60`)과 최상단 연속 네온 스틸 접촉선(`SortPriority = -45`)을 배치하여 타일 경계 틈새 및 수평선 떨림을 완전히 차단
+  - **고해상도(`128x64`) 비-스트로브 트랙 바닥 타일(`GetFloorTileSprite`) 및 텍스처 클램핑(`TA_Clamp`) 적용**: 고속 스크롤 시 착시 깜빡임을 유발하던 `32x32` 고대비 체커보드 타일을 수평 연속 레이어 기반 `128x64` 트랙 데크 타일로 교체하고, `TA_Wrap`으로 인해 쿼드 상하단 경계에서 반대편 텍셀이 샘플링되던 현상을 `TA_Clamp`로 해결하며, 2D 직교 카메라의 TAA 서브픽셀 지터링(`r.AntiAliasingMethod=0`)을 비활성화
+
 ## [2026-10-31]
 
 ### Fixed

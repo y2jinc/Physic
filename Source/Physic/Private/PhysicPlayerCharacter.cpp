@@ -42,6 +42,7 @@ APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectI
 	{
 		FlipbookComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		FlipbookComp->SetCastShadow(false);
+		FlipbookComp->SetTranslucentSortPriority(50);
 		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
 	}
 
@@ -50,12 +51,14 @@ APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectI
 	StanceAuraSprite->SetRelativeLocation(FVector(0.0f, -3.0f, 52.0f));
 	StanceAuraSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	StanceAuraSprite->SetCastShadow(false);
+	StanceAuraSprite->SetTranslucentSortPriority(40);
 
 	AttackSlashSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("AttackSlashSprite"));
 	AttackSlashSprite->SetupAttachment(GetCapsuleComponent());
 	AttackSlashSprite->SetRelativeLocation(FVector(110.0f, 5.0f, 95.0f));
 	AttackSlashSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttackSlashSprite->SetCastShadow(false);
+	AttackSlashSprite->SetTranslucentSortPriority(60);
 	AttackSlashSprite->SetVisibility(false);
 }
 

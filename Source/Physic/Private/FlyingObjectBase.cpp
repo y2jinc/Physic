@@ -32,12 +32,14 @@ AFlyingObjectBase::AFlyingObjectBase()
 	AuraSprite->SetRelativeLocation(FVector(0.0f, -2.0f, 0.0f));
 	AuraSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AuraSprite->SetCastShadow(false);
+	AuraSprite->SetTranslucentSortPriority(10);
 
 	ObjectSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("ObjectSprite"));
 	ObjectSprite->SetupAttachment(CollisionSphere);
 	ObjectSprite->SetRelativeLocation(FVector(0.0f, 0.0f, 0.0f));
 	ObjectSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ObjectSprite->SetCastShadow(false);
+	ObjectSprite->SetTranslucentSortPriority(20);
 
 	SetActorHiddenInGame(true);
 }

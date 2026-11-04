@@ -33,28 +33,32 @@ void APhysicStageScenery::BeginPlay()
 		FColor(18, 22, 42, 240),
 		false
 	);
-	UPaperSprite* FloorTileSprite = UPhysicSpriteFactory::GetQuadSprite(
-		TEXT("Stage_FloorTileQuad"),
+	UPaperSprite* FloorFoundationSprite = UPhysicSpriteFactory::GetQuadSprite(
+		TEXT("Stage_FloorFoundationQuad"),
 		256.0f,
-		64.0f,
-		FColor(46, 56, 82, 255),
-		FColor(32, 39, 58, 255),
-		true
+		256.0f,
+		FColor(34, 41, 60, 255),
+		FColor(12, 16, 26, 255),
+		false
 	);
+	UPaperSprite* FloorTileSprite = UPhysicSpriteFactory::GetFloorTileSprite(256.0f, 96.0f);
 	UPaperSprite* ReticleSprite = UPhysicSpriteFactory::GetAuraRingSprite(44.0f);
 
-	// 1. 원경 네온 스카이라인 빌딩 패럴랙스 레이어 (Y = -45, 카메라(Y=+1100)에서 먼 배경 쪽)
+	// 1. 원경 네온 스카이라인 빌딩 패럴랙스 레이어 (Y = -45, SortPriority = -100, 하단이 바닥(World Z=0) 위에 정확히 놓이도록 배치)
 	const int32 NumBuildings = 10;
 	for (int32 Index = 0; Index < NumBuildings; ++Index)
 	{
 		UPaperSpriteComponent* BuildingComp = NewObject<UPaperSpriteComponent>(this);
 		BuildingComp->SetupAttachment(SolidGroundCollision);
 		BuildingComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		BuildingComp->SetCastShadow(false);
 		BuildingComp->SetSprite(BgPanelSprite);
+		BuildingComp->SetTranslucentSortPriority(-100);
 
 		const float PosX = -1400.0f + Index * BuildingSpacing;
 		const float ScaleZ = 5.0f + (Index % 3) * 1.6f;
-		BuildingComp->SetRelativeLocation(FVector(PosX, -45.0f, 50.0f + ScaleZ * 28.0f));
+		// SolidGroundCollision(Z=-50) 기준 RelZ = 50 + ScaleZ * 42 -> 빌딩 하단이 정확히 World Z = 0.0f에 위치하여 바닥과 겹치지 않음
+		BuildingComp->SetRelativeLocation(FVector(PosX, -45.0f, 50.0f + ScaleZ * 42.0f));
 		BuildingComp->SetRelativeScale3D(FVector(3.2f, 1.0f, ScaleZ));
 		BuildingComp->SetSpriteColor(FLinearColor(0.14f, 0.18f, 0.30f, 0.85f));
 		BuildingComp->RegisterComponent();
@@ -77,7 +81,9 @@ void APhysicStageScenery::BeginPlay()
 		UPaperSpriteComponent* StripComp = NewObject<UPaperSpriteComponent>(this);
 		StripComp->SetupAttachment(SolidGroundCollision);
 		StripComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		StripComp->SetCastShadow(false);
 		StripComp->SetSprite(BgPanelSprite);
+		StripComp->SetTranslucentSortPriority(-80);
 		StripComp->SetRelativeLocation(FVector(150.0f, -25.0f, WorldLaneZ + 50.0f));
 		StripComp->SetRelativeScale3D(FVector(34.0f, 1.0f, 0.07f));
 		StripComp->SetSpriteColor(LaneColors[LaneIdx]);
@@ -88,7 +94,9 @@ void APhysicStageScenery::BeginPlay()
 		UPaperSpriteComponent* ReticleComp = NewObject<UPaperSpriteComponent>(this);
 		ReticleComp->SetupAttachment(SolidGroundCollision);
 		ReticleComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ReticleComp->SetCastShadow(false);
 		ReticleComp->SetSprite(ReticleSprite);
+		ReticleComp->SetTranslucentSortPriority(-20);
 		ReticleComp->SetRelativeLocation(FVector(PhysicConstants::PlayerRunnerX + 115.0f, -4.0f, WorldLaneZ + 50.0f));
 		ReticleComp->SetRelativeScale3D(FVector(0.35f, 1.0f, 0.35f));
 		ReticleComp->SetSpriteColor(FLinearColor(1.0f, 1.0f, 1.0f, 0.20f));
@@ -96,21 +104,47 @@ void APhysicStageScenery::BeginPlay()
 		LaneTargetReticles.Add(ReticleComp);
 	}
 
-	// 3. 우->좌 고속 스크롤되는 바닥 타일 (Y = -10, 캐릭터 뒤쪽 배경)
+	// 3-A. 고정 하부 지반 백드롭 (SortPriority = -60, 타일 이음매 및 화면 하단 전체를 빈틈없이 메우는 불투명 지반)
+	FloorFoundationComp = NewObject<UPaperSpriteComponent>(this);
+	FloorFoundationComp->SetupAttachment(SolidGroundCollision);
+	FloorFoundationComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FloorFoundationComp->SetCastShadow(false);
+	FloorFoundationComp->SetSprite(FloorFoundationSprite);
+	FloorFoundationComp->SetTranslucentSortPriority(-60);
+	FloorFoundationComp->SetRelativeLocation(FVector(0.0f, -14.0f, -150.0f));
+	FloorFoundationComp->SetRelativeScale3D(FVector(18.0f, 1.0f, 1.5625f));
+	FloorFoundationComp->RegisterComponent();
+
+	// 3-B. 우->좌 고속 스크롤되는 바닥 타일 (Y = -10, SortPriority = -50)
 	const int32 NumFloorTiles = 16;
 	for (int32 Index = 0; Index < NumFloorTiles; ++Index)
 	{
 		UPaperSpriteComponent* TileComp = NewObject<UPaperSpriteComponent>(this);
 		TileComp->SetupAttachment(SolidGroundCollision);
 		TileComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		TileComp->SetCastShadow(false);
 		TileComp->SetSprite(FloorTileSprite);
+		TileComp->SetTranslucentSortPriority(-50);
 
-		const float PosX = -1500.0f + Index * TileWidthWorld;
-		TileComp->SetRelativeLocation(FVector(PosX, -10.0f, 18.0f));
-		TileComp->SetRelativeScale3D(FVector(1.0f, 1.0f, 1.0f));
+		const float PosX = -1792.0f + Index * TileWidthWorld;
+		TileComp->SetRelativeLocation(FVector(PosX, -10.0f, 2.0f));
+		// 인접 타일 간 서브픽셀 틈새가 생기지 않도록 X 스케일을 미세하게 확장
+		TileComp->SetRelativeScale3D(FVector(1.004f, 1.0f, 1.0f));
 		TileComp->RegisterComponent();
 		ScrollingFloorTiles.Add(TileComp);
 	}
+
+	// 3-C. 바닥 최상단(World Z = 0) 연속 네온 스틸 접촉 라인 (SortPriority = -45, 스크롤 시에도 수평선 깜빡임 0%)
+	FloorTopEdgeComp = NewObject<UPaperSpriteComponent>(this);
+	FloorTopEdgeComp->SetupAttachment(SolidGroundCollision);
+	FloorTopEdgeComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FloorTopEdgeComp->SetCastShadow(false);
+	FloorTopEdgeComp->SetSprite(BgPanelSprite);
+	FloorTopEdgeComp->SetTranslucentSortPriority(-45);
+	FloorTopEdgeComp->SetRelativeLocation(FVector(0.0f, -8.0f, 49.0f));
+	FloorTopEdgeComp->SetRelativeScale3D(FVector(52.0f, 1.0f, 0.045f));
+	FloorTopEdgeComp->SetSpriteColor(FLinearColor(0.42f, 0.62f, 0.92f, 0.95f));
+	FloorTopEdgeComp->RegisterComponent();
 }
 
 void APhysicStageScenery::Tick(float DeltaTime)
@@ -145,24 +179,29 @@ void APhysicStageScenery::Tick(float DeltaTime)
 		BuildingThemeColor = FLinearColor(0.10f, 0.30f, 0.24f, 0.86f);
 	}
 
+	if (FloorTopEdgeComp)
+	{
+		FloorTopEdgeComp->SetSpriteColor(bFever
+			? FLinearColor(1.0f, 0.82f, 0.22f, 0.98f)
+			: FLinearColor(0.42f, 0.62f, 0.92f, 0.95f));
+	}
+
 	if (!bGameOver)
 	{
 		const float FloorScrollSpeed = 540.0f * SpeedMult;
-		const float TotalFloorSpan = ScrollingFloorTiles.Num() * TileWidthWorld;
-
-		for (UPaperSpriteComponent* Tile : ScrollingFloorTiles)
+		FloorScrollOffset = FMath::Fmod(FloorScrollOffset + FloorScrollSpeed * DeltaTime, TileWidthWorld);
+		if (FloorScrollOffset < 0.0f)
 		{
-			if (!Tile)
+			FloorScrollOffset += TileWidthWorld;
+		}
+
+		for (int32 Index = 0; Index < ScrollingFloorTiles.Num(); ++Index)
+		{
+			if (UPaperSpriteComponent* Tile = ScrollingFloorTiles[Index])
 			{
-				continue;
+				const float PosX = -1792.0f + Index * TileWidthWorld - FloorScrollOffset;
+				Tile->SetRelativeLocation(FVector(PosX, -10.0f, 2.0f));
 			}
-			FVector Loc = Tile->GetRelativeLocation();
-			Loc.X -= FloorScrollSpeed * DeltaTime;
-			if (Loc.X < -1650.0f)
-			{
-				Loc.X += TotalFloorSpan;
-			}
-			Tile->SetRelativeLocation(Loc);
 		}
 
 		const float ParallaxSpeed = 140.0f * SpeedMult;

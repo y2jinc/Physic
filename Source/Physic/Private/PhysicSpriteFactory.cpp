@@ -626,6 +626,8 @@ UPaperSprite* UPhysicSpriteFactory::CreateSpriteFromPixels(FName SpriteName, int
 	if (RuntimeTex)
 	{
 		RuntimeTex->Filter = TF_Nearest;
+		RuntimeTex->AddressX = TA_Clamp;
+		RuntimeTex->AddressY = TA_Clamp;
 		RuntimeTex->SRGB = true;
 		RuntimeTex->NeverStream = true;
 
@@ -928,4 +930,94 @@ UPaperSprite* UPhysicSpriteFactory::GetQuadSprite(FName KeyName, float WidthUU, 
 
 	return CreateSpriteFromPixels(KeyName, W, H, WidthUU, HeightUU, Pixels);
 }
+
+UPaperSprite* UPhysicSpriteFactory::GetFloorTileSprite(float WidthUU, float HeightUU)
+{
+	const FName KeyName(TEXT("Stage_FloorTileDeck_V2"));
+	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(KeyName))
+	{
+		return Existing->Get();
+	}
+
+	constexpr int32 W = 128;
+	constexpr int32 H = 64;
+	TArray<FColor> Pixels;
+	Pixels.SetNumUninitialized(W * H);
+
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		// 수직 레이어 구성 (가로 방향 연속 띠 구조로 고속 횡스크롤 시 체커보드 스트로브/플리커링 원천 차단)
+		FColor RowColor;
+		if (Y <= 2)
+		{
+			// 최상단 표면 하이라이트 엣지 (캐릭터 착지/파편 바운스 표면)
+			RowColor = FColor(88, 118, 165, 255);
+		}
+		else if (Y <= 5)
+		{
+			// 상단 강철 커브 베벨
+			RowColor = FColor(58, 74, 108, 255);
+		}
+		else if (Y <= 20)
+		{
+			// 메인 주행 트랙 상판 (은은한 수직 그라데이션)
+			const float T = static_cast<float>(Y - 6) / 14.0f;
+			RowColor = FColor(
+				FMath::Lerp(44, 36, T),
+				FMath::Lerp(54, 45, T),
+				FMath::Lerp(78, 66, T),
+				255);
+		}
+		else if (Y <= 23)
+		{
+			// 중간 보강 빔 가이드 라인
+			RowColor = FColor(28, 35, 52, 255);
+		}
+		else
+		{
+			// 하부 콘크리트/강철 지지대 그라데이션
+			const float T = static_cast<float>(Y - 24) / static_cast<float>(H - 25);
+			RowColor = FColor(
+				FMath::Lerp(34, 20, T),
+				FMath::Lerp(41, 25, T),
+				FMath::Lerp(60, 38, T),
+				255);
+		}
+
+		for (int32 X = 0; X < W; ++X)
+		{
+			FColor Pixel = RowColor;
+
+			// 주행 속도감을 전달하되 눈이 피로하지 않은 부드러운 저대비 사선/수직 이음매 (타일당 2개 간격: 64px 주기)
+			if (Y >= 6 && Y <= 20)
+			{
+				const int32 SlantX = (X + (Y - 6) / 2) % 64;
+				if (SlantX >= 0 && SlantX <= 3)
+				{
+					Pixel = FColor(52, 64, 92, 255);
+				}
+				else if (SlantX == 4)
+				{
+					Pixel = FColor(31, 39, 57, 255);
+				}
+			}
+			else if (Y >= 25)
+			{
+				// 하부 기둥 패널의 은은한 세로 홈 (64px 간격, 타일 경계 X=0/127을 피해 내부 X=32, 96에 배치하여 이음매 플리커링 제거)
+				const int32 ModX = (X + 32) % 64;
+				if (ModX == 0 || ModX == 1)
+				{
+					Pixel.R = static_cast<uint8>(FMath::Max(0, static_cast<int32>(Pixel.R) - 6));
+					Pixel.G = static_cast<uint8>(FMath::Max(0, static_cast<int32>(Pixel.G) - 7));
+					Pixel.B = static_cast<uint8>(FMath::Max(0, static_cast<int32>(Pixel.B) - 9));
+				}
+			}
+
+			Pixels[Y * W + X] = Pixel;
+		}
+	}
+
+	return CreateSpriteFromPixels(KeyName, W, H, WidthUU, HeightUU, Pixels);
+}
+
 
