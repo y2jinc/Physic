@@ -4,6 +4,9 @@ set "UE_ROOT=D:\git_repository\UnrealEngine"
 set "UPROJECT_PATH=%~dp0Physic.uproject"
 set "ARCHIVE_DIR=%~dp0Dist"
 
+taskkill /F /IM Physic.exe /IM Physic-Win64-Development.exe /IM UnrealEditor.exe /IM LiveCodingConsole.exe >nul 2>&1
+timeout /t 1 /nobreak >nul 2>&1
+
 if not exist "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" (
     echo [ERROR] RunUAT.bat not found at "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat"
     exit /b 1
