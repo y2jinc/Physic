@@ -92,13 +92,14 @@ void APhysicGameState::TickGameState(float DeltaTime)
 	}
 
 	ElapsedSurvivalTime += DeltaTime;
-	const int32 ComputedWave = 1 + FMath::FloorToInt(ElapsedSurvivalTime / 18.0f);
+	const int32 ComputedWave = 1 + FMath::FloorToInt(ElapsedSurvivalTime / 24.0f);
 	if (ComputedWave > StageWaveNumber)
 	{
 		StageWaveNumber = ComputedWave;
 		HandleWaveAdvanced(StageWaveNumber);
 	}
-	ScrollSpeedMultiplier = FMath::Clamp(1.0f + (ElapsedSurvivalTime * 0.012f), 1.0f, 2.25f);
+	// 완만하고 쾌적한 난이도 상승 곡선 (최대 배속 1.45배로 제한하여 후반부에도 보고 반응할 수 있도록 밸런싱)
+	ScrollSpeedMultiplier = FMath::Clamp(1.0f + (ElapsedSurvivalTime * 0.0045f), 1.0f, 1.45f);
 
 	if (FeedbackDisplayTimer > 0.0f)
 	{
@@ -170,7 +171,7 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 		SaveCareerData();
 	}
 
-	AddFeverGauge((Judgement == EHitJudgement::Perfect) ? 14.0f : 9.5f);
+	AddFeverGauge((Judgement == EHitJudgement::Perfect) ? 18.0f : 13.0f);
 
 	const FString ActionName = bLaunchedKick
 		? TEXT("🦵 발차기 반사 사출!")
@@ -207,7 +208,7 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 		SaveCareerData();
 	}
 
-	AddFeverGauge(16.0f);
+	AddFeverGauge(20.0f);
 
 	ShowFeedbackBanner(
 		FText::FromString(FString::Printf(TEXT("🔥 %d CHAIN 연쇄 폭파!! (+%d)"), ChainIndex, ChainBonus)),
@@ -230,7 +231,7 @@ void APhysicGameState::RegisterJustDodge()
 	CurrentScore += DodgeBonus;
 	HighScore = FMath::Max(HighScore, CurrentScore);
 
-	AddFeverGauge(18.0f);
+	AddFeverGauge(24.0f);
 
 	ShowFeedbackBanner(
 		FText::FromString(FString::Printf(TEXT("⚡ JUST DODGE! 아슬아슬 회피 (+%d)"), DodgeBonus)),

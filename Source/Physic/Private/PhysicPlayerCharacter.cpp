@@ -181,12 +181,15 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 	DodgeCooldownTimer = 0.0f;
 	UltimateCooldownTimer = 0.0f;
 	StunRemainingTime = 0.0f;
+	DamageInvincibleTimer = 0.0f;
 	HitStopRemainingTime = 0.0f;
 	CustomTimeDilation = 1.0f;
 
 	if (AttributeSet)
 	{
-		AttributeSet->ResetAttributes(5.0f, 100.0f);
+		const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
+		const float MaxHP = GS ? static_cast<float>(GS->GetMaxPlayerHP()) : 8.0f;
+		AttributeSet->ResetAttributes(MaxHP, 100.0f);
 	}
 
 	SyncGameplayTagsWithState();
@@ -300,8 +303,8 @@ void APhysicPlayerCharacter::ExecuteCrouchAbilityInternal()
 void APhysicPlayerCharacter::ExecuteDodgeAbilityInternal()
 {
 	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Dodge);
-	DodgeRemainingTime = 0.36f;
-	DodgeCooldownTimer = 0.62f;
+	DodgeRemainingTime = 0.48f;
+	DodgeCooldownTimer = 0.40f;
 	CurrentStance = ECharacterStance::Dodging;
 	SyncGameplayTagsWithState();
 	UpdateCharacterFlipbookVisuals();
@@ -353,10 +356,10 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 	}
 
 	const float CurrentFeverPct = GS->GetFeverPercent() * 100.0f;
-	if (!GS->IsFeverActive() && CurrentFeverPct < 50.0f)
+	if (!GS->IsFeverActive() && CurrentFeverPct < 40.0f)
 	{
 		GS->ShowFeedbackBanner(
-			FText::FromString(TEXT("⚡ 충격파 필살기[Q/L]는 피버 게이지 50% 이상일 때 발동 가능합니다!")),
+			FText::FromString(TEXT("⚡ 충격파 필살기[Q/L]는 피버 게이지 40% 이상일 때 발동 가능합니다!")),
 			FLinearColor(1.0f, 0.55f, 0.25f, 1.0f),
 			1.2f);
 		return;
@@ -364,10 +367,10 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 
 	if (!GS->IsFeverActive())
 	{
-		GS->AddFeverGauge(-50.0f);
+		GS->AddFeverGauge(-40.0f);
 	}
 
-	UltimateCooldownTimer = 2.5f;
+	UltimateCooldownTimer = 1.8f;
 	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::UltimateShockwave);
 	TriggerHitFeedback(0.08f, 1.75f);
 
@@ -412,6 +415,11 @@ void APhysicPlayerCharacter::ApplyStunState(float DurationSeconds)
 	CurrentStance = ECharacterStance::Stunned;
 	SyncGameplayTagsWithState();
 	UpdateCharacterFlipbookVisuals();
+}
+
+void APhysicPlayerCharacter::GrantDamageInvincibility(float DurationSeconds)
+{
+	DamageInvincibleTimer = FMath::Max(DamageInvincibleTimer, DurationSeconds);
 }
 
 void APhysicPlayerCharacter::TriggerHitFeedback(float HitStopDuration, float ShakeIntensity)
@@ -494,9 +502,9 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 	const float TargetLaneCenterZ = PhysicConstants::GetLaneHeightZ(PlayerAttackLane);
 	const APhysicGameState* GS = World->GetGameState<APhysicGameState>();
 	const float ReachMult = GS ? GS->GetStrikeReachMultiplier() : 1.0f;
-	const float MaxForwardReachX = 285.0f * ReachMult;
-	const float PerfectWindowX = 60.0f * ReachMult;
-	const float GreatWindowX = 120.0f * ReachMult;
+	const float MaxForwardReachX = 340.0f * ReachMult;
+	const float PerfectWindowX = 80.0f * ReachMult;
+	const float GreatWindowX = 155.0f * ReachMult;
 
 	AFlyingObjectBase* BestTarget = nullptr;
 	float BestDistX = TNumericLimits<float>::Max();
@@ -512,8 +520,8 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 		const FVector ObjLoc = Obj->GetActorLocation();
 		const float DeltaX = ObjLoc.X - PlayerLoc.X;
 
-		// 전방 타격 판정 구간: 캐릭터 약간 뒤(-85cm) ~ 전방(+285cm * 달인의 안목 특성 배율)
-		if (DeltaX < -85.0f || DeltaX > MaxForwardReachX)
+		// 전방 타격 판정 구간: 캐릭터 뒤쪽 여유(-110cm) ~ 전방(+340cm * 달인의 안목 특성 배율)로 넉넉하게 개선
+		if (DeltaX < -110.0f || DeltaX > MaxForwardReachX)
 		{
 			continue;
 		}
@@ -522,7 +530,7 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 		const EFlightLane ObjLane = Obj->GetCurrentFlightLane();
 		const float VerticalDiff = FMath::Abs(ObjLoc.Z - TargetLaneCenterZ);
 		const bool bLaneMatches = (ObjLane == PlayerAttackLane)
-			|| (VerticalDiff <= 110.0f)
+			|| (VerticalDiff <= 125.0f)
 			|| (!bIsInAir && !bWantsCrouch && (ObjLane == EFlightLane::Mid || ObjLane == EFlightLane::Low));
 
 		if (!bLaneMatches)
@@ -578,6 +586,11 @@ void APhysicPlayerCharacter::Tick(float DeltaTime)
 	if (UltimateCooldownTimer > 0.0f)
 	{
 		UltimateCooldownTimer = FMath::Max(0.0f, UltimateCooldownTimer - DeltaTime);
+	}
+
+	if (DamageInvincibleTimer > 0.0f)
+	{
+		DamageInvincibleTimer = FMath::Max(0.0f, DamageInvincibleTimer - DeltaTime);
 	}
 
 	bool bVisualStateDirty = false;
@@ -644,6 +657,11 @@ void APhysicPlayerCharacter::Tick(float DeltaTime)
 		{
 			StanceAuraSprite->SetVisibility(true);
 			StanceAuraSprite->SetSpriteColor(FLinearColor(0.15f, 0.95f, 1.0f, 0.85f));
+		}
+		else if (IsDamageInvincible())
+		{
+			StanceAuraSprite->SetVisibility(true);
+			StanceAuraSprite->SetSpriteColor(FLinearColor(0.75f, 0.92f, 1.0f, 0.55f));
 		}
 		else if (bFever)
 		{
@@ -819,11 +837,10 @@ void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
 		CurrentHeightZ = GroundZ;
 	}
 
-	// 웨이브 진행도에 따라 화면 왼쪽(-560)에서 오른쪽(-160)으로 실제 전진하며,
-	// 공격 시 우측(+28)으로 쇄도하고 회피(Dodge) 중에는 좌측(-110)으로 백스텝
+	// 웨이브 진행도에 따라 화면 왼쪽(-560)에서 전방(-360)까지 여유 있게 전진하며 우측 시야 거리 확보
 	const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
-	const float WaveProgress = GS ? (FMath::Fmod(GS->GetElapsedSurvivalTime(), 18.0f) / 18.0f) : 0.0f;
-	const float BaseForwardX = FMath::Lerp(-560.0f, -160.0f, WaveProgress);
+	const float WaveProgress = GS ? (FMath::Fmod(GS->GetElapsedSurvivalTime(), 24.0f) / 24.0f) : 0.0f;
+	const float BaseForwardX = FMath::Lerp(-560.0f, -360.0f, WaveProgress);
 	const float ActionOffsetX = IsDodgingInvincible() ? -110.0f : (bIsAttacking ? 28.0f : 0.0f);
 	const float TargetX = BaseForwardX + ActionOffsetX;
 	const float NewX = FMath::FInterpTo(GetActorLocation().X, TargetX, DeltaTime, 16.0f);

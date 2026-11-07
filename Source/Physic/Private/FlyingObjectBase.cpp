@@ -251,7 +251,8 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		}
 		if (PlayerChar)
 		{
-			PlayerChar->ApplyStunState(0.42f);
+			PlayerChar->GrantDamageInvincibility(1.0f);
+			PlayerChar->ApplyStunState(0.18f);
 			PlayerChar->TriggerHitFeedback(0.07f, 1.4f);
 		}
 		ReturnToSpawnerPool();
@@ -298,10 +299,11 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 				}
 			}
 
-			// 우측으로 살짝 밀려나며 발차기 약점(KickOnly) 코어로 전환!
+			// 우측으로 넉넉히 밀려나며 속도도 감속되어 후속 발차기[K]를 여유 있게 입력할 수 있도록 전환!
 			FVector KnockbackLoc = GetActorLocation();
-			KnockbackLoc.X += 235.0f;
+			KnockbackLoc.X += 310.0f;
 			SetActorLocation(KnockbackLoc);
+			Velocity2D.X *= 0.72f;
 			WeaknessType = EObjectWeakness::KickOnly;
 			bArmorBrokenCore = true;
 			BaseScore += 250;
@@ -321,7 +323,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.32f);
+				PlayerChar->ApplyStunState(0.16f);
 				PlayerChar->TriggerHitFeedback(0.04f, 0.7f);
 			}
 			return true;
@@ -420,7 +422,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.35f);
+				PlayerChar->ApplyStunState(0.16f);
 				PlayerChar->TriggerHitFeedback(0.04f, 0.65f);
 			}
 			bDeflectedByMismatch = true;
@@ -467,8 +469,8 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.45f);
-				PlayerChar->TriggerHitFeedback(0.06f, 0.9f);
+				PlayerChar->ApplyStunState(0.20f);
+				PlayerChar->TriggerHitFeedback(0.05f, 0.8f);
 			}
 			if (UFragmentPoolSubsystem* FragPool = World ? World->GetSubsystem<UFragmentPoolSubsystem>() : nullptr)
 			{
@@ -657,7 +659,7 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 	const FVector ObjLoc = GetActorLocation();
 	const FVector PlayerLoc = PlayerChar->GetActorLocation();
 	const float DistX = FMath::Abs(ObjLoc.X - PlayerLoc.X);
-	const float BodyHitRadiusX = GetCollisionRadius() + 28.0f;
+	const float BodyHitRadiusX = GetCollisionRadius() + 18.0f;
 
 	if (DistX > BodyHitRadiusX)
 	{
@@ -686,7 +688,7 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 	float PlayerTopZ = 0.0f;
 	PlayerChar->GetBodyVerticalBounds(PlayerBottomZ, PlayerTopZ);
 
-	const float ObjRadiusZ = GetCollisionRadius() * 0.78f;
+	const float ObjRadiusZ = GetCollisionRadius() * 0.68f;
 	const float ObjBottomZ = ObjLoc.Z - ObjRadiusZ;
 	const float ObjTopZ = ObjLoc.Z + ObjRadiusZ;
 
@@ -705,6 +707,14 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 		return;
 	}
 
+	// 피격 직후 보호 무적(Mercy I-Frames) 중에는 연달아 체력이 깎이지 않도록 안전하게 튕겨내며 소멸
+	if (PlayerChar->IsDamageInvincible())
+	{
+		ShatterIntoFragments(FVector(-0.6f, 0.0f, 0.7f), 0.75f);
+		ReturnToSpawnerPool();
+		return;
+	}
+
 	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::PlayerHurt);
 	ShatterIntoFragments(FVector(-0.8f, 0.0f, 0.6f), 1.0f);
 	if (GS)
@@ -714,7 +724,8 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 			: FText::FromString(TEXT("날아오는 물체에 부딪힘!"));
 		GS->ApplyPlayerDamage(1, Reason);
 	}
-	PlayerChar->ApplyStunState(0.32f);
+	PlayerChar->GrantDamageInvincibility(1.0f);
+	PlayerChar->ApplyStunState(0.18f);
 	PlayerChar->TriggerHitFeedback(0.06f, 1.25f);
 	ReturnToSpawnerPool();
 }

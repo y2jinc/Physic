@@ -76,6 +76,12 @@ public:
 	/** 오판정(약점 불일치) 또는 폭발 시 가드 튕김 경직 부여 (GAS State.Debuff.Stunned 태그 활성화) */
 	void ApplyStunState(float DurationSeconds);
 
+	/** 피격 직후 연속 다단 히트(순삭)를 방지하는 보호 무적 시간 부여 */
+	void GrantDamageInvincibility(float DurationSeconds = 1.0f);
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	bool IsDamageInvincible() const { return DamageInvincibleTimer > 0.0f; }
+
 	/** 타격 역경직(Hit Stop) 및 화면 흔들림 부여 */
 	void TriggerHitFeedback(float HitStopDuration, float ShakeIntensity);
 
@@ -135,5 +141,6 @@ private:
 	float DodgeCooldownTimer = 0.0f;
 	float UltimateCooldownTimer = 0.0f;
 	float StunRemainingTime = 0.0f;
+	float DamageInvincibleTimer = 0.0f;
 	float HitStopRemainingTime = 0.0f;
 };
