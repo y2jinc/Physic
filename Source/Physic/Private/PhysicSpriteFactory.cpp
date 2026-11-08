@@ -172,7 +172,7 @@ namespace
 	void DrawTriangleFilled(
 		TArray<FColor>& Pixels, int32 W, int32 H,
 		float X0, float Y0, float X1, float Y1, float X2, float Y2,
-		const FColor& FillColor, const FColor& OutlineColor)
+		const FColor& FillColor, const FColor& OutlineColor, float BorderPx = 1.2f)
 	{
 		const int32 MinX = FMath::Clamp(FMath::FloorToInt(FMath::Min3(X0, X1, X2) - 1.0f), 0, W - 1);
 		const int32 MaxX = FMath::Clamp(FMath::CeilToInt(FMath::Max3(X0, X1, X2) + 1.0f), 0, W - 1);
@@ -190,6 +190,9 @@ namespace
 			return;
 		}
 		const float Sign = (Area > 0.0f) ? 1.0f : -1.0f;
+		const float L0 = FMath::Max(1.0f, FMath::Sqrt((X1 - X0) * (X1 - X0) + (Y1 - Y0) * (Y1 - Y0)));
+		const float L1 = FMath::Max(1.0f, FMath::Sqrt((X2 - X1) * (X2 - X1) + (Y2 - Y1) * (Y2 - Y1)));
+		const float L2 = FMath::Max(1.0f, FMath::Sqrt((X0 - X2) * (X0 - X2) + (Y0 - Y2) * (Y0 - Y2)));
 
 		for (int32 Y = MinY; Y <= MaxY; ++Y)
 		{
@@ -197,16 +200,86 @@ namespace
 			{
 				const float PX = static_cast<float>(X) + 0.5f;
 				const float PY = static_cast<float>(Y) + 0.5f;
-				const float E0 = EdgeFn(X0, Y0, X1, Y1, PX, PY) * Sign;
-				const float E1 = EdgeFn(X1, Y1, X2, Y2, PX, PY) * Sign;
-				const float E2 = EdgeFn(X2, Y2, X0, Y0, PX, PY) * Sign;
-				if (E0 >= 0.0f && E1 >= 0.0f && E2 >= 0.0f)
+				const float D0 = (EdgeFn(X0, Y0, X1, Y1, PX, PY) * Sign) / L0;
+				const float D1 = (EdgeFn(X1, Y1, X2, Y2, PX, PY) * Sign) / L1;
+				const float D2 = (EdgeFn(X2, Y2, X0, Y0, PX, PY) * Sign) / L2;
+				if (D0 >= 0.0f && D1 >= 0.0f && D2 >= 0.0f)
 				{
-					const bool bNearEdge = (E0 < 18.0f || E1 < 18.0f || E2 < 18.0f);
+					const bool bNearEdge = (D0 < BorderPx || D1 < BorderPx || D2 < BorderPx);
 					BlendPixelSafe(Pixels, W, H, X, Y, bNearEdge ? OutlineColor : FillColor);
 				}
 			}
 		}
+	}
+
+	// 찢어진 도복 바지 밑단(3단 돌기 포함) 단일 패스 체인 생성
+	void BuildTornPantChain(
+		float HipX, float HipY, float HipR,
+		float KnX, float KnY, float KnR,
+		float AnkX, float AnkY,
+		float CuffDist, float AnkR,
+		FSegment2D (&OutSegs)[5])
+	{
+		const float DX = AnkX - KnX;
+		const float DY = AnkY - KnY;
+		const float Len = FMath::Max(1.0f, FMath::Sqrt(DX * DX + DY * DY));
+		const float UX = DX / Len;
+		const float UY = DY / Len;
+		const float NX = -UY;
+		const float NY = UX;
+		const float CX = AnkX - UX * CuffDist;
+		const float CY = AnkY - UY * CuffDist;
+
+		OutSegs[0] = { HipX, HipY, HipR, KnX, KnY, KnR };
+		OutSegs[1] = { KnX, KnY, KnR + 0.2f, CX, CY, AnkR };
+		OutSegs[2] = { CX - NX * 4.4f, CY - NY * 4.4f, 2.5f, CX - NX * 5.2f + UX * 3.8f, CY - NY * 5.2f + UY * 3.8f, 0.85f };
+		OutSegs[3] = { CX, CY, 2.6f, CX + UX * 4.6f, CY + UY * 4.6f, 0.9f };
+		OutSegs[4] = { CX + NX * 4.4f, CY + NY * 4.4f, 2.5f, CX + NX * 5.2f + UX * 3.4f, CY + NY * 5.2f + UY * 3.4f, 0.85f };
+	}
+
+	// 단일 패스 맨발 렌더링 (발목 경계 이음새 없이 뒤꿈치·아치·앞꿈치·엄지발가락 연결)
+	void DrawBareFoot(
+		TArray<FColor>& Pixels, int32 W, int32 H,
+		float AX, float AY, float FX, float FY,
+		const FColor& SkinB, const FColor& SkinL, const FColor& SkinS, const FColor& Outline)
+	{
+		const float DX = FX - AX;
+		const float DY = FY - AY;
+		const float Len = FMath::Max(1.0f, FMath::Sqrt(DX * DX + DY * DY));
+		const float UX = DX / Len;
+		const float UY = DY / Len;
+		const float HeelX = AX - UX * 1.6f;
+		const float HeelY = AY + 1.1f;
+		const float MidX = FMath::Lerp(HeelX, FX, 0.52f);
+		const float MidY = FMath::Lerp(HeelY, FY, 0.52f) - 0.3f;
+		const float ToeX = FX + UX * 2.6f;
+		const float ToeY = FY + UY * 2.0f;
+
+		const FSegment2D FootSegs[5] = {
+			{ AX, AY - 7.5f, 3.3f, AX, AY - 0.2f, 3.1f },
+			{ AX, AY - 0.2f, 3.1f, HeelX, HeelY, 3.0f },
+			{ HeelX, HeelY, 2.95f, MidX, MidY, 2.8f },
+			{ MidX, MidY, 2.8f, FX, FY, 2.6f },
+			{ FX, FY, 2.25f, ToeX, ToeY, 1.65f }
+		};
+		DrawArticulatedChain(Pixels, W, H, FootSegs, SkinB, SkinL, SkinS, Outline, 1.5f);
+		SetPixelSafe(Pixels, W, H, FMath::RoundToInt(FX + UX * 0.5f), FMath::RoundToInt(FY - 1.2f), SkinS);
+	}
+
+	// 류 스타일 붉은 오픈핑거 파이터 글러브 (손바닥/엄지 피부 노출 + 등쪽 붉은 패드 쉘)
+	void DrawRyuGlove(
+		TArray<FColor>& Pixels, int32 W, int32 H,
+		float WX, float WY, float FX, float FY,
+		float RPad, bool bIsBackArm,
+		const FColor& SkinBase, const FColor& SkinLight, const FColor& SkinShadow,
+		const FColor& RedBase, const FColor& RedLight, const FColor& RedShadow,
+		const FColor& Outline)
+	{
+		const FColor& SkC = bIsBackArm ? SkinShadow : SkinBase;
+		const FColor& RdB = bIsBackArm ? RedShadow : RedBase;
+		const FColor& RdL = bIsBackArm ? RedBase : RedLight;
+		DrawSingleCapsule(Pixels, W, H, WX + 1.0f, WY + 2.2f, RPad * 0.56f, FX + 0.5f, FY + 2.6f, RPad * 0.58f, SkC, SkinLight, SkinShadow, Outline, 1.4f);
+		DrawSingleCapsule(Pixels, W, H, WX - 0.5f, WY - 0.8f, RPad * 0.84f, FX, FY - 0.6f, RPad * 0.94f, RdB, RdL, RedShadow, Outline, 1.8f);
 	}
 
 	UPaperSprite* BuildCharacterFrameSprite(FName FrameKey, ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType, int32 FrameIdx)
@@ -216,35 +289,36 @@ namespace
 			return Existing->Get();
 		}
 
-		// 128x128 고해상도 다관절 인체 도트/셀쉐이딩 캔버스
+		// 128x128 고해상도 다관절 류 V3 무도가 도트/셀쉐이딩 캔버스
 		constexpr int32 W = 128;
 		constexpr int32 H = 128;
+		constexpr int32 NumFrames = 4;
+		const int32 Frame = ((FrameIdx % NumFrames) + NumFrames) % NumFrames;
 		TArray<FColor> Pixels;
 		Pixels.Init(FColor(0, 0, 0, 0), W * H);
 
 		const uint8 Alpha = (Stance == ECharacterStance::Dodging) ? 225 : 255;
-		const FColor Outline(18, 20, 30, Alpha);
+		const FColor Outline(18, 20, 28, Alpha);
 
-		// 피부 3톤
-		FColor SkinBase(255, 206, 168, Alpha);
-		FColor SkinLight(255, 232, 206, Alpha);
-		FColor SkinShadow(214, 148, 108, Alpha);
+		// 클래식 류 웜 태닝 피부 & 민소매 미표백 무술 도복(Gi)
+		FColor SkinBase(236, 180, 138, Alpha);
+		FColor SkinLight(252, 210, 174, Alpha);
+		FColor SkinShadow(176, 114, 78, Alpha);
 
-		// 민소매 무술 도복(Gi) 3톤
-		FColor GiBase(240, 245, 255, Alpha);
-		FColor GiLight(255, 255, 255, Alpha);
-		FColor GiShadow(176, 192, 220, Alpha);
+		FColor GiBase(236, 234, 226, Alpha);
+		FColor GiLight(254, 252, 246, Alpha);
+		FColor GiShadow(168, 166, 162, Alpha);
 
-		// 붉은 머리띠 & 파이터 글러브 3톤
-		FColor RedBase(235, 42, 38, Alpha);
-		FColor RedLight(255, 110, 90, Alpha);
-		FColor RedShadow(155, 18, 22, Alpha);
+		// 붉은 머리띠 & 오픈핑거 글러브 3톤
+		FColor RedBase(218, 36, 32, Alpha);
+		FColor RedLight(250, 92, 74, Alpha);
+		FColor RedShadow(142, 16, 18, Alpha);
 
-		// 머리카락 & 검은 띠/무술화
-		const FColor HairBase(28, 34, 52, Alpha);
-		const FColor HairLight(72, 86, 124, Alpha);
-		const FColor BeltBase(36, 40, 56, Alpha);
-		const FColor BeltLight(76, 84, 112, Alpha);
+		// 머리카락 & 검은 띠(Obi)
+		const FColor HairBase(26, 26, 32, Alpha);
+		const FColor HairLight(66, 68, 82, Alpha);
+		const FColor BeltBase(28, 30, 36, Alpha);
+		const FColor BeltLight(72, 76, 88, Alpha);
 		const FColor GoldColor(255, 215, 60, Alpha);
 
 		if (Stance == ECharacterStance::Dodging)
@@ -257,43 +331,37 @@ namespace
 		else if (Stance == ECharacterStance::Stunned)
 		{
 			GiBase = FColor(255, 220, 155, Alpha);
-			SkinBase = FColor(255, 190, 150, Alpha);
+			SkinBase = FColor(245, 175, 138, Alpha);
 		}
 
 		// --- 1. 자세 및 4프레임 애니메이션별 인체 관절 좌표 계산 ---
-		const float Phase = static_cast<float>(FrameIdx % 4) * (PI * 0.5f);
+		const float Phase = static_cast<float>(Frame) * (PI * 2.0f / static_cast<float>(NumFrames));
 		const float SinP = FMath::Sin(Phase);
 		const float CosP = FMath::Cos(Phase);
 
-		// 기본(서서 달리기/전투 스탠스) 관절 좌표 (바닥 Y = 120)
-		float HipX = 56.0f, HipY = 74.0f;
+		float HipX = 54.0f, HipY = 74.0f;
 		float ChestX = 60.0f, ChestY = 48.0f;
-		float HeadX = 63.0f, HeadY = 27.0f;
+		float HeadX = 65.0f, HeadY = 27.0f;
 
-		// 뒷다리 (Left Leg) & 앞다리 (Right Leg)
-		float LKnX = 48.0f, LKnY = 96.0f, LAnkX = 42.0f, LAnkY = 117.0f, LFootX = 50.0f, LFootY = 120.0f;
-		float RKnX = 66.0f, RKnY = 95.0f, RAnkX = 64.0f, RAnkY = 117.0f, RFootX = 74.0f, RFootY = 120.0f;
+		float LKnX = 45.5f, LKnY = 95.0f, LAnkX = 42.0f, LAnkY = 114.2f, LFootX = 51.0f, LFootY = 120.5f;
+		float RKnX = 73.0f, RKnY = 95.0f, RAnkX = 71.0f, RAnkY = 119.2f, RFootX = 80.5f, RFootY = 115.6f;
 
-		// 뒷팔 (Left Arm) & 앞팔 (Right Arm)
-		float LShX = ChestX - 4.0f, LShY = ChestY - 4.0f;
-		float LElbX = 52.0f, LElbY = 58.0f, LWristX = 68.0f, LWristY = 50.0f, LFistX = 73.0f, LFistY = 47.0f;
-
-		float RShX = ChestX + 2.0f, RShY = ChestY - 3.0f;
-		float RElbX = 48.0f, RElbY = 60.0f, RWristX = 64.0f, RWristY = 53.0f, RFistX = 70.0f, RFistY = 50.0f;
+		float LShX = 0.0f, LShY = 0.0f, LElbX = 0.0f, LElbY = 0.0f, LWristX = 0.0f, LWristY = 0.0f, LFistX = 0.0f, LFistY = 0.0f;
+		float RShX = 0.0f, RShY = 0.0f, RElbX = 0.0f, RElbY = 0.0f, RWristX = 0.0f, RWristY = 0.0f, RFistX = 0.0f, RFistY = 0.0f;
 
 		if (bIsAttacking && AttackType == EAttackType::Punch)
 		{
 			// [주먹 타격 자세] 허리를 회전하며 우측 전방으로 정권 찌르기 / 숙인 상태면 어퍼컷!
 			const bool bUppercut = (Stance == ECharacterStance::Crouching);
-			const float Thrust = (FrameIdx == 0) ? 0.82f : ((FrameIdx == 1) ? 1.0f : 0.92f);
+			const float Thrust = (Frame == 0) ? 0.82f : ((Frame == 1) ? 1.0f : 0.92f);
 
 			HipX = 52.0f; HipY = bUppercut ? 84.0f : 77.0f;
 			ChestX = 62.0f; ChestY = bUppercut ? 60.0f : 50.0f;
 			HeadX = 66.0f; HeadY = bUppercut ? 39.0f : 29.0f;
 
-			// 넓게 디딘 무술 런지 하체
-			LKnX = 41.0f; LKnY = 98.0f; LAnkX = 32.0f; LAnkY = 117.0f; LFootX = 40.0f; LFootY = 120.0f;
-			RKnX = 72.0f; RKnY = 96.0f; RAnkX = 74.0f; RAnkY = 117.0f; RFootX = 84.0f; RFootY = 120.0f;
+			// 넓게 디딘 맨발 런지 하체 (양발 전방 +X 정렬)
+			LKnX = 41.0f; LKnY = 98.0f; LAnkX = 32.0f; LAnkY = 118.0f; LFootX = 40.5f; LFootY = 120.5f;
+			RKnX = 72.0f; RKnY = 96.0f; RAnkX = 75.0f; RAnkY = 118.0f; RFootX = 86.0f; RFootY = 120.5f;
 
 			// 왼팔: 허리 옆에 강하게 당긴 히키테(Hikite) 자세
 			LShX = ChestX - 6.0f; LShY = ChestY - 3.0f;
@@ -311,7 +379,7 @@ namespace
 		else if (bIsAttacking && AttackType == EAttackType::Kick)
 		{
 			// [발차기 타격 자세] 왼발을 축으로 삼고 오른발을 전방으로 강력하게 옆차기/돌려차기!
-			const float KickExt = (FrameIdx == 0) ? 0.85f : ((FrameIdx == 1) ? 1.0f : 0.93f);
+			const float KickExt = (Frame == 0) ? 0.85f : ((Frame == 1) ? 1.0f : 0.93f);
 			const bool bLowKick = (Stance == ECharacterStance::Crouching);
 			const bool bJumpKick = (Stance == ECharacterStance::Jumping);
 
@@ -319,16 +387,16 @@ namespace
 			ChestX = 44.0f; ChestY = HipY - 25.0f;
 			HeadX = 47.0f; HeadY = ChestY - 20.0f;
 
-			// 지지하는 축발 (뒷다리)
+			// 지지하는 축발 (뒷다리 맨발 전방 정렬)
 			LKnX = 47.0f; LKnY = HipY + 22.0f;
-			LAnkX = 45.0f; LAnkY = bJumpKick ? 104.0f : 117.0f;
-			LFootX = 53.0f; LFootY = bJumpKick ? 108.0f : 120.0f;
+			LAnkX = 45.0f; LAnkY = bJumpKick ? 105.0f : 118.0f;
+			LFootX = 53.0f; LFootY = bJumpKick ? 109.0f : 120.5f;
 
 			// 전방으로 뻗어 차는 오른발!
 			const float KickTargetY = bLowKick ? 78.0f : (bJumpKick ? 82.0f : 52.0f);
 			RKnX = HipX + 24.0f * KickExt; RKnY = FMath::Lerp(HipY, KickTargetY, 0.55f);
 			RAnkX = HipX + 52.0f * KickExt; RAnkY = KickTargetY;
-			RFootX = RAnkX + 11.0f; RFootY = KickTargetY - 4.0f;
+			RFootX = RAnkX + 10.0f; RFootY = KickTargetY - 3.0f;
 
 			// 상체 균형을 잡는 가드 양팔
 			LShX = ChestX - 3.0f; LShY = ChestY - 3.0f;
@@ -338,37 +406,37 @@ namespace
 		}
 		else if (Stance == ECharacterStance::Crouching)
 		{
-			// [숙이기 자세] 상·중단 장애물을 피하며 하단 타격을 준비하는 낮은 무술 기마/호권 자세
-			const float Breathe = (FrameIdx % 2 == 0) ? 0.0f : 2.0f;
+			// [숙이기 자세] 상·중단 장애물을 피하며 하단 타격을 준비하는 낮은 무술 자세
+			const float Breathe = (Frame % 2 == 0) ? 0.0f : 2.0f;
 			HipX = 50.0f; HipY = 92.0f + Breathe;
 			ChestX = 60.0f; ChestY = 70.0f + Breathe;
 			HeadX = 66.0f; HeadY = 50.0f + Breathe;
 
-			LKnX = 38.0f; LKnY = 106.0f; LAnkX = 30.0f; LAnkY = 117.0f; LFootX = 38.0f; LFootY = 120.0f;
-			RKnX = 72.0f; RKnY = 98.0f; RAnkX = 68.0f; RAnkY = 117.0f; RFootX = 78.0f; RFootY = 120.0f;
+			LKnX = 39.0f; LKnY = 106.0f; LAnkX = 31.0f; LAnkY = 118.0f; LFootX = 39.5f; LFootY = 120.5f;
+			RKnX = 72.0f; RKnY = 98.0f; RAnkX = 68.0f; RAnkY = 118.0f; RFootX = 78.5f; RFootY = 120.5f;
 
 			LShX = ChestX - 4.0f; LShY = ChestY - 3.0f;
-			LElbX = 46.0f; LElbY = 82.0f; LWristX = 56.0f; LWristY = 84.0f; LFistX = 61.0f; LFistY = 83.0f;
+			LElbX = 46.0f; LElbY = 82.0f; LWristX = 57.0f; LWristY = 83.0f; LFistX = 62.0f; LFistY = 82.0f;
 
 			RShX = ChestX + 3.0f; RShY = ChestY - 2.0f;
-			RElbX = 66.0f; RElbY = 82.0f; RWristX = 79.0f; RWristY = 76.0f; RFistX = 84.0f; RFistY = 74.0f;
+			RElbX = 65.0f; RElbY = 83.0f; RWristX = 78.0f; RWristY = 76.0f; RFistX = 83.0f; RFistY = 74.0f;
 		}
 		else if (Stance == ECharacterStance::Jumping)
 		{
-			// [점프 자세] 한쪽 무릎을 가슴 높이로 역동적으로 끌어올린 공중 체공 무술 자세
-			const float FloatOffset = (FrameIdx % 2 == 0) ? -2.0f : 1.0f;
+			// [점프 자세] 한쪽 무릎을 가슴 높이로 끌어올린 공중 체공 무술 자세
+			const float FloatOffset = (Frame % 2 == 0) ? -2.0f : 1.0f;
 			HipX = 54.0f; HipY = 70.0f + FloatOffset;
 			ChestX = 58.0f; ChestY = 45.0f + FloatOffset;
 			HeadX = 62.0f; HeadY = 24.0f + FloatOffset;
 
-			LKnX = 44.0f; LKnY = 88.0f; LAnkX = 36.0f; LAnkY = 105.0f; LFootX = 43.0f; LFootY = 110.0f;
-			RKnX = 73.0f; RKnY = 66.0f; RAnkX = 63.0f; RAnkY = 86.0f; RFootX = 72.0f; RFootY = 90.0f;
+			LKnX = 44.0f; LKnY = 88.0f; LAnkX = 36.0f; LAnkY = 105.0f; LFootX = 43.5f; LFootY = 110.5f;
+			RKnX = 73.0f; RKnY = 66.0f; RAnkX = 63.0f; RAnkY = 86.0f; RFootX = 72.0f; RFootY = 91.0f;
 
 			LShX = ChestX - 4.0f; LShY = ChestY - 3.0f;
-			LElbX = 44.0f; LElbY = 52.0f; LWristX = 54.0f; LWristY = 42.0f; LFistX = 58.0f; LFistY = 39.0f;
+			LElbX = 44.0f; LElbY = 52.0f; LWristX = 55.0f; LWristY = 42.0f; LFistX = 60.0f; LFistY = 40.0f;
 
 			RShX = ChestX + 3.0f; RShY = ChestY - 3.0f;
-			RElbX = 66.0f; RElbY = 54.0f; RWristX = 78.0f; RWristY = 45.0f; RFistX = 82.0f; RFistY = 42.0f;
+			RElbX = 64.0f; RElbY = 56.0f; RWristX = 77.0f; RWristY = 47.0f; RFistX = 82.0f; RFistY = 45.0f;
 		}
 		else if (Stance == ECharacterStance::Dodging)
 		{
@@ -377,8 +445,8 @@ namespace
 			ChestX = 43.0f; ChestY = 50.0f;
 			HeadX = 39.0f; HeadY = 29.0f;
 
-			LKnX = 40.0f; LKnY = 97.0f; LAnkX = 34.0f; LAnkY = 117.0f; LFootX = 43.0f; LFootY = 120.0f;
-			RKnX = 66.0f; RKnY = 96.0f; RAnkX = 72.0f; RAnkY = 117.0f; RFootX = 82.0f; RFootY = 120.0f;
+			LKnX = 40.0f; LKnY = 97.0f; LAnkX = 34.0f; LAnkY = 118.0f; LFootX = 43.0f; LFootY = 120.5f;
+			RKnX = 66.0f; RKnY = 96.0f; RAnkX = 72.0f; RAnkY = 118.0f; RFootX = 83.0f; RFootY = 120.5f;
 
 			LShX = ChestX - 3.0f; LShY = ChestY - 3.0f;
 			LElbX = 31.0f; LElbY = 60.0f; LWristX = 42.0f; LWristY = 48.0f; LFistX = 46.0f; LFistY = 45.0f;
@@ -389,13 +457,13 @@ namespace
 		else if (Stance == ECharacterStance::Stunned)
 		{
 			// [가드 경직 자세] 충격으로 상체가 뒤로 젖혀지고 양팔이 벌어진 피격/경직 모션
-			const float ShakeX = (FrameIdx % 2 == 0) ? -2.0f : 2.0f;
+			const float ShakeX = (Frame % 2 == 0) ? -2.0f : 2.0f;
 			HipX = 54.0f + ShakeX; HipY = 77.0f;
 			ChestX = 46.0f + ShakeX; ChestY = 52.0f;
 			HeadX = 42.0f + ShakeX; HeadY = 31.0f;
 
-			LKnX = 42.0f; LKnY = 98.0f; LAnkX = 38.0f; LAnkY = 117.0f; LFootX = 46.0f; LFootY = 120.0f;
-			RKnX = 64.0f; RKnY = 98.0f; RAnkX = 66.0f; RAnkY = 117.0f; RFootX = 75.0f; RFootY = 120.0f;
+			LKnX = 42.0f; LKnY = 98.0f; LAnkX = 37.0f; LAnkY = 118.0f; LFootX = 45.5f; LFootY = 120.5f;
+			RKnX = 64.0f; RKnY = 98.0f; RAnkX = 66.0f; RAnkY = 118.0f; RFootX = 76.0f; RFootY = 120.5f;
 
 			LShX = ChestX - 4.0f; LShY = ChestY - 2.0f;
 			LElbX = 30.0f; LElbY = 48.0f; LWristX = 22.0f; LWristY = 38.0f; LFistX = 20.0f; LFistY = 34.0f;
@@ -405,177 +473,223 @@ namespace
 		}
 		else
 		{
-			// [기본 4프레임 러닝 & 파이팅 스텝] 자연스러운 양다리 교차 질주 + 가드 팔 리듬
-			const float BobY = (FrameIdx % 2 == 0) ? -2.5f : 1.5f;
-			HipX = 54.0f; HipY = 74.0f + BobY;
-			ChestX = 59.0f; ChestY = 48.0f + BobY;
-			HeadX = 62.0f; HeadY = 27.0f + BobY;
+			// [류 V3 기본 스텝] 양발 위치(+X 전방 정렬)는 고정한 채 발목만 앞뒤(뒤꿈치↑ <-> 발끝↑)로 꺾는 4프레임 가라테 스탭
+			static constexpr float BobYArr[4]   = {  0.4f,  1.2f,  0.0f, -0.6f };
+			static constexpr float ShiftXArr[4] = { -0.8f,  0.2f,  1.0f,  0.0f };
 
-			// 다리 4프레임 러닝 사이클 (SinP / CosP 위상차로 무릎 굽힘과 발 착지 표현)
-			LKnX = HipX - 2.0f - SinP * 12.0f;
-			LKnY = 95.0f + CosP * 3.0f;
-			LAnkX = LKnX - 4.0f - SinP * 10.0f;
-			LAnkY = 116.0f - FMath::Max(0.0f, -SinP) * 9.0f;
-			LFootX = LAnkX + 9.0f;
-			LFootY = LAnkY + 3.0f;
+			static constexpr float LKnXArr[4]   = { 45.5f, 46.5f, 46.5f, 45.5f };
+			static constexpr float LAnkXArr[4]  = { 42.0f, 42.5f, 43.0f, 42.5f };
+			static constexpr float LAnkYArr[4]  = {114.2f,118.8f,119.2f,118.4f };
+			static constexpr float LFootXArr[4] = { 51.0f, 51.5f, 52.0f, 51.5f };
+			static constexpr float LFootYArr[4] = {120.5f,120.5f,115.6f,120.2f };
 
-			RKnX = HipX + 4.0f + SinP * 12.0f;
-			RKnY = 95.0f - CosP * 3.0f;
-			RAnkX = RKnX - 2.0f + SinP * 10.0f;
-			RAnkY = 116.0f - FMath::Max(0.0f, SinP) * 9.0f;
-			RFootX = RAnkX + 9.0f;
-			RFootY = RAnkY + 3.0f;
+			static constexpr float RKnXArr[4]   = { 73.0f, 74.5f, 75.5f, 74.0f };
+			static constexpr float RAnkXArr[4]  = { 71.0f, 71.5f, 72.0f, 71.5f };
+			static constexpr float RAnkYArr[4]  = {119.2f,118.8f,114.2f,118.4f };
+			static constexpr float RFootXArr[4] = { 80.5f, 81.0f, 81.5f, 81.0f };
+			static constexpr float RFootYArr[4] = {115.6f,120.5f,120.5f,120.0f };
 
-			// 양팔: 복서/무도가 가드 자세로 다리와 반박자 리듬
-			LShX = ChestX - 3.0f; LShY = ChestY - 3.0f;
-			LElbX = 52.0f + SinP * 4.0f; LElbY = 58.0f + BobY;
-			LWristX = 69.0f + SinP * 4.0f; LWristY = 47.0f + BobY;
-			LFistX = LWristX + 4.0f; LFistY = LWristY - 2.0f;
+			static constexpr float NearPumpY[4] = { -1.2f,  0.4f,  1.0f, -0.2f };
+			static constexpr float LeadPumpX[4] = { -1.2f,  0.5f,  1.4f,  0.0f };
 
-			RShX = ChestX + 2.0f; RShY = ChestY - 2.0f;
-			RElbX = 47.0f - SinP * 5.0f; RElbY = 61.0f + BobY;
-			RWristX = 63.0f - SinP * 5.0f; RWristY = 53.0f + BobY;
-			RFistX = RWristX + 5.0f; RFistY = RWristY - 2.0f;
+			const float BY = BobYArr[Frame];
+			const float SX = ShiftXArr[Frame];
+			const float NP = NearPumpY[Frame];
+			const float LP = LeadPumpX[Frame];
+
+			HipX = 54.0f + SX; HipY = 74.0f + BY;
+			ChestX = 60.0f + SX; ChestY = 48.0f + BY;
+			HeadX = 65.0f + SX; HeadY = 27.0f + BY;
+
+			LKnX = LKnXArr[Frame]; LKnY = 95.0f + BY * 0.4f;
+			LAnkX = LAnkXArr[Frame]; LAnkY = LAnkYArr[Frame];
+			LFootX = LFootXArr[Frame]; LFootY = LFootYArr[Frame];
+
+			RKnX = RKnXArr[Frame]; RKnY = 95.0f + BY * 0.4f;
+			RAnkX = RAnkXArr[Frame]; RAnkY = RAnkYArr[Frame];
+			RFootX = RFootXArr[Frame]; RFootY = RFootYArr[Frame];
+
+			// 원위(앞쪽) 리드 가드 팔: 코~가슴 앞 콤팩트 가드
+			LShX = ChestX + 9.0f; LShY = ChestY - 2.0f;
+			LElbX = ChestX + 14.0f + LP * 0.5f; LElbY = ChestY + 8.0f + BY * 0.5f;
+			LWristX = ChestX + 19.0f + LP; LWristY = ChestY + 2.0f - NP * 0.5f;
+			LFistX = LWristX + 4.0f; LFistY = LWristY - 1.0f;
+
+			// 근위(카메라쪽) 두꺼운 어깨·이두·팔뚝: 가슴~턱 앞 가드 (검은 띠 완전히 노출)
+			RShX = ChestX - 10.0f; RShY = ChestY - 1.0f;
+			RElbX = ChestX - 7.0f - LP * 0.4f; RElbY = ChestY + 12.0f + NP * 0.4f;
+			RWristX = ChestX + 6.0f + LP * 0.5f; RWristY = ChestY + 1.0f + NP;
+			RFistX = RWristX + 4.5f; RFistY = RWristY - 2.0f;
 		}
 
 		// --- 2. 레이어 순서대로 인체 렌더링 (Back -> Front) ---
 
 		// [Layer 1] 바람에 휘날리는 붉은 머리띠 리본 두 가닥 (머리 뒤쪽)
 		{
-			const float KnotX = HeadX - 10.0f;
+			const float KnotX = HeadX - 9.0f;
 			const float KnotY = HeadY - 4.0f;
-			const float Wave1 = FMath::Sin(Phase) * 4.0f;
-			const float Wave2 = FMath::Cos(Phase) * 4.0f;
+			const float Wave1 = SinP * 3.8f;
+			const float Wave2 = CosP * 3.8f;
 			const FSegment2D UpperTail[2] = {
-				{ KnotX, KnotY, 3.2f, KnotX - 13.0f, KnotY + 1.0f + Wave1, 2.8f },
-				{ KnotX - 13.0f, KnotY + 1.0f + Wave1, 2.8f, KnotX - 26.0f, KnotY + 4.0f - Wave2, 1.8f }
+				{ KnotX, KnotY, 3.0f, KnotX - 13.0f, KnotY + 2.0f + Wave1, 2.5f },
+				{ KnotX - 13.0f, KnotY + 2.0f + Wave1, 2.5f, KnotX - 25.0f, KnotY + 6.0f - Wave2, 1.5f }
 			};
 			const FSegment2D LowerTail[2] = {
-				{ KnotX, KnotY + 2.0f, 3.0f, KnotX - 11.0f, KnotY + 7.0f - Wave1, 2.5f },
-				{ KnotX - 11.0f, KnotY + 7.0f - Wave1, 2.5f, KnotX - 22.0f, KnotY + 12.0f + Wave2, 1.6f }
+				{ KnotX, KnotY + 2.0f, 2.8f, KnotX - 11.0f, KnotY + 8.0f - Wave1, 2.2f },
+				{ KnotX - 11.0f, KnotY + 8.0f - Wave1, 2.2f, KnotX - 21.0f, KnotY + 14.0f + Wave2, 1.4f }
 			};
-			DrawArticulatedChain(Pixels, W, H, UpperTail, RedBase, RedLight, RedShadow, Outline, 1.8f);
-			DrawArticulatedChain(Pixels, W, H, LowerTail, RedShadow, RedBase, RedShadow, Outline, 1.8f);
+			DrawArticulatedChain(Pixels, W, H, UpperTail, RedBase, RedLight, RedShadow, Outline, 1.6f);
+			DrawArticulatedChain(Pixels, W, H, LowerTail, RedShadow, RedBase, RedShadow, Outline, 1.6f);
 		}
 
-		// [Layer 2] 뒷팔 (Left Arm: 어깨 -> 팔꿈치 -> 손목 -> 글러브 주먹)
+		// [Layer 2] 뒷팔 (Left Arm: 맨팔 전완근 + 붉은 류 글러브)
 		{
 			const FSegment2D BackArm[2] = {
 				{ LShX, LShY, 5.8f, LElbX, LElbY, 4.8f },
-				{ LElbX, LElbY, 4.8f, LWristX, LWristY, 4.0f }
+				{ LElbX, LElbY, 4.8f, LWristX, LWristY, 4.1f }
 			};
-			DrawArticulatedChain(Pixels, W, H, BackArm, SkinShadow, SkinBase, SkinShadow, Outline, 2.0f);
-			DrawSingleCapsule(Pixels, W, H, LWristX, LWristY, 4.8f, LFistX, LFistY, 5.6f, RedShadow, RedBase, RedShadow, Outline, 2.0f);
+			DrawArticulatedChain(Pixels, W, H, BackArm, SkinShadow, SkinBase, SkinShadow, Outline, 1.9f);
+			DrawRyuGlove(Pixels, W, H, LWristX, LWristY, LFistX, LFistY, 5.4f, true,
+				SkinBase, SkinLight, SkinShadow, RedBase, RedLight, RedShadow, Outline);
 		}
 
-		// [Layer 3] 뒷다리 (Left Leg: 골반 -> 무릎 -> 발목 도복 바지 + 무술화)
+		// [Layer 3] 뒷다리 (맨발 선행 + 찢어진 도복 바지 밑단 단일 패스)
 		{
-			const FSegment2D BackLeg[2] = {
-				{ HipX - 2.0f, HipY, 8.2f, LKnX, LKnY, 6.8f },
-				{ LKnX, LKnY, 7.2f, LAnkX, LAnkY - 4.0f, 5.2f }
-			};
-			DrawArticulatedChain(Pixels, W, H, BackLeg, GiShadow, GiBase, GiShadow, Outline, 2.0f);
-			// 발목 붕대 & 검은 무술화
-			DrawSingleCapsule(Pixels, W, H, LAnkX, LAnkY - 5.0f, 3.8f, LAnkX, LAnkY, 3.6f, GiBase, GiLight, GiShadow, Outline, 1.8f);
-			DrawSingleCapsule(Pixels, W, H, LAnkX - 1.0f, LAnkY, 4.2f, LFootX, LFootY, 3.6f, BeltBase, BeltLight, Outline, Outline, 1.8f);
+			const FColor BackFootBase(
+				static_cast<uint8>(FMath::RoundToInt(FMath::Lerp(static_cast<float>(SkinBase.R), static_cast<float>(SkinShadow.R), 0.35f))),
+				static_cast<uint8>(FMath::RoundToInt(FMath::Lerp(static_cast<float>(SkinBase.G), static_cast<float>(SkinShadow.G), 0.35f))),
+				static_cast<uint8>(FMath::RoundToInt(FMath::Lerp(static_cast<float>(SkinBase.B), static_cast<float>(SkinShadow.B), 0.35f))),
+				Alpha);
+			DrawBareFoot(Pixels, W, H, LAnkX, LAnkY, LFootX, LFootY, BackFootBase, SkinBase, SkinShadow, Outline);
+
+			FSegment2D BackPantSegs[5];
+			BuildTornPantChain(HipX - 2.5f, HipY + 1.5f, 8.2f, LKnX, LKnY, 8.6f, LAnkX, LAnkY, 6.4f, 7.2f, BackPantSegs);
+			DrawArticulatedChain(Pixels, W, H, BackPantSegs, GiShadow, GiBase, GiShadow, Outline, 1.9f);
 		}
 
-		// [Layer 4] 목(Neck) & 역삼각형 무술 도복 상체(Torso) & 검은 띠(Obi)
+		// [Layer 4 & 5] 도복 상체 + 앞다리 (발차기/점프만 앞다리를 위로, 지상 자세는 도복 밑단이 골반을 덮음)
+		const float WaistX = FMath::Lerp(HipX, ChestX, 0.42f);
+		const float WaistY = FMath::Lerp(HipY, ChestY, 0.42f);
+
+		auto RenderFrontLeg = [&]()
 		{
-			// 근육질 목
-			DrawSingleCapsule(Pixels, W, H, ChestX, ChestY - 6.0f, 5.8f, HeadX - 1.0f, HeadY + 7.0f, 5.0f, SkinBase, SkinLight, SkinShadow, Outline, 2.0f);
+			DrawBareFoot(Pixels, W, H, RAnkX, RAnkY, RFootX, RFootY, SkinBase, SkinLight, SkinShadow, Outline);
 
-			// 역삼각형 상체 도복 (골반 -> 허리 -> 가슴/어깨)
-			const float WaistX = FMath::Lerp(HipX, ChestX, 0.42f);
-			const float WaistY = FMath::Lerp(HipY, ChestY, 0.42f);
-			const FSegment2D TorsoSegs[2] = {
-				{ HipX, HipY, 9.8f, WaistX, WaistY, 9.2f },
-				{ WaistX, WaistY, 9.2f, ChestX, ChestY, 12.2f }
-			};
-			DrawArticulatedChain(Pixels, W, H, TorsoSegs, GiBase, GiLight, GiShadow, Outline, 2.2f);
-
-			// 도복 V넥 앞섶 & 노출된 가슴 근육 (인체 디테일)
-			DrawTriangleFilled(Pixels, W, H,
-				ChestX - 1.0f, ChestY - 9.0f,
-				ChestX + 9.0f, ChestY - 8.0f,
-				ChestX + 4.0f, ChestY + 5.0f,
-				SkinBase, RedBase);
-
-			// 허리 검은 띠(Black Belt) & 매듭/늘어진 띠 자락
-			DrawSingleCapsule(Pixels, W, H, WaistX - 9.0f, WaistY + 4.0f, 3.2f, WaistX + 9.0f, WaistY + 4.0f, 3.2f, BeltBase, BeltLight, Outline, Outline, 1.8f);
-			DrawSingleCapsule(Pixels, W, H, WaistX + 3.0f, WaistY + 5.0f, 2.8f, WaistX + 6.0f - SinP * 3.0f, WaistY + 17.0f, 2.2f, BeltBase, BeltLight, Outline, Outline, 1.5f);
-		}
-
-		// [Layer 5] 앞다리 (Right Leg: 골반 -> 무릎 -> 발목 도복 바지 + 무술화/발차기 오라)
-		{
-			const FSegment2D FrontLeg[2] = {
-				{ HipX + 2.0f, HipY, 8.6f, RKnX, RKnY, 7.0f },
-				{ RKnX, RKnY, 7.5f, RAnkX, RAnkY - 4.0f, 5.4f }
-			};
-			DrawArticulatedChain(Pixels, W, H, FrontLeg, GiBase, GiLight, GiShadow, Outline, 2.0f);
-			DrawSingleCapsule(Pixels, W, H, RAnkX, RAnkY - 5.0f, 4.0f, RAnkX, RAnkY, 3.8f, GiLight, GiLight, GiBase, Outline, 1.8f);
-			DrawSingleCapsule(Pixels, W, H, RAnkX - 1.0f, RAnkY, 4.4f, RFootX, RFootY, 3.8f, BeltBase, BeltLight, Outline, Outline, 1.8f);
+			FSegment2D FrontPantSegs[5];
+			BuildTornPantChain(HipX + 4.0f, HipY + 1.5f, 8.2f, RKnX, RKnY, 8.8f, RAnkX, RAnkY, 6.4f, 7.4f, FrontPantSegs);
+			DrawArticulatedChain(Pixels, W, H, FrontPantSegs, GiBase, GiLight, GiShadow, Outline, 1.9f);
 
 			if (bIsAttacking && AttackType == EAttackType::Kick)
 			{
 				// 발차기 타격 시 발끝에 푸른 소닉 붐 충격파 오라 표시
 				DrawCircle(Pixels, W, H, FMath::RoundToInt(RFootX), FMath::RoundToInt(RFootY), 11, FColor(40, 210, 255, 190), FColor(220, 252, 255, 255), 3);
 			}
+		};
+
+		auto RenderGiTorso = [&]()
+		{
+			// 근육질 목
+			DrawSingleCapsule(Pixels, W, H, ChestX, ChestY - 6.0f, 6.0f, HeadX - 1.0f, HeadY + 7.0f, 5.0f, SkinBase, SkinLight, SkinShadow, Outline, 1.9f);
+
+			// 도복 상의 밑단(Skirt) + 골반/허리/가슴 일체형 단일 패스 렌더링
+			const float SkirtX = FMath::Lerp(HipX, WaistX, 0.35f);
+			const float SkirtY = WaistY + 6.5f;
+			const FSegment2D TorsoSegs[3] = {
+				{ SkirtX - 6.0f, SkirtY, 5.4f, SkirtX + 7.2f, SkirtY, 5.4f },
+				{ HipX, HipY - 2.0f, 10.6f, WaistX, WaistY, 9.6f },
+				{ WaistX, WaistY, 9.6f, ChestX, ChestY, 13.2f }
+			};
+			DrawArticulatedChain(Pixels, W, H, TorsoSegs, GiBase, GiLight, GiShadow, Outline, 2.0f);
+
+			// 깔끔한 V넥 노출 가슴 근육 & 흉골 라인
+			DrawTriangleFilled(Pixels, W, H,
+				ChestX, ChestY - 9.0f,
+				ChestX + 10.5f, ChestY - 8.5f,
+				ChestX + 4.5f, ChestY + 6.5f,
+				SkinBase, Outline, 1.1f);
+			FillRect(Pixels, W, H,
+				FMath::RoundToInt(ChestX + 4.5f), FMath::RoundToInt(ChestY - 5.0f),
+				FMath::RoundToInt(ChestX + 4.5f), FMath::RoundToInt(ChestY + 2.0f),
+				SkinShadow);
+
+			// 두꺼운 흰 도복 깃(Lapels)
+			DrawSingleCapsule(Pixels, W, H, ChestX - 0.5f, ChestY - 9.0f, 2.3f, ChestX + 4.5f, ChestY + 6.5f, 1.8f, GiLight, GiLight, GiShadow, Outline, 1.2f);
+			DrawSingleCapsule(Pixels, W, H, ChestX + 10.2f, ChestY - 8.5f, 2.1f, ChestX + 4.8f, ChestY + 6.5f, 1.7f, GiBase, GiLight, GiShadow, Outline, 1.2f);
+		};
+
+		const bool bFrontLegOverTorso = (bIsAttacking && AttackType == EAttackType::Kick) || Stance == ECharacterStance::Jumping;
+		if (bFrontLegOverTorso)
+		{
+			RenderGiTorso();
+			RenderFrontLeg();
+		}
+		else
+		{
+			RenderFrontLeg();
+			RenderGiTorso();
 		}
 
-		// [Layer 6] 사람 머리(두상/턱선), 귀, 눈/눈썹/코/입, 붉은 머리띠 & 뾰족한 무도가 헤어스타일
+		// [Layer 5b] 두꺼운 검은 띠(Obi) + 매듭 + 양 갈래 띠 자락
 		{
-			// 두상(Cranium)에서 턱(Jaw/Chin)으로 이어지는 입체적인 사람 얼굴 윤곽
+			DrawSingleCapsule(Pixels, W, H, WaistX - 9.8f, WaistY + 3.5f, 3.3f, WaistX + 9.8f, WaistY + 3.5f, 3.3f, BeltBase, BeltLight, Outline, Outline, 1.7f);
+			DrawSingleCapsule(Pixels, W, H, WaistX + 2.0f, WaistY + 4.2f, 3.4f, WaistX + 5.0f, WaistY + 4.6f, 3.3f, BeltBase, BeltLight, Outline, Outline, 1.5f);
+			DrawSingleCapsule(Pixels, W, H, WaistX + 2.4f, WaistY + 5.2f, 2.4f, WaistX + 1.0f - SinP * 2.2f, WaistY + 19.5f, 1.8f, BeltBase, BeltLight, Outline, Outline, 1.4f);
+			DrawSingleCapsule(Pixels, W, H, WaistX + 4.8f, WaistY + 5.2f, 2.5f, WaistX + 8.5f - CosP * 2.2f, WaistY + 17.5f, 1.8f, BeltBase, BeltLight, Outline, Outline, 1.4f);
+		}
+
+		// [Layer 6] 사람 머리(두상/턱선), 귀, 눈/눈썹/코/입, 뾰족 머리 먼저 -> 붉은 하치마키 머리띠
+		{
 			const FSegment2D HeadShape[2] = {
-				{ HeadX - 1.0f, HeadY - 3.0f, 9.8f, HeadX + 2.5f, HeadY + 4.5f, 8.2f },
-				{ HeadX - 3.5f, HeadY + 1.0f, 4.0f, HeadX - 7.5f, HeadY + 1.5f, 3.2f } // 사람 귀(Ear)
+				{ HeadX - 1.0f, HeadY - 3.0f, 9.8f, HeadX + 2.8f, HeadY + 4.8f, 8.4f },
+				{ HeadX - 3.5f, HeadY + 1.0f, 3.9f, HeadX - 7.5f, HeadY + 1.5f, 3.1f }
 			};
-			DrawArticulatedChain(Pixels, W, H, HeadShape, SkinBase, SkinLight, SkinShadow, Outline, 2.0f);
+			DrawArticulatedChain(Pixels, W, H, HeadShape, SkinBase, SkinLight, SkinShadow, Outline, 1.9f);
 
-			// 오똑한 코(Nose) & 턱 라인 강조
-			DrawSingleCapsule(Pixels, W, H, HeadX + 7.0f, HeadY - 1.0f, 1.8f, HeadX + 10.5f, HeadY + 1.8f, 1.6f, SkinLight, SkinLight, SkinShadow, Outline, 1.2f);
+			// 오똑한 코(Nose)
+			DrawSingleCapsule(Pixels, W, H, HeadX + 7.2f, HeadY - 1.0f, 1.8f, HeadX + 10.6f, HeadY + 1.8f, 1.6f, SkinLight, SkinLight, SkinShadow, Outline, 1.2f);
 
-			// 눈(Eye) & 날카로운 눈썹(Eyebrow) & 입(Mouth)
+			// 눈(Eye) & 강렬한 류 각진 눈썹(Eyebrow) & 입(Mouth)
 			const int32 EyeX = FMath::RoundToInt(HeadX + 4.0f);
 			const int32 EyeY = FMath::RoundToInt(HeadY);
-			// 흰자위 & 눈동자 & 하이라이트
 			FillRect(Pixels, W, H, EyeX - 1, EyeY - 1, EyeX + 3, EyeY + 1, FColor(255, 255, 255, Alpha));
 			FillRect(Pixels, W, H, EyeX + 1, EyeY - 1, EyeX + 3, EyeY + 1, Outline);
 			SetPixelSafe(Pixels, W, H, EyeX + 1, EyeY - 1, FColor(255, 255, 255, Alpha));
-			// 짙은 눈썹
-			FillRect(Pixels, W, H, EyeX - 2, EyeY - 3, EyeX + 4, EyeY - 2, HairBase);
-			// 입 (공격 시 기합을 외치는 입, 평상시 다부진 입매)
+			FillRect(Pixels, W, H, EyeX - 2, EyeY - 3, EyeX + 1, EyeY - 2, HairBase);
+			FillRect(Pixels, W, H, EyeX + 1, EyeY - 2, EyeX + 4, EyeY - 2, HairBase);
 			if (bIsAttacking || Stance == ECharacterStance::Stunned)
 			{
-				FillRect(Pixels, W, H, EyeX, EyeY + 4, EyeX + 3, EyeY + 6, FColor(160, 40, 45, Alpha));
+				FillRect(Pixels, W, H, EyeX, EyeY + 4, EyeX + 3, EyeY + 6, FColor(155, 38, 42, Alpha));
 			}
 			else
 			{
 				FillRect(Pixels, W, H, EyeX, EyeY + 5, EyeX + 3, EyeY + 5, Outline);
 			}
 
-			// 이마를 감싸는 붉은 머리띠 (Headband)
-			DrawSingleCapsule(Pixels, W, H, HeadX - 9.0f, HeadY - 5.0f, 3.0f, HeadX + 8.5f, HeadY - 4.5f, 2.8f, RedBase, RedLight, RedShadow, Outline, 1.6f);
+			// 뾰족한 검은 무도가 헤어 & 구레나룻을 머리띠보다 먼저 렌더링
+			const FSegment2D HairSegs[5] = {
+				{ HeadX - 8.5f, HeadY - 9.0f, 4.5f, HeadX + 5.5f, HeadY - 9.8f, 4.4f },
+				{ HeadX - 8.0f, HeadY - 8.0f, 3.2f, HeadX - 6.0f, HeadY - 1.0f, 2.2f },
+				{ HeadX - 7.0f, HeadY - 10.0f, 2.8f, HeadX - 12.0f, HeadY - 14.0f, 1.0f },
+				{ HeadX - 1.5f, HeadY - 10.5f, 3.0f, HeadX - 2.0f, HeadY - 16.5f, 1.0f },
+				{ HeadX + 3.0f, HeadY - 10.0f, 2.8f, HeadX + 7.5f, HeadY - 15.0f, 1.0f }
+			};
+			DrawArticulatedChain(Pixels, W, H, HairSegs, HairBase, HairLight, HairBase, Outline, 1.6f);
 
-			// 역동적인 뾰족 머리(Spiky Martial Artist Hair)
-			DrawSingleCapsule(Pixels, W, H, HeadX - 6.0f, HeadY - 9.0f, 5.5f, HeadX + 5.0f, HeadY - 9.5f, 4.8f, HairBase, HairLight, HairBase, Outline, 1.8f);
-			DrawTriangleFilled(Pixels, W, H, HeadX - 9.0f, HeadY - 7.0f, HeadX - 1.0f, HeadY - 8.0f, HeadX - 14.0f, HeadY - 16.0f, HairBase, Outline);
-			DrawTriangleFilled(Pixels, W, H, HeadX - 4.0f, HeadY - 9.0f, HeadX + 4.0f, HeadY - 9.0f, HeadX - 5.0f, HeadY - 19.0f, HairLight, Outline);
-			DrawTriangleFilled(Pixels, W, H, HeadX + 1.0f, HeadY - 9.0f, HeadX + 9.0f, HeadY - 7.0f, HeadX + 6.0f, HeadY - 18.0f, HairBase, Outline);
+			// 이마를 감싸는 붉은 하치마키 머리띠 (헤어 위로 깔끔하게 둘러짐)
+			DrawSingleCapsule(Pixels, W, H, HeadX - 9.5f, HeadY - 5.4f, 3.0f, HeadX + 8.6f, HeadY - 4.8f, 2.7f, RedBase, RedLight, RedShadow, Outline, 1.5f);
 		}
 
-		// [Layer 7] 앞팔 (Right Arm: 삼각근 어깨 -> 상완 이두근 -> 팔꿈치 -> 전완근 -> 손목 붕대 -> 오픈핑거 파이터 글러브)
+		// [Layer 7] 앞팔 (근육질 민소매 삼각근/전완근 + 붉은 류 오픈핑거 글러브)
 		{
 			const FSegment2D FrontArm[2] = {
-				{ RShX, RShY, 6.4f, RElbX, RElbY, 5.2f },
-				{ RElbX, RElbY, 5.4f, RWristX, RWristY, 4.4f }
+				{ RShX, RShY, 7.4f, RElbX, RElbY, 5.7f },
+				{ RElbX, RElbY, 5.7f, RWristX, RWristY, 4.5f }
 			};
-			DrawArticulatedChain(Pixels, W, H, FrontArm, SkinBase, SkinLight, SkinShadow, Outline, 2.0f);
+			DrawArticulatedChain(Pixels, W, H, FrontArm, SkinBase, SkinLight, SkinShadow, Outline, 1.9f);
 
-			// 손목 흰색 테이핑 & 붉은/황금 무술 글러브
-			DrawSingleCapsule(Pixels, W, H, RWristX - 2.0f, RWristY, 4.5f, RWristX + 1.0f, RWristY, 4.5f, GiLight, GiLight, GiShadow, Outline, 1.6f);
-			const float GloveR = (bIsAttacking && AttackType == EAttackType::Punch) ? 8.5f : 5.8f;
-			DrawSingleCapsule(Pixels, W, H, RWristX + 1.0f, RWristY, GloveR * 0.85f, RFistX, RFistY, GloveR, RedBase, RedLight, RedShadow, Outline, 2.0f);
+			const float GloveR = (bIsAttacking && AttackType == EAttackType::Punch) ? 8.4f : 5.6f;
+			DrawRyuGlove(Pixels, W, H, RWristX, RWristY, RFistX, RFistY, GloveR, false,
+				SkinBase, SkinLight, SkinShadow, RedBase, RedLight, RedShadow, Outline);
 
 			if (bIsAttacking && AttackType == EAttackType::Punch)
 			{
@@ -587,7 +701,7 @@ namespace
 		// 경직(Stunned) 상태일 때 머리 위를 도는 황금 별 표시
 		if (Stance == ECharacterStance::Stunned)
 		{
-			const int32 StarShift = (FrameIdx % 2 == 0) ? -4 : 4;
+			const int32 StarShift = (Frame % 2 == 0) ? -4 : 4;
 			DrawCircle(Pixels, W, H, FMath::RoundToInt(HeadX - 10.0f) + StarShift, FMath::RoundToInt(HeadY - 21.0f), 4, GoldColor, Outline, 1);
 			DrawCircle(Pixels, W, H, FMath::RoundToInt(HeadX + 10.0f) - StarShift, FMath::RoundToInt(HeadY - 23.0f), 4, FColor(255, 120, 30, 255), Outline, 1);
 		}
@@ -705,7 +819,7 @@ UPaperSprite* UPhysicSpriteFactory::CreateSpriteFromPixels(FName SpriteName, int
 
 UPaperFlipbook* UPhysicSpriteFactory::GetCharacterFlipbook(ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType)
 {
-	const FString KeyStr = FString::Printf(TEXT("FB_Char_V2_%d_%d_%d"),
+	const FString KeyStr = FString::Printf(TEXT("FB_Char_V3_%d_%d_%d"),
 		static_cast<int32>(Stance),
 		bIsAttacking ? 1 : 0,
 		static_cast<int32>(AttackType));
@@ -724,12 +838,12 @@ UPaperFlipbook* UPhysicSpriteFactory::GetCharacterFlipbook(ECharacterStance Stan
 
 	{
 		FScopedFlipbookMutator Mutator(Flipbook);
-		Mutator.FramesPerSecond = bIsAttacking ? 16.0f : 11.0f;
+		Mutator.FramesPerSecond = bIsAttacking ? 16.0f : (Stance == ECharacterStance::Standing ? 10.0f : 11.0f);
 		Mutator.KeyFrames.Reset();
 
 		for (int32 FrameIdx = 0; FrameIdx < 4; ++FrameIdx)
 		{
-			const FName FrameKey(*FString::Printf(TEXT("Spr_Char_V2_%d_%d_%d_%d"),
+			const FName FrameKey(*FString::Printf(TEXT("Spr_Char_V3_%d_%d_%d_%d"),
 				static_cast<int32>(Stance),
 				bIsAttacking ? 1 : 0,
 				static_cast<int32>(AttackType),

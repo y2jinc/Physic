@@ -4,7 +4,15 @@
 
 ## [2026-11-08]
 
+### Changed
+- **캐릭터 외형 및 기본 스탭을 스트리트 파이터 류 V3 스타일로 리디자인 (`PhysicSpriteFactory.cpp`, `PhysicAutomationTests.cpp`)**:
+  - **클래식 류 실루엣·팔레트 및 단일 패스 도트 렌더링 (`BuildCharacterFrameSprite`)**: 웜 태닝 피부와 미표백 민소매 도복(V넥 노출 가슴·두꺼운 흰 깃·어깨 찢김 제거로 매끄러운 삼각근 표현), 이마 위를 가로지르는 붉은 하치마키 및 휘날리는 두 가닥 리본, 뾰족한 헤어와 구레나룻, 양 갈래로 늘어진 검은 띠(`Obi`), 손바닥 피부가 드러나는 붉은 오픈핑거 파이터 글러브(`DrawRyuGlove`), 3단 찢김 밑단 바지(`BuildTornPantChain`) 및 단일 패스 맨발(`DrawBareFoot`) 구현
+  - **전방(`+X`) 정렬 제자리 발목 앞뒤 스탭(Anchored Ankle-Rocker Step, 4프레임 `10 FPS`)**: `Standing` 자세에서 양발이 교차 이동하지 않고 제자리에 고정된 상태에서 발목만 앞뒤(`L 뒤꿈치↑ / R 발끝↑` ↔ `양발 착지` ↔ `L 발끝↑ / R 뒤꿈치↑`)로 꺾어 밟는 가라테 스탭으로 교체하고, 모든 자세(`Standing`, `Punch`, `Kick`, `Crouching`, `Jumping`, `Dodging`, `Stunned`)에서 왼발·오른발 모두 전방(`+X`)을 향하도록 통일
+  - **가슴~턱 앞 가라테 하이 가드 & 이음새 제거**: 카메라측 상완·팔뚝이 허리띠를 가리지 않도록 턱/가슴 높이 콤팩트 가드로 재배치하고, 지상 자세에서는 도복 밑단(`Skirt`)이 골반 위를 덮도록 레이어 순서를 조정하며 거리 정규화 삼각형 래스터라이저(`DrawTriangleFilled`)로 V넥 외곽선 두께 개선
+  - **플립북 캐시 버전 갱신 (`GetCharacterFlipbook`)**: 캐릭터 스프라이트/플립북 캐시 키를 `V3`(`FB_Char_V3_*`, `Spr_Char_V3_*`)로 갱신하고 `Standing` 재생 속도를 `10.0 FPS`로 조정
+
 ### Added
+- **캐릭터 V3 스프라이트 자동화 테스트 추가 (`Physic.Art.CharacterSpriteV3` in `PhysicAutomationTests.cpp`)**: 5종 자세 및 주먹/발차기 공격 조합의 V3 플립북 키프레임 수(4), FPS(`10.0`/`11.0`/`16.0`), 스프라이트 및 `BakedRenderData` 무결성 자동 검증
 - **`[ESC]` 일시정지 메뉴(Pause Menu) 구현 및 게임오버 종료 버튼 추가 (`PhysicPlayerController.*`, `PhysicHUDWidget.*`, `PhysicAutomationTests.cpp`)**:
   - **`[ESC]` 토글 일시정지 및 포커스 복원 (`TogglePauseMenu`, `SetPauseMenuOpen`, `ApplyInputModeForMenuState`)**: 게임 진행 중(또는 일시정지 중) `[ESC]` 입력 시 `bExecuteWhenPaused` 바인딩과 `UPhysicHUDWidget::NativeOnPreviewKeyDown`이 이중 토글 없이 연동되어 월드를 안전하게 일시정지(`SetPause`)하고 마우스 커서를 표시하며, 메뉴를 닫을 때 게임 뷰포트로 키보드 포커스를 자동 복원
   - **일시정지 메뉴 4종 액션 (`PauseOverlay` / `PauseMenuPanel`)**:
@@ -22,6 +30,10 @@
   - **`-AutoDemo` AI 및 실행 배치 스크립트 개선**: 피버 필살기 발동 임계값을 `55% -> 42%`로 하향 조정하고, 이미 통과한 위험물이 후속 타겟 공격을 가로막지 않도록 위험물·타겟 스캔을 분리했으며, `LogPhysicAutoDemo` 주기 텔레메트리 및 자동 테스트용 `-AutoTestSeconds=<N>` 정상 종료 옵션을 추가하고 `PlayDemoShowcase.bat` / `PlayStandaloneGame.bat`가 패키징된 `Dist\Windows\Physic.exe`를 우선 실행하도록 갱신
 
 ### Verified
+- **류 V3 에디터 빌드 · 자동화 테스트(`Physic.*`) · Win64 패키징 스모크 테스트 통과 (`ExitCode=0`)**:
+  - `BuildEditor.bat`(`PhysicEditor Win64 Development`) 컴파일/링크 성공 (`0 errors`)
+  - `UnrealEditor-Cmd.exe -game -NullRHI -ExecCmds="Automation RunTests Physic; Quit"` 실행 결과 `Physic.Art.CharacterSpriteV3` 및 `Physic.UI.PauseMenuFlow` 모두 `Success` (`EXIT CODE: 0`) 확인
+  - Win64 재패키징(`PackageWin64Release.bat` -> `Dist/Windows/Physic.exe`, `BUILD SUCCESSFUL`) 후 15초 `-AutoDemo` 런타임 검증(`Score=10,989`, `HP=8/8`, `Combo=15`, `Chains=8`, `Warning/Error/Ensure=0건`, `ExitCode=0`) 통과
 - **`Physic.UI.PauseMenuFlow` 자동화 테스트 & 재패키징 스모크 테스트 통과 (`ExitCode=0`)**:
   - `UnrealEditor-Cmd.exe -game -NullRHI -ExecCmds="Automation RunTests Physic.UI.PauseMenuFlow; Quit"` 실행 결과 `Test Completed. Result={Success}` (`EXIT CODE: 0`) 확인
   - 일시정지 메뉴 반영 후 Win64 재패키징(`Dist/Windows/Physic.exe`) 및 12초 `-AutoDemo` 스모크 테스트(`Score=7,929`, `HP=8/8`, `ExitCode=0`) 통과

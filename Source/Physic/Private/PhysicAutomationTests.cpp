@@ -4,6 +4,9 @@
 #include "PhysicHUDWidget.h"
 #include "PhysicGameState.h"
 #include "PhysicPlayerCharacter.h"
+#include "PhysicSpriteFactory.h"
+#include "PaperFlipbook.h"
+#include "PaperSprite.h"
 #include "Engine/World.h"
 #include "Input/Events.h"
 #include "InputCoreTypes.h"
@@ -109,6 +112,61 @@ bool FPhysicPauseMenuFlowTest::RunTest(const FString& Parameters)
 
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.25f));
 	ADD_LATENT_AUTOMATION_COMMAND(FVerifyPhysicPauseMenuCommand(this));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPhysicCharacterSpriteV3Test,
+	"Physic.Art.CharacterSpriteV3",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FPhysicCharacterSpriteV3Test::RunTest(const FString& Parameters)
+{
+	struct FFlipbookSpec
+	{
+		ECharacterStance Stance;
+		bool bIsAttacking;
+		EAttackType AttackType;
+		float ExpectedFps;
+	};
+
+	const FFlipbookSpec Specs[] = {
+		{ ECharacterStance::Standing,  false, EAttackType::Punch, 10.0f },
+		{ ECharacterStance::Jumping,   false, EAttackType::Punch, 11.0f },
+		{ ECharacterStance::Crouching, false, EAttackType::Punch, 11.0f },
+		{ ECharacterStance::Dodging,   false, EAttackType::Punch, 11.0f },
+		{ ECharacterStance::Stunned,   false, EAttackType::Punch, 11.0f },
+		{ ECharacterStance::Standing,  true,  EAttackType::Punch, 16.0f },
+		{ ECharacterStance::Standing,  true,  EAttackType::Kick,  16.0f },
+		{ ECharacterStance::Crouching, true,  EAttackType::Punch, 16.0f },
+		{ ECharacterStance::Jumping,   true,  EAttackType::Kick,  16.0f }
+	};
+
+	for (const FFlipbookSpec& Spec : Specs)
+	{
+		UPaperFlipbook* FB = UPhysicSpriteFactory::GetCharacterFlipbook(Spec.Stance, Spec.bIsAttacking, Spec.AttackType);
+		TestNotNull(TEXT("Character V3 flipbook created"), FB);
+		if (!FB)
+		{
+			continue;
+		}
+
+		TestTrue(TEXT("Flipbook uses V3 cache key"), FB->GetName().StartsWith(TEXT("FB_Char_V3_")));
+		TestEqual(TEXT("Flipbook keyframe count is 4"), FB->GetNumKeyFrames(), 4);
+		TestEqual(TEXT("Flipbook FPS matches spec"), FB->GetFramesPerSecond(), Spec.ExpectedFps);
+
+		for (int32 FrameIdx = 0; FrameIdx < 4; ++FrameIdx)
+		{
+			UPaperSprite* FrameSprite = FB->GetSpriteAtFrame(FrameIdx);
+			TestNotNull(TEXT("Flipbook frame sprite is valid"), FrameSprite);
+			if (FrameSprite)
+			{
+				TestTrue(TEXT("Sprite uses V3 cache key"), FrameSprite->GetName().StartsWith(TEXT("Spr_Char_V3_")));
+				TestEqual(TEXT("Sprite has 6 baked render vertices"), FrameSprite->BakedRenderData.Num(), 6);
+			}
+		}
+	}
+
 	return true;
 }
 
