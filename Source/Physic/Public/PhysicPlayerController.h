@@ -31,10 +31,32 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
 	void RequestRestartRound();
 
+	/** [ESC] 일시정지 메뉴 열기/닫기 토글 */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
+	void TogglePauseMenu();
+
+	/** 일시정지 메뉴 열림/닫힘 상태 및 게임 일시정지 제어 */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
+	void SetPauseMenuOpen(bool bOpen);
+
+	UFUNCTION(BlueprintPure, Category = "Physic|Game")
+	bool IsPauseMenuOpen() const { return bPauseMenuOpen; }
+
+	/** 일시정지 메뉴에서 AI 자동 시연 모드 전환 */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
+	void ToggleAutoDemoFromMenu();
+
+	/** 게임 종료 요청 (커리어 저장 후 안전 종료) */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
+	void RequestQuitGame();
+
+	UPhysicHUDWidget* GetHUDWidget() const { return HUDWidget; }
+
 protected:
 	void EnsureSideViewOrthoCamera();
 	void EnsureHUDCreated();
 	void UpdateCameraEffects(float DeltaTime);
+	void ApplyInputModeForMenuState();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Physic|UI")
 	TSubclassOf<UPhysicHUDWidget> HUDWidgetClass;
@@ -52,5 +74,6 @@ private:
 	float BaseOrthoWidth = 1460.0f;
 	float CurrentShakeTrauma = 0.0f;
 	float CurrentZoomPunch = 0.0f;
+	bool bPauseMenuOpen = false;
 };
 

@@ -4,6 +4,16 @@
 
 ## [2026-11-08]
 
+### Added
+- **`[ESC]` 일시정지 메뉴(Pause Menu) 구현 및 게임오버 종료 버튼 추가 (`PhysicPlayerController.*`, `PhysicHUDWidget.*`, `PhysicAutomationTests.cpp`)**:
+  - **`[ESC]` 토글 일시정지 및 포커스 복원 (`TogglePauseMenu`, `SetPauseMenuOpen`, `ApplyInputModeForMenuState`)**: 게임 진행 중(또는 일시정지 중) `[ESC]` 입력 시 `bExecuteWhenPaused` 바인딩과 `UPhysicHUDWidget::NativeOnPreviewKeyDown`이 이중 토글 없이 연동되어 월드를 안전하게 일시정지(`SetPause`)하고 마우스 커서를 표시하며, 메뉴를 닫을 때 게임 뷰포트로 키보드 포커스를 자동 복원
+  - **일시정지 메뉴 4종 액션 (`PauseOverlay` / `PauseMenuPanel`)**:
+    - **RESUME (게임 계속하기)**: 현재 상태로 즉시 복귀
+    - **RESTART (게임 다시 시작)**: 일시정지 해제 후 라운드 즉시 초기화 재시작
+    - **AI AUTO DEMO ON/OFF (AI 자동 시연 전환)**: 메뉴 내에서 수동 조작 / AI 자동 시연 모드 즉시 전환
+    - **QUIT GAME (게임 종료)**: 커리어 세이브 데이터(`SaveCareerData`) 저장 후 안전 종료 (게임오버 모달에도 `QUIT GAME` 버튼 추가)
+  - **언리얼 자동화 테스트 추가 (`Physic.UI.PauseMenuFlow`)**: `[ESC]` 일시정지 열기/해제(Resume), AI 시연 토글, 일시정지 상태에서의 Restart 초기화 및 UI 키 입력 처리를 자동 검증
+
 ### Fixed
 - **패키징 런타임 Ensure 지연·경고 제거 및 포물선 물리/Auto-Demo AI 안정화 (`Config/DefaultGame.ini`, `Config/DefaultEngine.ini`, `PhysicPlayerController.cpp`, `FlyingObjectBase.cpp`, `PhysicFragmentActor.cpp`, `PhysicGameState.cpp`, `PhysicPlayerCharacter.*`, `PlayDemoShowcase.bat`, `PlayStandaloneGame.bat`)**:
   - **초기화 Ensure 지연(`8.77s`) 및 에셋 스캔 경고 제거**: `Config/DefaultGame.ini`의 `GameFeatureData` 규칙을 `bIsEditorOnly=True`로 수정해 패키징 런타임에서 에디터 전용 클래스 스캔 Ensure 오류를 제거하고 엔진 초기화 시간을 `13.93초 -> 3.36초`로 단축, `+GameplayCueNotifyPaths="/Game/GameplayCues"` 설정 추가로 GAS 전체 경로 스캔 경고 제거
@@ -12,6 +22,9 @@
   - **`-AutoDemo` AI 및 실행 배치 스크립트 개선**: 피버 필살기 발동 임계값을 `55% -> 42%`로 하향 조정하고, 이미 통과한 위험물이 후속 타겟 공격을 가로막지 않도록 위험물·타겟 스캔을 분리했으며, `LogPhysicAutoDemo` 주기 텔레메트리 및 자동 테스트용 `-AutoTestSeconds=<N>` 정상 종료 옵션을 추가하고 `PlayDemoShowcase.bat` / `PlayStandaloneGame.bat`가 패키징된 `Dist\Windows\Physic.exe`를 우선 실행하도록 갱신
 
 ### Verified
+- **`Physic.UI.PauseMenuFlow` 자동화 테스트 & 재패키징 스모크 테스트 통과 (`ExitCode=0`)**:
+  - `UnrealEditor-Cmd.exe -game -NullRHI -ExecCmds="Automation RunTests Physic.UI.PauseMenuFlow; Quit"` 실행 결과 `Test Completed. Result={Success}` (`EXIT CODE: 0`) 확인
+  - 일시정지 메뉴 반영 후 Win64 재패키징(`Dist/Windows/Physic.exe`) 및 12초 `-AutoDemo` 스모크 테스트(`Score=7,929`, `HP=8/8`, `ExitCode=0`) 통과
 - **`Dist\Windows\Physic.exe -AutoDemo -AutoTestSeconds=58` 자동 플레이 통합 검증 통과 (`ExitCode=0`)**:
   - Wave 1(워밍업) → Wave 2(`PERK Lv.1 [사거리 +12%]`) → Wave 3(`BOSS WAVE`, `PERK Lv.2 [피버 +20%]`)까지 58초 연속 자동 플레이를 **무피격(HP 8/8)**, **77 콤보**, **69,933점**, **47 볼링 연쇄 격파**, **피버 발동 3회**, **충격파 필살기 4회**, **런타임 Warning/Error/Ensure 0건**으로 검증 완료
 

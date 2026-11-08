@@ -12,7 +12,10 @@
 #include "Components/ProgressBar.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Engine/World.h"
+#include "Input/Events.h"
+#include "InputCoreTypes.h"
 
 void UPhysicHUDWidget::NativeOnInitialized()
 {
@@ -131,13 +134,13 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	CreateStyledText(
 		BottomVBox,
 		TEXT("ControlsHintText"),
-		FText::FromString(TEXT("[J/Z/좌클릭] 주먹(상자·보스외피)  |  [K/X/우클릭] 발차기(드럼통·코어 볼링반사!)  |  [Q/L/휠클릭] 필살기  |  [W/Space] 점프  |  [S] 숙이기  |  [Shift/A] 회피  |  [Tab/F1] AI 자동시연")),
+		FText::FromString(TEXT("[J/Z/좌클릭] 주먹  |  [K/X/우클릭] 발차기  |  [Q/L] 필살기  |  [W/Space] 점프  |  [S] 숙이기  |  [Shift/A] 회피  |  [Tab] AI 시연  |  [ESC] 메뉴")),
 		11,
 		FLinearColor(0.75f, 0.84f, 0.96f, 1.0f)
 	);
 
 	// =========================================================================
-	// 5. 화면 정중앙: 게임오버 결과 및 즉시 재시작 모달 창
+	// 5. 화면 정중앙: 게임오버 결과 및 재시작/종료 모달 창
 	// =========================================================================
 	GameOverPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("GameOverPanel"));
 	GameOverPanel->SetBrushColor(FLinearColor(0.04f, 0.02f, 0.08f, 0.94f));
@@ -148,7 +151,8 @@ void UPhysicHUDWidget::NativeOnInitialized()
 		ModalSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		ModalSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 		ModalSlot->SetPosition(FVector2D(0.0f, -20.0f));
-		ModalSlot->SetSize(FVector2D(520.0f, 270.0f));
+		ModalSlot->SetSize(FVector2D(540.0f, 345.0f));
+		ModalSlot->SetZOrder(10);
 	}
 
 	UVerticalBox* ModalVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ModalVBox"));
@@ -157,22 +161,141 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	CreateStyledText(ModalVBox, TEXT("GameOverTitle"), FText::FromString(TEXT("ROUND OVER — PHYSIC SMASHER")), 24, FLinearColor(1.0f, 0.32f, 0.40f, 1.0f));
 	GameOverSummaryText = CreateStyledText(ModalVBox, TEXT("GameOverSummaryText"), FText::FromString(TEXT("")), 16, FLinearColor(0.92f, 0.95f, 1.0f, 1.0f));
 
-	RestartButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("RestartButton"));
-	RestartButton->SetBackgroundColor(FLinearColor(0.15f, 0.68f, 1.0f, 1.0f));
-	RestartButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleRestartButtonClicked);
-	if (UVerticalBoxSlot* BtnSlot = ModalVBox->AddChildToVerticalBox(RestartButton))
+	RestartButton = CreateMenuButton(
+		ModalVBox,
+		TEXT("RestartButton"),
+		TEXT("BtnLabel"),
+		FText::FromString(TEXT("PLAY AGAIN — 다시 시작 ([R] / [Enter])")),
+		FLinearColor(0.15f, 0.68f, 1.0f, 1.0f),
+		16.0f);
+	if (RestartButton)
 	{
-		BtnSlot->SetPadding(FMargin(0.0f, 16.0f, 0.0f, 0.0f));
+		RestartButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleRestartButtonClicked);
 	}
 
-	UTextBlock* BtnLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BtnLabel"));
-	BtnLabel->SetText(FText::FromString(TEXT("PLAY AGAIN ([R] 또는 [Enter] 키)")));
-	BtnLabel->SetJustification(ETextJustify::Center);
-	FSlateFontInfo BtnFont = BtnLabel->GetFont();
-	BtnFont.Size = 17;
-	BtnLabel->SetFont(BtnFont);
-	BtnLabel->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-	RestartButton->SetContent(BtnLabel);
+	GameOverQuitButton = CreateMenuButton(
+		ModalVBox,
+		TEXT("GameOverQuitButton"),
+		TEXT("GameOverQuitLabel"),
+		FText::FromString(TEXT("QUIT GAME — 게임 종료")),
+		FLinearColor(0.80f, 0.20f, 0.28f, 1.0f),
+		10.0f);
+	if (GameOverQuitButton)
+	{
+		GameOverQuitButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleQuitButtonClicked);
+	}
+
+	// =========================================================================
+	// 6. [ESC] 일시정지 메뉴 오버레이 (Resume / Restart / AI Demo / Quit)
+	// =========================================================================
+	PauseOverlay = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PauseOverlay"));
+	PauseOverlay->SetBrushColor(FLinearColor(0.01f, 0.02f, 0.05f, 0.72f));
+	PauseOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* OverlaySlot = RootCanvas->AddChildToCanvas(PauseOverlay))
+	{
+		OverlaySlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+		OverlaySlot->SetOffsets(FMargin(0.0f));
+		OverlaySlot->SetZOrder(50);
+	}
+
+	PauseMenuPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PauseMenuPanel"));
+	PauseMenuPanel->SetBrushColor(FLinearColor(0.04f, 0.06f, 0.14f, 0.96f));
+	PauseMenuPanel->SetPadding(FMargin(32.0f, 26.0f));
+	PauseMenuPanel->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* PauseSlot = RootCanvas->AddChildToCanvas(PauseMenuPanel))
+	{
+		PauseSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		PauseSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		PauseSlot->SetPosition(FVector2D(0.0f, 0.0f));
+		PauseSlot->SetSize(FVector2D(540.0f, 470.0f));
+		PauseSlot->SetZOrder(51);
+	}
+
+	UVerticalBox* PauseVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PauseVBox"));
+	PauseMenuPanel->SetContent(PauseVBox);
+
+	if (UTextBlock* PauseTitle = CreateStyledText(PauseVBox, TEXT("PauseTitleText"), FText::FromString(TEXT("PAUSED — PHYSIC SMASHER")), 25, FLinearColor(0.35f, 0.95f, 1.0f, 1.0f)))
+	{
+		PauseTitle->SetJustification(ETextJustify::Center);
+	}
+
+	PauseSummaryText = CreateStyledText(
+		PauseVBox,
+		TEXT("PauseSummaryText"),
+		FText::FromString(TEXT("WAVE 1 | SCORE: 0 | HP: 8 / 8")),
+		14,
+		FLinearColor(0.86f, 0.91f, 0.98f, 1.0f));
+	if (PauseSummaryText)
+	{
+		PauseSummaryText->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* SummarySlot = Cast<UVerticalBoxSlot>(PauseSummaryText->Slot))
+		{
+			SummarySlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 10.0f));
+		}
+	}
+
+	ResumeButton = CreateMenuButton(
+		PauseVBox,
+		TEXT("ResumeButton"),
+		TEXT("ResumeButtonLabel"),
+		FText::FromString(TEXT("▶  RESUME — 게임 계속하기 ([ESC])")),
+		FLinearColor(0.10f, 0.72f, 0.55f, 1.0f),
+		8.0f);
+	if (ResumeButton)
+	{
+		ResumeButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleResumeButtonClicked);
+	}
+
+	PauseRestartButton = CreateMenuButton(
+		PauseVBox,
+		TEXT("PauseRestartButton"),
+		TEXT("PauseRestartLabel"),
+		FText::FromString(TEXT("↻  RESTART — 게임 다시 시작")),
+		FLinearColor(0.18f, 0.52f, 0.96f, 1.0f),
+		10.0f);
+	if (PauseRestartButton)
+	{
+		PauseRestartButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleRestartButtonClicked);
+	}
+
+	PauseToggleDemoButton = CreateMenuButton(
+		PauseVBox,
+		TEXT("PauseToggleDemoButton"),
+		TEXT("PauseToggleDemoLabel"),
+		FText::FromString(TEXT("🤖 AI AUTO DEMO: OFF (클릭하여 AI 자동 시연)")),
+		FLinearColor(0.45f, 0.34f, 0.88f, 1.0f),
+		10.0f,
+		&PauseToggleDemoLabel);
+	if (PauseToggleDemoButton)
+	{
+		PauseToggleDemoButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleToggleDemoButtonClicked);
+	}
+
+	QuitButton = CreateMenuButton(
+		PauseVBox,
+		TEXT("QuitButton"),
+		TEXT("QuitButtonLabel"),
+		FText::FromString(TEXT("✕  QUIT GAME — 게임 종료")),
+		FLinearColor(0.84f, 0.20f, 0.28f, 1.0f),
+		10.0f);
+	if (QuitButton)
+	{
+		QuitButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleQuitButtonClicked);
+	}
+
+	if (UTextBlock* PauseHint = CreateStyledText(
+		PauseVBox,
+		TEXT("PauseHintText"),
+		FText::FromString(TEXT("[ESC] 계속하기   |   [방향키 / Tab] 메뉴 선택   |   [Enter] 실행")),
+		11,
+		FLinearColor(0.68f, 0.76f, 0.90f, 1.0f)))
+	{
+		PauseHint->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* HintSlot = Cast<UVerticalBoxSlot>(PauseHint->Slot))
+		{
+			HintSlot->SetPadding(FMargin(0.0f, 14.0f, 0.0f, 0.0f));
+		}
+	}
 }
 
 UTextBlock* UPhysicHUDWidget::CreateStyledText(UVerticalBox* Parent, FName WidgetName, const FText& DefaultText, int32 FontSize, const FLinearColor& Color)
@@ -194,6 +317,76 @@ UTextBlock* UPhysicHUDWidget::CreateStyledText(UVerticalBox* Parent, FName Widge
 		VSlot->SetPadding(FMargin(0.0f, 2.0f));
 	}
 	return NewText;
+}
+
+UButton* UPhysicHUDWidget::CreateMenuButton(
+	UVerticalBox* Parent,
+	FName ButtonName,
+	FName LabelName,
+	const FText& DefaultLabel,
+	const FLinearColor& BgColor,
+	float TopPadding,
+	TObjectPtr<UTextBlock>* OutLabel)
+{
+	if (!WidgetTree || !Parent)
+	{
+		return nullptr;
+	}
+
+	UButton* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), ButtonName);
+	Button->SetBackgroundColor(BgColor);
+	if (UVerticalBoxSlot* BtnSlot = Parent->AddChildToVerticalBox(Button))
+	{
+		BtnSlot->SetPadding(FMargin(0.0f, TopPadding, 0.0f, 0.0f));
+	}
+
+	UTextBlock* BtnLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), LabelName);
+	BtnLabel->SetText(DefaultLabel);
+	BtnLabel->SetJustification(ETextJustify::Center);
+	FSlateFontInfo BtnFont = BtnLabel->GetFont();
+	BtnFont.Size = 16;
+	BtnLabel->SetFont(BtnFont);
+	BtnLabel->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+	Button->SetContent(BtnLabel);
+
+	if (UButtonSlot* ContentSlot = Cast<UButtonSlot>(Button->GetContentSlot()))
+	{
+		ContentSlot->SetPadding(FMargin(14.0f, 9.0f));
+		ContentSlot->SetHorizontalAlignment(HAlign_Center);
+		ContentSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	if (OutLabel)
+	{
+		*OutLabel = BtnLabel;
+	}
+	return Button;
+}
+
+FReply UPhysicHUDWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape && !InKeyEvent.IsRepeat())
+	{
+		if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
+		{
+			if (PC->IsPauseMenuOpen())
+			{
+				PC->SetPauseMenuOpen(false);
+				return FReply::Handled();
+			}
+		}
+	}
+	return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
+}
+
+UWidget* UPhysicHUDWidget::GetDefaultPauseFocusWidget() const
+{
+	return ResumeButton.Get();
+}
+
+bool UPhysicHUDWidget::IsPauseMenuVisible() const
+{
+	return PauseMenuPanel && PauseMenuPanel->GetVisibility() == ESlateVisibility::Visible;
 }
 
 void UPhysicHUDWidget::RefreshHUD()
@@ -351,6 +544,42 @@ void UPhysicHUDWidget::RefreshHUD()
 			GameOverPanel->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
+
+	const APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer());
+	const bool bPauseOpen = PC && PC->IsPauseMenuOpen();
+	const ESlateVisibility PauseVis = bPauseOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
+	if (PauseOverlay)
+	{
+		PauseOverlay->SetVisibility(PauseVis);
+	}
+	if (PauseMenuPanel)
+	{
+		PauseMenuPanel->SetVisibility(PauseVis);
+		if (bPauseOpen)
+		{
+			const APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(PC->GetPawn());
+			const bool bDemoOn = PlayerChar && PlayerChar->IsAutoDemoMode();
+			if (PauseSummaryText)
+			{
+				PauseSummaryText->SetText(FText::FromString(FString::Printf(
+					TEXT("WAVE %d  |  SCORE: %d  |  HP: %d / %d  |  COMBO: %d (MAX %d)\n조작 모드: %s"),
+					GS->GetStageWaveNumber(),
+					GS->GetCurrentScore(),
+					CurHP,
+					MaxHP,
+					GS->GetCurrentCombo(),
+					GS->GetMaxCombo(),
+					bDemoOn ? TEXT("AI 자동 시연 ON") : TEXT("직접 조작 플레이")
+				)));
+			}
+			if (PauseToggleDemoLabel)
+			{
+				PauseToggleDemoLabel->SetText(FText::FromString(bDemoOn
+					? TEXT("🤖 AI AUTO DEMO: ON  (클릭하여 수동 조작 전환)")
+					: TEXT("🤖 AI AUTO DEMO: OFF (클릭하여 AI 자동 시연)")));
+			}
+		}
+	}
 }
 
 void UPhysicHUDWidget::HandleRestartButtonClicked()
@@ -358,5 +587,29 @@ void UPhysicHUDWidget::HandleRestartButtonClicked()
 	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
 	{
 		PC->RequestRestartRound();
+	}
+}
+
+void UPhysicHUDWidget::HandleResumeButtonClicked()
+{
+	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
+	{
+		PC->SetPauseMenuOpen(false);
+	}
+}
+
+void UPhysicHUDWidget::HandleToggleDemoButtonClicked()
+{
+	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
+	{
+		PC->ToggleAutoDemoFromMenu();
+	}
+}
+
+void UPhysicHUDWidget::HandleQuitButtonClicked()
+{
+	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
+	{
+		PC->RequestQuitGame();
 	}
 }

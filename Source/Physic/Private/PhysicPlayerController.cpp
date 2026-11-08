@@ -2,10 +2,14 @@
 #include "PhysicHUDWidget.h"
 #include "PhysicGameMode.h"
 #include "PhysicGameState.h"
+#include "PhysicPlayerCharacter.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/Widget.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "InputCoreTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
 
 APhysicPlayerController::APhysicPlayerController()
 {
@@ -21,11 +25,7 @@ void APhysicPlayerController::BeginPlay()
 
 	EnsureSideViewOrthoCamera();
 	EnsureHUDCreated();
-
-	FInputModeGameAndUI InputMode;
-	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	InputMode.SetHideCursorDuringCapture(false);
-	SetInputMode(InputMode);
+	ApplyInputModeForMenuState();
 }
 
 void APhysicPlayerController::SetupInputComponent()
@@ -37,9 +37,13 @@ void APhysicPlayerController::SetupInputComponent()
 		return;
 	}
 
-	// 언제든 [R] 키로 즉시 재시작 가능, 게임오버 시 [Enter] 키로도 재시작
+	// 언제든 [R] 키로 즉시 재시작 가능, 게임오버 시 [Enter] 키로도 재시작 (일시정지 메뉴가 닫혀 있을 때만 작동)
 	InputComponent->BindKey(EKeys::R, IE_Pressed, this, &APhysicPlayerController::RequestRestartRound);
 	InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &APhysicPlayerController::RequestRestartRound);
+
+	// [ESC] 일시정지 메뉴 열기/닫기 토글 (일시정지 상태에서도 다시 ESC로 재개할 수 있도록 bExecuteWhenPaused 활성화)
+	FInputKeyBinding& EscapeBinding = InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &APhysicPlayerController::TogglePauseMenu);
+	EscapeBinding.bExecuteWhenPaused = true;
 }
 
 void APhysicPlayerController::EnsureSideViewOrthoCamera()
@@ -107,7 +111,10 @@ void APhysicPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 
 	EnsureSideViewOrthoCamera();
-	UpdateCameraEffects(DeltaTime);
+	if (!IsPaused())
+	{
+		UpdateCameraEffects(DeltaTime);
+	}
 
 	if (HUDWidget)
 	{
@@ -116,10 +123,8 @@ void APhysicPlayerController::PlayerTick(float DeltaTime)
 
 	if (UWorld* World = GetWorld())
 	{
-		if (APhysicGameState* GS = World->GetGameState<APhysicGameState>())
-		{
-			bShowMouseCursor = GS->IsGameOver();
-		}
+		const APhysicGameState* GS = World->GetGameState<APhysicGameState>();
+		bShowMouseCursor = bPauseMenuOpen || (GS && GS->IsGameOver());
 	}
 }
 
@@ -153,12 +158,90 @@ void APhysicPlayerController::UpdateCameraEffects(float DeltaTime)
 
 void APhysicPlayerController::RequestRestartRound()
 {
+	if (bPauseMenuOpen || IsPaused())
+	{
+		SetPauseMenuOpen(false);
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		if (APhysicGameMode* GM = World->GetAuthGameMode<APhysicGameMode>())
 		{
 			GM->RestartRound();
 		}
+	}
+
+	ApplyInputModeForMenuState();
+}
+
+void APhysicPlayerController::TogglePauseMenu()
+{
+	SetPauseMenuOpen(!bPauseMenuOpen);
+}
+
+void APhysicPlayerController::SetPauseMenuOpen(bool bOpen)
+{
+	bPauseMenuOpen = bOpen;
+	SetPause(bOpen);
+	ApplyInputModeForMenuState();
+
+	if (HUDWidget)
+	{
+		HUDWidget->RefreshHUD();
+	}
+}
+
+void APhysicPlayerController::ApplyInputModeForMenuState()
+{
+	const UWorld* World = GetWorld();
+	const APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
+	const bool bGameOver = GS && GS->IsGameOver();
+
+	bShowMouseCursor = bPauseMenuOpen || bGameOver;
+
+	FInputModeGameAndUI InputMode;
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	InputMode.SetHideCursorDuringCapture(false);
+
+	if (bPauseMenuOpen && HUDWidget)
+	{
+		if (UWidget* DefaultFocusWidget = HUDWidget->GetDefaultPauseFocusWidget())
+		{
+			InputMode.SetWidgetToFocus(DefaultFocusWidget->TakeWidget());
+		}
+	}
+
+	SetInputMode(InputMode);
+
+	if (!bPauseMenuOpen && !bGameOver && FSlateApplication::IsInitialized())
+	{
+		// 메뉴를 닫거나 재시작할 때 UI 버튼에 남아 있는 키보드 포커스를 뷰포트로 즉시 복원
+		FSlateApplication::Get().SetAllUserFocusToGameViewport();
+	}
+}
+
+void APhysicPlayerController::ToggleAutoDemoFromMenu()
+{
+	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(GetPawn()))
+	{
+		PlayerChar->ToggleAutoDemoMode();
+	}
+
+	if (HUDWidget)
+	{
+		HUDWidget->RefreshHUD();
+	}
+}
+
+void APhysicPlayerController::RequestQuitGame()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (APhysicGameState* GS = World->GetGameState<APhysicGameState>())
+		{
+			GS->SaveCareerData();
+		}
+		UKismetSystemLibrary::QuitGame(World, this, EQuitPreference::Quit, true);
 	}
 }
 

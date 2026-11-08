@@ -9,10 +9,11 @@ class UProgressBar;
 class UBorder;
 class UButton;
 class UVerticalBox;
+class UWidget;
 
 /**
  * C++ 전용(NativeOnInitialized)으로 전체 위젯 트리를 구축하는 2D 물리 격파 액션 HUD 위젯.
- * 체력(HP), 점수/최고점수, 콤보, 연쇄 격파(Chain), 피버 게이지, 조작 가이드 및 게임오버 창을 표시합니다.
+ * 체력(HP), 점수/최고점수, 콤보, 연쇄 격파(Chain), 피버 게이지, 조작 가이드, 게임오버 창 및 ESC 일시정지 메뉴를 표시합니다.
  */
 UCLASS()
 class PHYSIC_API UPhysicHUDWidget : public UUserWidget
@@ -21,17 +22,32 @@ class PHYSIC_API UPhysicHUDWidget : public UUserWidget
 
 public:
 	virtual void NativeOnInitialized() override;
+	virtual FReply NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	/** 매 프레임 또는 상태 변경 시 HUD 텍스트와 프로그레스 바를 최신화합니다. */
 	UFUNCTION(BlueprintCallable, Category = "Physic|UI")
 	void RefreshHUD();
 
+	/** 일시정지 메뉴 열릴 때 포커스를 둘 기본 위젯 반환 */
+	UWidget* GetDefaultPauseFocusWidget() const;
+	bool IsPauseMenuVisible() const;
+
 protected:
 	UFUNCTION()
 	void HandleRestartButtonClicked();
 
+	UFUNCTION()
+	void HandleResumeButtonClicked();
+
+	UFUNCTION()
+	void HandleToggleDemoButtonClicked();
+
+	UFUNCTION()
+	void HandleQuitButtonClicked();
+
 private:
 	UTextBlock* CreateStyledText(UVerticalBox* Parent, FName WidgetName, const FText& DefaultText, int32 FontSize, const FLinearColor& Color);
+	UButton* CreateMenuButton(UVerticalBox* Parent, FName ButtonName, FName LabelName, const FText& DefaultLabel, const FLinearColor& BgColor, float TopPadding, TObjectPtr<UTextBlock>* OutLabel = nullptr);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HPText;
@@ -80,5 +96,32 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> RestartButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> GameOverQuitButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> PauseOverlay;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> PauseMenuPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PauseSummaryText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> ResumeButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> PauseRestartButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> PauseToggleDemoButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PauseToggleDemoLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> QuitButton;
 };
 

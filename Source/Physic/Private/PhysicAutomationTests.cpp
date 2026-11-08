@@ -1,0 +1,115 @@
+#include "Misc/AutomationTest.h"
+#include "Tests/AutomationCommon.h"
+#include "PhysicPlayerController.h"
+#include "PhysicHUDWidget.h"
+#include "PhysicGameState.h"
+#include "PhysicPlayerCharacter.h"
+#include "Engine/World.h"
+#include "Input/Events.h"
+#include "InputCoreTypes.h"
+#include "Kismet/GameplayStatics.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+DEFINE_LATENT_AUTOMATION_COMMAND_ONE_PARAMETER(FVerifyPhysicPauseMenuCommand, FAutomationTestBase*, Test);
+
+bool FVerifyPhysicPauseMenuCommand::Update()
+{
+	UWorld* World = AutomationCommon::GetAnyGameWorld();
+	if (!World)
+	{
+		if (Test)
+		{
+			Test->AddError(TEXT("Game world was not available after opening /Engine/Maps/Entry."));
+		}
+		return true;
+	}
+
+	APhysicPlayerController* PC = Cast<APhysicPlayerController>(UGameplayStatics::GetPlayerController(World, 0));
+	if (!PC)
+	{
+		if (Test)
+		{
+			Test->AddError(TEXT("APhysicPlayerController not found in world."));
+		}
+		return true;
+	}
+
+	UPhysicHUDWidget* HUD = PC->GetHUDWidget();
+	APhysicGameState* GS = World->GetGameState<APhysicGameState>();
+	APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(PC->GetPawn());
+
+	if (!Test)
+	{
+		return true;
+	}
+
+	Test->TestNotNull(TEXT("HUDWidget created"), HUD);
+	Test->TestNotNull(TEXT("PhysicGameState present"), GS);
+	Test->TestNotNull(TEXT("PhysicPlayerCharacter possessed"), PlayerChar);
+	if (!HUD || !GS || !PlayerChar)
+	{
+		return true;
+	}
+
+	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 게임 진행 중
+	Test->TestFalse(TEXT("Initial pause menu is closed"), PC->IsPauseMenuOpen());
+	Test->TestFalse(TEXT("Initial world is unpaused"), PC->IsPaused());
+	Test->TestFalse(TEXT("Initial HUD pause menu hidden"), HUD->IsPauseMenuVisible());
+
+	// 2. [ESC] 입력(TogglePauseMenu) -> 일시정지 메뉴 열림 & 월드 일시정지 & 커서/포커스 위젯 활성화
+	PC->TogglePauseMenu();
+	Test->TestTrue(TEXT("Pause menu opens on TogglePauseMenu"), PC->IsPauseMenuOpen());
+	Test->TestTrue(TEXT("World is paused while pause menu open"), PC->IsPaused());
+	Test->TestTrue(TEXT("Mouse cursor is shown while paused"), PC->ShouldShowMouseCursor());
+	Test->TestTrue(TEXT("HUD pause menu becomes visible"), HUD->IsPauseMenuVisible());
+	Test->TestNotNull(TEXT("ResumeButton available as default focus target"), HUD->GetDefaultPauseFocusWidget());
+
+	// 3. 메뉴 내 AI 자동 시연 토글 검증 후 원상 복구
+	const bool bInitialDemo = PlayerChar->IsAutoDemoMode();
+	PC->ToggleAutoDemoFromMenu();
+	Test->TestEqual(TEXT("AI Demo toggled from pause menu"), PlayerChar->IsAutoDemoMode(), !bInitialDemo);
+	PC->ToggleAutoDemoFromMenu();
+	Test->TestEqual(TEXT("AI Demo restored from pause menu"), PlayerChar->IsAutoDemoMode(), bInitialDemo);
+
+	// 4. [ESC] UI PreviewKeyDown으로 Resume (일시정지 해제) 검증
+	const FKeyEvent EscapeKeyEvent(EKeys::Escape, FModifierKeysState(), 0, false, 0, 0);
+	const FReply EscReply = HUD->NativeOnPreviewKeyDown(FGeometry(), EscapeKeyEvent);
+	Test->TestTrue(TEXT("HUD handles ESC key to resume when pause menu open"), EscReply.IsEventHandled());
+	Test->TestFalse(TEXT("Pause menu closes after ESC resume"), PC->IsPauseMenuOpen());
+	Test->TestFalse(TEXT("World unpauses after ESC resume"), PC->IsPaused());
+	Test->TestFalse(TEXT("HUD pause menu collapses after ESC resume"), HUD->IsPauseMenuVisible());
+
+	// 5. 일시정지 메뉴에서 [다시 시작(Restart)] 시 점수/웨이브 초기화 및 일시정지 자동 해제 검증
+	GS->RegisterSuccessfulHit(250, EHitJudgement::Perfect, EAttackType::Punch, false);
+	Test->TestTrue(TEXT("Score incremented before restart test"), GS->GetCurrentScore() > 0);
+	PC->TogglePauseMenu();
+	Test->TestTrue(TEXT("Pause menu reopened before restart test"), PC->IsPauseMenuOpen());
+	PC->RequestRestartRound();
+	Test->TestFalse(TEXT("Pause menu closes cleanly on Restart"), PC->IsPauseMenuOpen());
+	Test->TestFalse(TEXT("World unpauses cleanly on Restart"), PC->IsPaused());
+	Test->TestEqual(TEXT("Score resets to 0 on Restart"), GS->GetCurrentScore(), 0);
+	Test->TestEqual(TEXT("Wave resets to 1 on Restart"), GS->GetStageWaveNumber(), 1);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPhysicPauseMenuFlowTest,
+	"Physic.UI.PauseMenuFlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FPhysicPauseMenuFlowTest::RunTest(const FString& Parameters)
+{
+	if (!AutomationOpenMap(TEXT("/Engine/Maps/Entry")))
+	{
+		AddError(TEXT("Failed to open /Engine/Maps/Entry for pause menu verification."));
+		return false;
+	}
+
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.25f));
+	ADD_LATENT_AUTOMATION_COMMAND(FVerifyPhysicPauseMenuCommand(this));
+	return true;
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS
