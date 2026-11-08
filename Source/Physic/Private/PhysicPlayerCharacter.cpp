@@ -46,12 +46,12 @@ APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectI
 		FlipbookComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		FlipbookComp->SetCastShadow(false);
 		FlipbookComp->SetTranslucentSortPriority(50);
-		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
+		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, 43.0f));
 	}
 
 	StanceAuraSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("StanceAuraSprite"));
 	StanceAuraSprite->SetupAttachment(GetCapsuleComponent());
-	StanceAuraSprite->SetRelativeLocation(FVector(0.0f, -3.0f, 52.0f));
+	StanceAuraSprite->SetRelativeLocation(FVector(0.0f, -3.0f, 44.0f));
 	StanceAuraSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	StanceAuraSprite->SetCastShadow(false);
 	StanceAuraSprite->SetTranslucentSortPriority(40);
@@ -993,8 +993,9 @@ void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
 
 	if (UPaperFlipbookComponent* FlipbookComp = GetSprite())
 	{
-		const float SpriteRelZ = (CurrentStance == ECharacterStance::Crouching) ? 28.0f : 52.0f;
-		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, SpriteRelZ));
+		// 128x128 스프라이트 내 발바닥(Y=124..125)이 지면 상단 라인(World Z = 0)에 정확히 닿도록 중심 오프셋 통일
+		constexpr float GroundedSpriteRelZ = 43.0f;
+		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, GroundedSpriteRelZ));
 	}
 
 	// 공격 슬래시 이펙트 위치 보정 (숙이기=하단 Low / 기본=중단 Mid / 점프=상단 High)

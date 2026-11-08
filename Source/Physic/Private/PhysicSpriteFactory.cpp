@@ -359,9 +359,9 @@ namespace
 			ChestX = 62.0f; ChestY = bUppercut ? 60.0f : 50.0f;
 			HeadX = 66.0f; HeadY = bUppercut ? 39.0f : 29.0f;
 
-			// 넓게 디딘 맨발 런지 하체 (양발 전방 +X 정렬)
-			LKnX = 41.0f; LKnY = 98.0f; LAnkX = 32.0f; LAnkY = 118.0f; LFootX = 40.5f; LFootY = 120.5f;
-			RKnX = 72.0f; RKnY = 96.0f; RAnkX = 75.0f; RAnkY = 118.0f; RFootX = 86.0f; RFootY = 120.5f;
+			// 넓게 디딘 맨발 런지 하체 (양발 전방 +X 정렬, 발뒤꿈치·앞꿈치 바닥 평행 착지)
+			LKnX = 41.0f; LKnY = 98.0f; LAnkX = 32.0f; LAnkY = 119.0f; LFootX = 40.5f; LFootY = 120.5f;
+			RKnX = 72.0f; RKnY = 96.0f; RAnkX = 75.0f; RAnkY = 119.0f; RFootX = 86.0f; RFootY = 120.5f;
 
 			// 왼팔: 허리 옆에 강하게 당긴 히키테(Hikite) 자세
 			LShX = ChestX - 6.0f; LShY = ChestY - 3.0f;
@@ -389,7 +389,7 @@ namespace
 
 			// 지지하는 축발 (뒷다리 맨발 전방 정렬)
 			LKnX = 47.0f; LKnY = HipY + 22.0f;
-			LAnkX = 45.0f; LAnkY = bJumpKick ? 105.0f : 118.0f;
+			LAnkX = 45.0f; LAnkY = bJumpKick ? 105.0f : 119.0f;
 			LFootX = 53.0f; LFootY = bJumpKick ? 109.0f : 120.5f;
 
 			// 전방으로 뻗어 차는 오른발!
@@ -412,8 +412,8 @@ namespace
 			ChestX = 60.0f; ChestY = 70.0f + Breathe;
 			HeadX = 66.0f; HeadY = 50.0f + Breathe;
 
-			LKnX = 39.0f; LKnY = 106.0f; LAnkX = 31.0f; LAnkY = 118.0f; LFootX = 39.5f; LFootY = 120.5f;
-			RKnX = 72.0f; RKnY = 98.0f; RAnkX = 68.0f; RAnkY = 118.0f; RFootX = 78.5f; RFootY = 120.5f;
+			LKnX = 39.0f; LKnY = 106.0f; LAnkX = 31.0f; LAnkY = 119.0f; LFootX = 39.5f; LFootY = 120.5f;
+			RKnX = 72.0f; RKnY = 98.0f; RAnkX = 68.0f; RAnkY = 119.0f; RFootX = 78.5f; RFootY = 120.5f;
 
 			LShX = ChestX - 4.0f; LShY = ChestY - 3.0f;
 			LElbX = 46.0f; LElbY = 82.0f; LWristX = 57.0f; LWristY = 83.0f; LFistX = 62.0f; LFistY = 82.0f;
@@ -445,8 +445,8 @@ namespace
 			ChestX = 43.0f; ChestY = 50.0f;
 			HeadX = 39.0f; HeadY = 29.0f;
 
-			LKnX = 40.0f; LKnY = 97.0f; LAnkX = 34.0f; LAnkY = 118.0f; LFootX = 43.0f; LFootY = 120.5f;
-			RKnX = 66.0f; RKnY = 96.0f; RAnkX = 72.0f; RAnkY = 118.0f; RFootX = 83.0f; RFootY = 120.5f;
+			LKnX = 40.0f; LKnY = 97.0f; LAnkX = 34.0f; LAnkY = 119.0f; LFootX = 43.0f; LFootY = 120.5f;
+			RKnX = 66.0f; RKnY = 96.0f; RAnkX = 72.0f; RAnkY = 119.0f; RFootX = 83.0f; RFootY = 120.5f;
 
 			LShX = ChestX - 3.0f; LShY = ChestY - 3.0f;
 			LElbX = 31.0f; LElbY = 60.0f; LWristX = 42.0f; LWristY = 48.0f; LFistX = 46.0f; LFistY = 45.0f;
@@ -462,8 +462,8 @@ namespace
 			ChestX = 46.0f + ShakeX; ChestY = 52.0f;
 			HeadX = 42.0f + ShakeX; HeadY = 31.0f;
 
-			LKnX = 42.0f; LKnY = 98.0f; LAnkX = 37.0f; LAnkY = 118.0f; LFootX = 45.5f; LFootY = 120.5f;
-			RKnX = 64.0f; RKnY = 98.0f; RAnkX = 66.0f; RAnkY = 118.0f; RFootX = 76.0f; RFootY = 120.5f;
+			LKnX = 42.0f; LKnY = 98.0f; LAnkX = 37.0f; LAnkY = 119.0f; LFootX = 45.5f; LFootY = 120.5f;
+			RKnX = 64.0f; RKnY = 98.0f; RAnkX = 66.0f; RAnkY = 119.0f; RFootX = 76.0f; RFootY = 120.5f;
 
 			LShX = ChestX - 4.0f; LShY = ChestY - 2.0f;
 			LElbX = 30.0f; LElbY = 48.0f; LWristX = 22.0f; LWristY = 38.0f; LFistX = 20.0f; LFistY = 34.0f;
@@ -479,15 +479,15 @@ namespace
 
 			static constexpr float LKnXArr[4]   = { 45.5f, 46.5f, 46.5f, 45.5f };
 			static constexpr float LAnkXArr[4]  = { 42.0f, 42.5f, 43.0f, 42.5f };
-			static constexpr float LAnkYArr[4]  = {114.2f,118.8f,119.2f,118.4f };
+			static constexpr float LAnkYArr[4]  = {114.2f,119.0f,119.2f,119.0f };
 			static constexpr float LFootXArr[4] = { 51.0f, 51.5f, 52.0f, 51.5f };
-			static constexpr float LFootYArr[4] = {120.5f,120.5f,115.6f,120.2f };
+			static constexpr float LFootYArr[4] = {120.5f,120.5f,115.6f,120.5f };
 
 			static constexpr float RKnXArr[4]   = { 73.0f, 74.5f, 75.5f, 74.0f };
 			static constexpr float RAnkXArr[4]  = { 71.0f, 71.5f, 72.0f, 71.5f };
-			static constexpr float RAnkYArr[4]  = {119.2f,118.8f,114.2f,118.4f };
+			static constexpr float RAnkYArr[4]  = {119.2f,119.0f,114.2f,119.0f };
 			static constexpr float RFootXArr[4] = { 80.5f, 81.0f, 81.5f, 81.0f };
-			static constexpr float RFootYArr[4] = {115.6f,120.5f,120.5f,120.0f };
+			static constexpr float RFootYArr[4] = {115.6f,120.5f,120.5f,120.5f };
 
 			static constexpr float NearPumpY[4] = { -1.2f,  0.4f,  1.0f, -0.2f };
 			static constexpr float LeadPumpX[4] = { -1.2f,  0.5f,  1.4f,  0.0f };

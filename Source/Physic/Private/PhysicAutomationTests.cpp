@@ -6,6 +6,7 @@
 #include "PhysicPlayerCharacter.h"
 #include "PhysicSpriteFactory.h"
 #include "PaperFlipbook.h"
+#include "PaperFlipbookComponent.h"
 #include "PaperSprite.h"
 #include "Engine/World.h"
 #include "Input/Events.h"
@@ -53,6 +54,14 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	if (!HUD || !GS || !PlayerChar)
 	{
 		return true;
+	}
+
+	if (UPaperFlipbookComponent* SpriteComp = PlayerChar->GetSprite())
+	{
+		const float SpriteCenterWorldZ = SpriteComp->GetComponentLocation().Z;
+		const float FootOutlineBottomWorldZ = SpriteCenterWorldZ + 115.0f - (125.0f / 128.0f) * 230.0f;
+		Test->TestTrue(TEXT("Grounded character feet touch floor top rail (World Z ~ 0)"),
+			FootOutlineBottomWorldZ <= 0.5f && FootOutlineBottomWorldZ >= -2.5f);
 	}
 
 	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 게임 진행 중

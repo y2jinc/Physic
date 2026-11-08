@@ -23,6 +23,10 @@
   - **언리얼 자동화 테스트 추가 (`Physic.UI.PauseMenuFlow`)**: `[ESC]` 일시정지 열기/해제(Resume), AI 시연 토글, 일시정지 상태에서의 Restart 초기화 및 UI 키 입력 처리를 자동 검증
 
 ### Fixed
+- **캐릭터 발바닥 공중 부양 현상 수정 및 바닥 착지 정렬 (`PhysicPlayerCharacter.cpp`, `PhysicSpriteFactory.cpp`, `PhysicAutomationTests.cpp`)**:
+  - **스프라이트 수직 오프셋(`SpriteRelZ`) 교정**: 기존 `SpriteRelZ = 52.0f`에서 128x128 캔버스 하단 발바닥(`Y=124..125`)이 지면(`World Z = 0`)보다 `~7.4 UU` 위로 떠 보이던 문제와 `Crouching` 시 `28.0f`로 과도하게 땅에 묻히던 문제를 `GroundedSpriteRelZ = 43.0f` 통일로 해결해 모든 지상 자세에서 발바닥 외곽선이 바닥 상단 네온 라인(`World Z ≈ 0`)에 정확히 접촉하도록 정렬 (`StanceAuraSprite` Z 오프셋 `52 -> 44` 조정 포함)
+  - **평발 착지 발목 좌표 통일 (`Y=118 -> 119`)**: `Punch`, `Kick` 축발, `Crouching`, `Dodging`, `Stunned` 및 `Standing` 평발 프레임(`F1`/`F3`)의 발목 Y 좌표를 `119.0f`로 맞춰 뒤꿈치·앞꿈치 모두 동일한 바닥 수평선에 밀착되도록 보정
+  - **착지 정밀도 자동화 검증 추가**: `Physic.UI.PauseMenuFlow` 테스트에서 캐릭터 기본 착지 상태의 발바닥 월드 Z가 바닥 표면 범위(`-2.5 .. +0.5 UU`)에 위치하는지 자동 검증
 - **패키징 런타임 Ensure 지연·경고 제거 및 포물선 물리/Auto-Demo AI 안정화 (`Config/DefaultGame.ini`, `Config/DefaultEngine.ini`, `PhysicPlayerController.cpp`, `FlyingObjectBase.cpp`, `PhysicFragmentActor.cpp`, `PhysicGameState.cpp`, `PhysicPlayerCharacter.*`, `PlayDemoShowcase.bat`, `PlayStandaloneGame.bat`)**:
   - **초기화 Ensure 지연(`8.77s`) 및 에셋 스캔 경고 제거**: `Config/DefaultGame.ini`의 `GameFeatureData` 규칙을 `bIsEditorOnly=True`로 수정해 패키징 런타임에서 에디터 전용 클래스 스캔 Ensure 오류를 제거하고 엔진 초기화 시간을 `13.93초 -> 3.36초`로 단축, `+GameplayCueNotifyPaths="/Game/GameplayCues"` 설정 추가로 GAS 전체 경로 스캔 경고 제거
   - **렌더러/물리/CDO 경고 전면 소거**: `DefaultEngine.ini` 및 `PhysicPlayerController.cpp`의 반투명 정렬 CVar 오타(`r.TranslucencySortPolicy` → `r.TranslucentSortPolicy`, deprecated `r.DefaultFeature.AntiAliasing` 제거)를 수정하고, `FlyingObjectBase` / `PhysicFragmentActor` 비시뮬레이션 구체 컴포넌트의 불필요한 `SetConstraintMode` 호출(`110건`의 static constraint 경고)과 `APhysicGameState` CDO 생성자 내 월드 조회(`No world was found`) 경고를 제거하여 `Physic.log` 경고·에러 **0건** 달성
@@ -30,6 +34,9 @@
   - **`-AutoDemo` AI 및 실행 배치 스크립트 개선**: 피버 필살기 발동 임계값을 `55% -> 42%`로 하향 조정하고, 이미 통과한 위험물이 후속 타겟 공격을 가로막지 않도록 위험물·타겟 스캔을 분리했으며, `LogPhysicAutoDemo` 주기 텔레메트리 및 자동 테스트용 `-AutoTestSeconds=<N>` 정상 종료 옵션을 추가하고 `PlayDemoShowcase.bat` / `PlayStandaloneGame.bat`가 패키징된 `Dist\Windows\Physic.exe`를 우선 실행하도록 갱신
 
 ### Verified
+- **류 V3 바닥 착지 보정 후 에디터 빌드 · 자동화 테스트 · Win64 패키징 실화면 확인 완료 (`ExitCode=0`)**:
+  - `BuildEditor.bat` 컴파일/링크 성공 및 `Automation RunTests Physic`(`Physic.Art.CharacterSpriteV3`, `Physic.UI.PauseMenuFlow` 착지 검증 포함) `Success` (`EXIT CODE: 0`) 통과
+  - `PackageWin64Release.bat` 재패키징(`BUILD SUCCESSFUL`) 후 `Physic.exe -AutoDemo` 실행(`Score=5,409`, `HP=8/8`, `ExitCode=0`) 및 실제 인게임 프레임 캡처로 양발 바닥 접촉 확인
 - **류 V3 에디터 빌드 · 자동화 테스트(`Physic.*`) · Win64 패키징 스모크 테스트 통과 (`ExitCode=0`)**:
   - `BuildEditor.bat`(`PhysicEditor Win64 Development`) 컴파일/링크 성공 (`0 errors`)
   - `UnrealEditor-Cmd.exe -game -NullRHI -ExecCmds="Automation RunTests Physic; Quit"` 실행 결과 `Physic.Art.CharacterSpriteV3` 및 `Physic.UI.PauseMenuFlow` 모두 `Success` (`EXIT CODE: 0`) 확인
