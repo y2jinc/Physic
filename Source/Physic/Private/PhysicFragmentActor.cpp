@@ -15,11 +15,10 @@ APhysicFragmentActor::APhysicFragmentActor()
 	PhysicsSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PhysicsSphere"));
 	PhysicsSphere->InitSphereRadius(11.0f);
 	PhysicsSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	// 2D 평면 구속 (Y축 이동 및 X/Z축 회전 잠금 -> XZ 평면 전용)
+	// 2D 평면 구속 (비시뮬레이션 커스텀 2D 적분 전용이므로 불필요한 static DOF constraint 조인트 경고를 방지)
 	PhysicsSphere->BodyInstance.bLockYTranslation = true;
 	PhysicsSphere->BodyInstance.bLockXRotation = true;
 	PhysicsSphere->BodyInstance.bLockZRotation = true;
-	PhysicsSphere->SetConstraintMode(EDOFMode::XZPlane);
 	RootComponent = PhysicsSphere;
 
 	FragmentSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("FragmentSprite"));

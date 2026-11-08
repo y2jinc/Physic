@@ -77,7 +77,7 @@ void APhysicPlayerController::EnsureSideViewOrthoCamera()
 
 		// 2D 직교 카메라에서 TAA 서브픽셀 지터링 및 3D 유클리드 거리 기반 반투명 정렬 역전(바닥 플리커링) 방지
 		ConsoleCommand(TEXT("r.AntiAliasingMethod 0"), false);
-		ConsoleCommand(TEXT("r.TranslucencySortPolicy 2"), false);
+		ConsoleCommand(TEXT("r.TranslucentSortPolicy 2"), false);
 	}
 
 	if (SideViewCamera)

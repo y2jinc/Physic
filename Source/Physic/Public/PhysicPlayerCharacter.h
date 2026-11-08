@@ -143,4 +143,15 @@ private:
 	float StunRemainingTime = 0.0f;
 	float DamageInvincibleTimer = 0.0f;
 	float HitStopRemainingTime = 0.0f;
+
+	// Auto-Demo 텔레메트리 및 자동 테스트 타이머
+	float AutoDemoTelemetryTimer = 0.0f;
+	float AutoTestMaxSeconds = 0.0f;
+	int32 AutoDemoLastLoggedWave = 1;
+	int32 AutoDemoUltCount = 0;
+	int32 AutoDemoDodgeCount = 0;
+	int32 AutoDemoPunchCount = 0;
+	int32 AutoDemoKickCount = 0;
+	bool bAutoDemoTestExitRequested = false;
+	bool bAutoDemoWasFeverActive = false;
 };

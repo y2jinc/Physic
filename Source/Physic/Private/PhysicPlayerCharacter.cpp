@@ -16,7 +16,10 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputCoreTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogPhysicAutoDemo, Log, All);
 
 APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -87,8 +90,14 @@ void APhysicPlayerCharacter::BeginPlay()
 	{
 		bAutoPlayDemoMode = true;
 	}
+	FParse::Value(FCommandLine::Get(), TEXT("AutoTestSeconds="), AutoTestMaxSeconds);
 
 	ResetCharacterForNewRound();
+
+	if (bAutoPlayDemoMode)
+	{
+		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] Mode ENABLED (AutoTestSeconds=%.1f)"), AutoTestMaxSeconds);
+	}
 }
 
 void APhysicPlayerCharacter::PossessedBy(AController* NewController)
@@ -183,6 +192,14 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 	StunRemainingTime = 0.0f;
 	DamageInvincibleTimer = 0.0f;
 	HitStopRemainingTime = 0.0f;
+	AutoDemoTelemetryTimer = 0.0f;
+	AutoDemoLastLoggedWave = 1;
+	AutoDemoUltCount = 0;
+	AutoDemoDodgeCount = 0;
+	AutoDemoPunchCount = 0;
+	AutoDemoKickCount = 0;
+	bAutoDemoTestExitRequested = false;
+	bAutoDemoWasFeverActive = false;
 	CustomTimeDilation = 1.0f;
 
 	if (AttributeSet)
@@ -399,6 +416,13 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 		FText::FromString(FString::Printf(TEXT("💥 GAS ULTIMATE SHOCKWAVE!! (%d개 물체 전방위 격파/반사!)"), BlastedCount)),
 		FLinearColor(1.0f, 0.92f, 0.20f, 1.0f),
 		1.5f);
+
+	if (bAutoPlayDemoMode)
+	{
+		++AutoDemoUltCount;
+		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] Event=UltimateFired Count=%d Blasted=%d Wave=%d Score=%d Combo=%d"),
+			AutoDemoUltCount, BlastedCount, GS->GetStageWaveNumber(), GS->GetCurrentScore(), GS->GetCurrentCombo());
+	}
 
 	SyncGameplayTagsWithState();
 }
@@ -679,14 +703,107 @@ void APhysicPlayerCharacter::UpdateAutoDemoAI(float DeltaTime)
 {
 	UWorld* World = GetWorld();
 	APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
-	if (!World || !GS || GS->IsGameOver() || IsStunned())
+	if (!World || !GS)
+	{
+		return;
+	}
+
+	// 1. Auto-Demo 진행 이벤트 및 주기적 텔레메트리 로깅 (자동화 검증용)
+	const int32 CurrentWave = GS->GetStageWaveNumber();
+	if (CurrentWave > AutoDemoLastLoggedWave)
+	{
+		AutoDemoLastLoggedWave = CurrentWave;
+		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] WaveAdvanced Wave=%d BossWave=%s Score=%d HP=%d/%d Combo=%d MaxCombo=%d Perk=\"%s\""),
+			CurrentWave,
+			GS->IsBossWave() ? TEXT("true") : TEXT("false"),
+			GS->GetCurrentScore(),
+			GS->GetPlayerHP(),
+			GS->GetMaxPlayerHP(),
+			GS->GetCurrentCombo(),
+			GS->GetMaxCombo(),
+			*GS->GetActivePerkSummary());
+	}
+
+	const bool bFeverNow = GS->IsFeverActive();
+	if (bFeverNow != bAutoDemoWasFeverActive)
+	{
+		bAutoDemoWasFeverActive = bFeverNow;
+		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] FeverState=%s Time=%.1fs Wave=%d Score=%d Combo=%d"),
+			bFeverNow ? TEXT("ACTIVE") : TEXT("ENDED"),
+			GS->GetElapsedSurvivalTime(),
+			CurrentWave,
+			GS->GetCurrentScore(),
+			GS->GetCurrentCombo());
+	}
+
+	AutoDemoTelemetryTimer += DeltaTime;
+	if (AutoDemoTelemetryTimer >= 5.0f)
+	{
+		AutoDemoTelemetryTimer -= 5.0f;
+		int32 ActiveNonReflected = 0;
+		for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
+		{
+			if (IsValid(*It) && (*It)->IsObjectActive() && !(*It)->IsReflectedProjectile())
+			{
+				++ActiveNonReflected;
+			}
+		}
+
+		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] Status Time=%.1fs Wave=%d HP=%d/%d Score=%d Combo=%d MaxCombo=%d Smashed=%d Chains=%d MaxChain=%d Fever=%.0f%% Speed=%.2fx Punch=%d Kick=%d Dodge=%d Ult=%d ActiveObjs=%d"),
+			GS->GetElapsedSurvivalTime(),
+			CurrentWave,
+			GS->GetPlayerHP(),
+			GS->GetMaxPlayerHP(),
+			GS->GetCurrentScore(),
+			GS->GetCurrentCombo(),
+			GS->GetMaxCombo(),
+			GS->GetTotalObjectsSmashed(),
+			GS->GetTotalChainHits(),
+			GS->GetMaxChainRecord(),
+			GS->GetFeverPercent() * 100.0f,
+			GS->GetScrollSpeedMultiplier(),
+			AutoDemoPunchCount,
+			AutoDemoKickCount,
+			AutoDemoDodgeCount,
+			AutoDemoUltCount,
+			ActiveNonReflected);
+	}
+
+	if (AutoTestMaxSeconds > 0.0f && !bAutoDemoTestExitRequested && GS->GetElapsedSurvivalTime() >= AutoTestMaxSeconds)
+	{
+		bAutoDemoTestExitRequested = true;
+		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] TEST_COMPLETE Time=%.1fs Wave=%d HP=%d/%d Score=%d HighScore=%d Combo=%d MaxCombo=%d Smashed=%d Chains=%d MaxChain=%d Punch=%d Kick=%d Dodge=%d Ult=%d GameOver=%s"),
+			GS->GetElapsedSurvivalTime(),
+			CurrentWave,
+			GS->GetPlayerHP(),
+			GS->GetMaxPlayerHP(),
+			GS->GetCurrentScore(),
+			GS->GetHighScore(),
+			GS->GetCurrentCombo(),
+			GS->GetMaxCombo(),
+			GS->GetTotalObjectsSmashed(),
+			GS->GetTotalChainHits(),
+			GS->GetMaxChainRecord(),
+			AutoDemoPunchCount,
+			AutoDemoKickCount,
+			AutoDemoDodgeCount,
+			AutoDemoUltCount,
+			GS->IsGameOver() ? TEXT("true") : TEXT("false"));
+
+		UKismetSystemLibrary::QuitGame(World, Cast<APlayerController>(GetController()), EQuitPreference::Quit, true);
+		return;
+	}
+
+	if (GS->IsGameOver() || IsStunned())
 	{
 		return;
 	}
 
 	const FVector PlayerLoc = GetActorLocation();
-	AFlyingObjectBase* ClosestObj = nullptr;
-	float ClosestDeltaX = TNumericLimits<float>::Max();
+	AFlyingObjectBase* ClosestHazard = nullptr;
+	float ClosestHazardDeltaX = TNumericLimits<float>::Max();
+	AFlyingObjectBase* ClosestTarget = nullptr;
+	float ClosestTargetDeltaX = TNumericLimits<float>::Max();
 	int32 ScreenObjectCount = 0;
 
 	for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
@@ -698,25 +815,104 @@ void APhysicPlayerCharacter::UpdateAutoDemoAI(float DeltaTime)
 		}
 
 		const float DeltaX = Obj->GetActorLocation().X - PlayerLoc.X;
-		if (DeltaX > -35.0f && DeltaX < 850.0f)
+		if (DeltaX > -20.0f && DeltaX < 1050.0f)
 		{
 			++ScreenObjectCount;
-			if (DeltaX < ClosestDeltaX)
+		}
+
+		if (Obj->GetEffectiveWeakness() == EObjectWeakness::HazardUnbreakable)
+		{
+			// 이미 캐릭터 정면을 안전하게 통과 중인 위험물(DeltaX <= -12)은 무시하여 후속 타겟 반응을 막지 않음
+			if (DeltaX > -12.0f && DeltaX < ClosestHazardDeltaX && DeltaX < 420.0f)
 			{
-				ClosestDeltaX = DeltaX;
-				ClosestObj = Obj;
+				ClosestHazardDeltaX = DeltaX;
+				ClosestHazard = Obj;
+			}
+		}
+		else
+		{
+			if (DeltaX > -25.0f && DeltaX < ClosestTargetDeltaX && DeltaX < 850.0f)
+			{
+				ClosestTargetDeltaX = DeltaX;
+				ClosestTarget = Obj;
 			}
 		}
 	}
 
-	// 화면에 물체가 3개 이상 몰려 있고 피버 게이지가 55% 이상(또는 피버 타임 중)이면 GAS 충격파 필살기 자동 시연!
-	if (ScreenObjectCount >= 3 && UltimateCooldownTimer <= 0.0f && (GS->IsFeverActive() || GS->GetFeverPercent() >= 0.55f))
+	// 2. 화면에 물체가 3개 이상 몰려 있고 피버 게이지가 42% 이상(또는 피버 타임 중)이면 GAS 충격파 필살기 자동 시연!
+	if (ScreenObjectCount >= 3 && UltimateCooldownTimer <= 0.0f && (GS->IsFeverActive() || GS->GetFeverPercent() >= 0.42f))
 	{
 		ActionUltimatePressed();
 		return;
 	}
 
-	if (!ClosestObj)
+	auto TryStrikeTargetInRange = [&](AFlyingObjectBase* Target, float TargetDeltaX)
+	{
+		if (!Target || TargetDeltaX < -20.0f || TargetDeltaX > 160.0f || AttackAnimTimer > 0.02f)
+		{
+			return;
+		}
+
+		const EObjectWeakness TargetWeakness = Target->GetEffectiveWeakness();
+		if (TargetWeakness == EObjectWeakness::PunchOnly || TargetWeakness == EObjectWeakness::BossArmored)
+		{
+			++AutoDemoPunchCount;
+			ActionPunchPressed();
+		}
+		else if (TargetWeakness == EObjectWeakness::KickOnly || TargetWeakness == EObjectWeakness::FreeHit)
+		{
+			++AutoDemoKickCount;
+			ActionKickPressed();
+		}
+	};
+
+	// 3. 위험물(HazardUnbreakable)이 우선 처리 대상일 때: 고도별 회피 수행 + 동일 고도 타겟 반격 허용
+	if (ClosestHazard && (!ClosestTarget || ClosestHazardDeltaX <= ClosestTargetDeltaX + 35.0f))
+	{
+		const EFlightLane HazardLane = ClosestHazard->GetCurrentFlightLane();
+		if (ClosestHazardDeltaX <= 360.0f)
+		{
+			if (HazardLane == EFlightLane::High)
+			{
+				if (!bWantsCrouch)
+				{
+					ActionCrouchPressed();
+				}
+			}
+			else if (HazardLane == EFlightLane::Low)
+			{
+				if (bWantsCrouch)
+				{
+					ActionCrouchReleased();
+				}
+				if (!bIsInAir && ClosestHazardDeltaX <= 260.0f)
+				{
+					ActionJumpPressed();
+				}
+			}
+			else // Mid Lane Hazard -> Just Dodge!
+			{
+				if (ClosestHazardDeltaX <= 155.0f && DodgeCooldownTimer <= 0.0f)
+				{
+					++AutoDemoDodgeCount;
+					ActionDodgePressed();
+					return;
+				}
+				else if (!bWantsCrouch && ClosestHazardDeltaX <= 230.0f)
+				{
+					ActionCrouchPressed();
+				}
+			}
+		}
+
+		if (ClosestTarget && ClosestTarget->GetCurrentFlightLane() == GetActiveAttackLane())
+		{
+			TryStrikeTargetInRange(ClosestTarget, ClosestTargetDeltaX);
+		}
+		return;
+	}
+
+	if (!ClosestTarget)
 	{
 		if (bWantsCrouch)
 		{
@@ -725,62 +921,22 @@ void APhysicPlayerCharacter::UpdateAutoDemoAI(float DeltaTime)
 		return;
 	}
 
-	const EFlightLane ObjLane = ClosestObj->GetCurrentFlightLane();
-	const EObjectWeakness EffWeakness = ClosestObj->GetEffectiveWeakness();
-
-	// 1. 파괴 불가 위험물(HazardUnbreakable) 접근 시: 고도별 점프/숙이기/저스트 회피(Dodge) 자동 수행
-	if (EffWeakness == EObjectWeakness::HazardUnbreakable)
+	// 4. 타격 가능 오브젝트(주먹/발/복합장갑/피버) 접근 시: 상·중·하 자세 정렬
+	const EFlightLane TargetLane = ClosestTarget->GetCurrentFlightLane();
+	if (ClosestTargetDeltaX <= 340.0f)
 	{
-		if (ClosestDeltaX <= 380.0f)
-		{
-			if (ObjLane == EFlightLane::High)
-			{
-				if (!bWantsCrouch)
-				{
-					ActionCrouchPressed();
-				}
-			}
-			else if (ObjLane == EFlightLane::Low)
-			{
-				if (bWantsCrouch)
-				{
-					ActionCrouchReleased();
-				}
-				if (!bIsInAir && ClosestDeltaX <= 260.0f)
-				{
-					ActionJumpPressed();
-				}
-			}
-			else // Mid Lane Hazard -> Just Dodge!
-			{
-				if (ClosestDeltaX <= 150.0f && DodgeCooldownTimer <= 0.0f)
-				{
-					ActionDodgePressed();
-				}
-				else if (!bWantsCrouch && ClosestDeltaX <= 220.0f)
-				{
-					ActionCrouchPressed();
-				}
-			}
-		}
-		return;
-	}
-
-	// 2. 타격 가능 오브젝트(주먹/발/복합장갑/피버) 접근 시: 상·중·하 자세 정렬
-	if (ClosestDeltaX <= 340.0f)
-	{
-		if (ObjLane == EFlightLane::High)
+		if (TargetLane == EFlightLane::High)
 		{
 			if (bWantsCrouch)
 			{
 				ActionCrouchReleased();
 			}
-			if (!bIsInAir && ClosestDeltaX <= 285.0f && ClosestDeltaX >= 95.0f)
+			if (!bIsInAir && ClosestTargetDeltaX <= 285.0f && ClosestTargetDeltaX >= 95.0f)
 			{
 				ActionJumpPressed();
 			}
 		}
-		else if (ObjLane == EFlightLane::Low)
+		else if (TargetLane == EFlightLane::Low)
 		{
 			if (!bIsInAir && !bWantsCrouch)
 			{
@@ -796,18 +952,8 @@ void APhysicPlayerCharacter::UpdateAutoDemoAI(float DeltaTime)
 		}
 	}
 
-	// 3. PERFECT 스윗스팟(DeltaX 65 ~ 145 UU) 진입 시 약점 맞춤형 GAS 공격 어빌리티 발동!
-	if (ClosestDeltaX >= 55.0f && ClosestDeltaX <= 155.0f && AttackAnimTimer <= 0.02f)
-	{
-		if (EffWeakness == EObjectWeakness::PunchOnly || EffWeakness == EObjectWeakness::BossArmored)
-		{
-			ActionPunchPressed();
-		}
-		else if (EffWeakness == EObjectWeakness::KickOnly || EffWeakness == EObjectWeakness::FreeHit)
-		{
-			ActionKickPressed();
-		}
-	}
+	// 5. PERFECT 스윗스팟(DeltaX 55 ~ 160 UU) 진입 시 약점 맞춤형 GAS 공격 어빌리티 발동!
+	TryStrikeTargetInRange(ClosestTarget, ClosestTargetDeltaX);
 }
 
 void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)

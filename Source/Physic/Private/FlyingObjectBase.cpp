@@ -20,11 +20,10 @@ AFlyingObjectBase::AFlyingObjectBase()
 	CollisionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CollisionSphere"));
 	CollisionSphere->InitSphereRadius(42.0f);
 	CollisionSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	// 2D 평면 구속 (Y축 이동 및 X/Z축 회전 잠금 -> XZ 평면 전용)
+	// 2D 평면 구속 (비시뮬레이션 커스텀 2D 적분 전용이므로 불필요한 static DOF constraint 조인트 경고를 방지)
 	CollisionSphere->BodyInstance.bLockYTranslation = true;
 	CollisionSphere->BodyInstance.bLockXRotation = true;
 	CollisionSphere->BodyInstance.bLockZRotation = true;
-	CollisionSphere->SetConstraintMode(EDOFMode::XZPlane);
 	RootComponent = CollisionSphere;
 
 	AuraSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("AuraSprite"));
@@ -80,12 +79,18 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	}
 	else if (TrajectoryType == EFlyingTrajectory::Parabolic)
 	{
-		const float TravelDistX = PhysicConstants::SpawnerStartX - PhysicConstants::PlayerRunnerX;
-		const float FlightTime = TravelDistX / EffectiveSpeed;
-		GravityAccelZ = -1150.0f;
-		StartZ = FMath::Min(TargetLaneZ + 120.0f, PhysicConstants::GetLaneHeightZ(EFlightLane::High) + 60.0f);
-		const float DeltaZ = TargetLaneZ - StartZ;
-		const float InitialVZ = (DeltaZ - 0.5f * GravityAccelZ * FlightTime * FlightTime) / FMath::Max(0.25f, FlightTime);
+		// 비행 속도와 무관하게 포물선 최고점이 항상 카메라 가시권(HUD 아래)에 머무르며 목표 레인에 정확히 안착하도록 중력/초속도 계산
+		const float TravelDistX = FMath::Max(450.0f, PhysicConstants::SpawnerStartX - (PhysicConstants::PlayerRunnerX + 90.0f));
+		const float FlightTime = FMath::Max(0.45f, TravelDistX / EffectiveSpeed);
+		StartZ = FMath::Min(TargetLaneZ + 60.0f, PhysicConstants::GetLaneHeightZ(EFlightLane::High) + 20.0f);
+		const float PeakZ = FMath::Min(475.0f, FMath::Max(StartZ, TargetLaneZ) + 150.0f);
+		const float RiseFromStart = FMath::Max(25.0f, PeakZ - StartZ);
+		const float DropToTarget = FMath::Max(25.0f, PeakZ - TargetLaneZ);
+		const float SqrtRise = FMath::Sqrt(RiseFromStart);
+		const float SqrtDrop = FMath::Sqrt(DropToTarget);
+
+		GravityAccelZ = -(2.0f * FMath::Square(SqrtRise + SqrtDrop)) / FMath::Square(FlightTime);
+		const float InitialVZ = (2.0f * SqrtRise * (SqrtRise + SqrtDrop)) / FlightTime;
 
 		Velocity2D = FVector(-EffectiveSpeed, 0.0f, InitialVZ);
 		AngularSpeedDeg = 210.0f;

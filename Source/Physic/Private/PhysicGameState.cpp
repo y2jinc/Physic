@@ -9,12 +9,15 @@
 
 APhysicGameState::APhysicGameState()
 {
-	ResetStateForNewGame();
+	if (!HasAnyFlags(RF_ClassDefaultObject))
+	{
+		ResetStateForNewGame();
+	}
 }
 
 void APhysicGameState::LoadCareerSaveData()
 {
-	if (bCareerDataLoaded)
+	if (bCareerDataLoaded || HasAnyFlags(RF_ClassDefaultObject) || !GetWorld())
 	{
 		return;
 	}
@@ -68,11 +71,14 @@ void APhysicGameState::ResetStateForNewGame()
 	FeverGainBonusMultiplier = 1.0f;
 	ChainScoreBonusMultiplier = 1.0f;
 
-	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	if (GetWorld() && !HasAnyFlags(RF_ClassDefaultObject))
 	{
-		if (UPhysicAttributeSet* AttrSet = PlayerChar->GetPhysicAttributeSet())
+		if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 		{
-			AttrSet->ResetAttributes(static_cast<float>(MaxPlayerHP), 100.0f);
+			if (UPhysicAttributeSet* AttrSet = PlayerChar->GetPhysicAttributeSet())
+			{
+				AttrSet->ResetAttributes(static_cast<float>(MaxPlayerHP), 100.0f);
+			}
 		}
 	}
 

@@ -2,6 +2,19 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-11-08]
+
+### Fixed
+- **패키징 런타임 Ensure 지연·경고 제거 및 포물선 물리/Auto-Demo AI 안정화 (`Config/DefaultGame.ini`, `Config/DefaultEngine.ini`, `PhysicPlayerController.cpp`, `FlyingObjectBase.cpp`, `PhysicFragmentActor.cpp`, `PhysicGameState.cpp`, `PhysicPlayerCharacter.*`, `PlayDemoShowcase.bat`, `PlayStandaloneGame.bat`)**:
+  - **초기화 Ensure 지연(`8.77s`) 및 에셋 스캔 경고 제거**: `Config/DefaultGame.ini`의 `GameFeatureData` 규칙을 `bIsEditorOnly=True`로 수정해 패키징 런타임에서 에디터 전용 클래스 스캔 Ensure 오류를 제거하고 엔진 초기화 시간을 `13.93초 -> 3.36초`로 단축, `+GameplayCueNotifyPaths="/Game/GameplayCues"` 설정 추가로 GAS 전체 경로 스캔 경고 제거
+  - **렌더러/물리/CDO 경고 전면 소거**: `DefaultEngine.ini` 및 `PhysicPlayerController.cpp`의 반투명 정렬 CVar 오타(`r.TranslucencySortPolicy` → `r.TranslucentSortPolicy`, deprecated `r.DefaultFeature.AntiAliasing` 제거)를 수정하고, `FlyingObjectBase` / `PhysicFragmentActor` 비시뮬레이션 구체 컴포넌트의 불필요한 `SetConstraintMode` 호출(`110건`의 static constraint 경고)과 `APhysicGameState` CDO 생성자 내 월드 조회(`No world was found`) 경고를 제거하여 `Physic.log` 경고·에러 **0건** 달성
+  - **포물선(`EFlyingTrajectory::Parabolic`) 고도 보정**: 완화된 비행 속도(`520 UU/s`)에서도 궤적 최고점이 카메라 상단(`Z=1339`)으로 벗어나지 않고 목표 레인 안쪽(`PeakZ <= 475 UU`)으로 깔끔하게 떨어지도록 속도 독립적 중력/초속도 공식으로 개선
+  - **`-AutoDemo` AI 및 실행 배치 스크립트 개선**: 피버 필살기 발동 임계값을 `55% -> 42%`로 하향 조정하고, 이미 통과한 위험물이 후속 타겟 공격을 가로막지 않도록 위험물·타겟 스캔을 분리했으며, `LogPhysicAutoDemo` 주기 텔레메트리 및 자동 테스트용 `-AutoTestSeconds=<N>` 정상 종료 옵션을 추가하고 `PlayDemoShowcase.bat` / `PlayStandaloneGame.bat`가 패키징된 `Dist\Windows\Physic.exe`를 우선 실행하도록 갱신
+
+### Verified
+- **`Dist\Windows\Physic.exe -AutoDemo -AutoTestSeconds=58` 자동 플레이 통합 검증 통과 (`ExitCode=0`)**:
+  - Wave 1(워밍업) → Wave 2(`PERK Lv.1 [사거리 +12%]`) → Wave 3(`BOSS WAVE`, `PERK Lv.2 [피버 +20%]`)까지 58초 연속 자동 플레이를 **무피격(HP 8/8)**, **77 콤보**, **69,933점**, **47 볼링 연쇄 격파**, **피버 발동 3회**, **충격파 필살기 4회**, **런타임 Warning/Error/Ensure 0건**으로 검증 완료
+
 ## [2026-11-07]
 
 ### Changed
