@@ -222,7 +222,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	PauseSummaryText = CreateStyledText(
 		PauseVBox,
 		TEXT("PauseSummaryText"),
-		FText::FromString(TEXT("WAVE 1 | SCORE: 0 | HP: 8 / 8")),
+		FText::FromString(TEXT("WAVE 1 | SCORE: 0 | HP: 6 / 6")),
 		14,
 		FLinearColor(0.86f, 0.91f, 0.98f, 1.0f));
 	if (PauseSummaryText)

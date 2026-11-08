@@ -140,13 +140,13 @@ private:
 	int32 TotalObjectsSmashed = 0;
 	bool bCareerDataLoaded = false;
 
-	int32 PlayerHP = 8;
-	int32 MaxPlayerHP = 8;
+	int32 PlayerHP = 6;
+	int32 MaxPlayerHP = 6;
 
 	float FeverGauge = 0.0f;
 	bool bIsFeverActive = false;
 	float FeverRemainingTime = 0.0f;
-	float FeverTotalDuration = 8.5f;
+	float FeverTotalDuration = 7.0f;
 
 	float ScrollSpeedMultiplier = 1.0f;
 	int32 StageWaveNumber = 1;

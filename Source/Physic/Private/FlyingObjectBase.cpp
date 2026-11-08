@@ -256,8 +256,8 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		}
 		if (PlayerChar)
 		{
-			PlayerChar->GrantDamageInvincibility(1.0f);
-			PlayerChar->ApplyStunState(0.18f);
+			PlayerChar->GrantDamageInvincibility(0.75f);
+			PlayerChar->ApplyStunState(0.24f);
 			PlayerChar->TriggerHitFeedback(0.07f, 1.4f);
 		}
 		ReturnToSpawnerPool();
@@ -304,11 +304,11 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 				}
 			}
 
-			// 우측으로 넉넉히 밀려나며 속도도 감속되어 후속 발차기[K]를 여유 있게 입력할 수 있도록 전환!
+			// 우측으로 밀려나며 후속 발차기[K]를 입력할 수 있도록 전환
 			FVector KnockbackLoc = GetActorLocation();
-			KnockbackLoc.X += 310.0f;
+			KnockbackLoc.X += 265.0f;
 			SetActorLocation(KnockbackLoc);
-			Velocity2D.X *= 0.72f;
+			Velocity2D.X *= 0.82f;
 			WeaknessType = EObjectWeakness::KickOnly;
 			bArmorBrokenCore = true;
 			BaseScore += 250;
@@ -328,7 +328,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.16f);
+				PlayerChar->ApplyStunState(0.20f);
 				PlayerChar->TriggerHitFeedback(0.04f, 0.7f);
 			}
 			return true;
@@ -427,7 +427,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.16f);
+				PlayerChar->ApplyStunState(0.20f);
 				PlayerChar->TriggerHitFeedback(0.04f, 0.65f);
 			}
 			bDeflectedByMismatch = true;
@@ -474,7 +474,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.20f);
+				PlayerChar->ApplyStunState(0.24f);
 				PlayerChar->TriggerHitFeedback(0.05f, 0.8f);
 			}
 			if (UFragmentPoolSubsystem* FragPool = World ? World->GetSubsystem<UFragmentPoolSubsystem>() : nullptr)
@@ -729,8 +729,8 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 			: FText::FromString(TEXT("날아오는 물체에 부딪힘!"));
 		GS->ApplyPlayerDamage(1, Reason);
 	}
-	PlayerChar->GrantDamageInvincibility(1.0f);
-	PlayerChar->ApplyStunState(0.18f);
+	PlayerChar->GrantDamageInvincibility(0.75f);
+	PlayerChar->ApplyStunState(0.22f);
 	PlayerChar->TriggerHitFeedback(0.06f, 1.25f);
 	ReturnToSpawnerPool();
 }

@@ -98,14 +98,14 @@ void APhysicGameState::TickGameState(float DeltaTime)
 	}
 
 	ElapsedSurvivalTime += DeltaTime;
-	const int32 ComputedWave = 1 + FMath::FloorToInt(ElapsedSurvivalTime / 24.0f);
+	const int32 ComputedWave = 1 + FMath::FloorToInt(ElapsedSurvivalTime / 20.0f);
 	if (ComputedWave > StageWaveNumber)
 	{
 		StageWaveNumber = ComputedWave;
 		HandleWaveAdvanced(StageWaveNumber);
 	}
-	// 완만하고 쾌적한 난이도 상승 곡선 (최대 배속 1.45배로 제한하여 후반부에도 보고 반응할 수 있도록 밸런싱)
-	ScrollSpeedMultiplier = FMath::Clamp(1.0f + (ElapsedSurvivalTime * 0.0045f), 1.0f, 1.45f);
+	// 적정 템포의 아케이드 속도 상승 곡선 (최대 배속 1.85배로 점진적 긴장감 부여)
+	ScrollSpeedMultiplier = FMath::Clamp(1.0f + (ElapsedSurvivalTime * 0.008f), 1.0f, 1.85f);
 
 	if (FeedbackDisplayTimer > 0.0f)
 	{
@@ -177,7 +177,7 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 		SaveCareerData();
 	}
 
-	AddFeverGauge((Judgement == EHitJudgement::Perfect) ? 18.0f : 13.0f);
+	AddFeverGauge((Judgement == EHitJudgement::Perfect) ? 10.0f : 6.5f);
 
 	const FString ActionName = bLaunchedKick
 		? TEXT("🦵 발차기 반사 사출!")
@@ -214,7 +214,7 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 		SaveCareerData();
 	}
 
-	AddFeverGauge(20.0f);
+	AddFeverGauge(9.0f);
 
 	ShowFeedbackBanner(
 		FText::FromString(FString::Printf(TEXT("🔥 %d CHAIN 연쇄 폭파!! (+%d)"), ChainIndex, ChainBonus)),
@@ -237,7 +237,7 @@ void APhysicGameState::RegisterJustDodge()
 	CurrentScore += DodgeBonus;
 	HighScore = FMath::Max(HighScore, CurrentScore);
 
-	AddFeverGauge(24.0f);
+	AddFeverGauge(15.0f);
 
 	ShowFeedbackBanner(
 		FText::FromString(FString::Printf(TEXT("⚡ JUST DODGE! 아슬아슬 회피 (+%d)"), DodgeBonus)),
@@ -444,10 +444,10 @@ void APhysicGameState::HandleWaveAdvanced(int32 NewWave)
 	}
 	else if (PerkIndex == 1)
 	{
-		// 보스 웨이브 돌입 + 기공 공명: 피버 게이지 충전량 +20% 증가
-		FeverGainBonusMultiplier = FMath::Min(1.80f, FeverGainBonusMultiplier + 0.20f);
+		// 보스 웨이브 돌입 + 기공 공명: 피버 게이지 충전량 +15% 증가
+		FeverGainBonusMultiplier = FMath::Min(1.60f, FeverGainBonusMultiplier + 0.15f);
 		ShowFeedbackBanner(
-			FText::FromString(FString::Printf(TEXT("🚨 BOSS WAVE %d 돌입! [특성 각성: 기공 공명] 피버 충전 +20%% & 중장갑 보스 집중 공세!"), NewWave)),
+			FText::FromString(FString::Printf(TEXT("🚨 BOSS WAVE %d 돌입! [특성 각성: 기공 공명] 피버 충전 +15%% & 중장갑 보스 집중 공세!"), NewWave)),
 			FLinearColor(1.0f, 0.45f, 0.18f, 1.0f),
 			2.8f);
 		CueLabel = TEXT("BOSS WAVE! KI RESONANCE!");
