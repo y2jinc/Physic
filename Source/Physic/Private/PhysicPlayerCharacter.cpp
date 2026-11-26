@@ -205,7 +205,7 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 	if (AttributeSet)
 	{
 		const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
-		const float MaxHP = GS ? static_cast<float>(GS->GetMaxPlayerHP()) : 5.0f;
+		const float MaxHP = GS ? static_cast<float>(GS->GetMaxPlayerHP()) : 6.0f;
 		AttributeSet->ResetAttributes(MaxHP, 100.0f);
 	}
 
@@ -320,8 +320,8 @@ void APhysicPlayerCharacter::ExecuteCrouchAbilityInternal()
 void APhysicPlayerCharacter::ExecuteDodgeAbilityInternal()
 {
 	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Dodge);
-	DodgeRemainingTime = 0.34f;
-	DodgeCooldownTimer = 0.60f;
+	DodgeRemainingTime = 0.40f;
+	DodgeCooldownTimer = 0.50f;
 	CurrentStance = ECharacterStance::Dodging;
 	SyncGameplayTagsWithState();
 	UpdateCharacterFlipbookVisuals();
@@ -373,10 +373,10 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 	}
 
 	const float CurrentFeverPct = GS->GetFeverPercent() * 100.0f;
-	if (!GS->IsFeverActive() && CurrentFeverPct < 60.0f)
+	if (!GS->IsFeverActive() && CurrentFeverPct < 50.0f)
 	{
 		GS->ShowFeedbackBanner(
-			FText::FromString(TEXT("⚡ 충격파 필살기[Q/L]는 피버 게이지 60% 이상일 때 발동 가능합니다!")),
+			FText::FromString(TEXT("⚡ 충격파 필살기[Q/L]는 피버 게이지 50% 이상일 때 발동 가능합니다!")),
 			FLinearColor(1.0f, 0.55f, 0.25f, 1.0f),
 			1.2f);
 		return;
@@ -384,10 +384,10 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 
 	if (!GS->IsFeverActive())
 	{
-		GS->AddFeverGauge(-60.0f);
+		GS->AddFeverGauge(-50.0f);
 	}
 
-	UltimateCooldownTimer = 4.5f;
+	UltimateCooldownTimer = 3.2f;
 	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::UltimateShockwave);
 	TriggerHitFeedback(0.08f, 1.75f);
 
@@ -526,9 +526,9 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 	const float TargetLaneCenterZ = PhysicConstants::GetLaneHeightZ(PlayerAttackLane);
 	const APhysicGameState* GS = World->GetGameState<APhysicGameState>();
 	const float ReachMult = GS ? GS->GetStrikeReachMultiplier() : 1.0f;
-	const float MaxForwardReachX = 275.0f * ReachMult;
-	const float PerfectWindowX = 56.0f * ReachMult;
-	const float GreatWindowX = 115.0f * ReachMult;
+	const float MaxForwardReachX = 300.0f * ReachMult;
+	const float PerfectWindowX = 66.0f * ReachMult;
+	const float GreatWindowX = 132.0f * ReachMult;
 
 	AFlyingObjectBase* BestTarget = nullptr;
 	float BestDistX = TNumericLimits<float>::Max();
@@ -544,16 +544,16 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 		const FVector ObjLoc = Obj->GetActorLocation();
 		const float DeltaX = ObjLoc.X - PlayerLoc.X;
 
-		// 전방 타격 판정 구간: 캐릭터 뒤쪽(-80cm) ~ 전방(+275cm * 달인의 안목 특성 배율)
-		if (DeltaX < -80.0f || DeltaX > MaxForwardReachX)
+		// 전방 타격 판정 구간: 캐릭터 뒤쪽(-95cm) ~ 전방(+300cm * 달인의 안목 특성 배율)
+		if (DeltaX < -95.0f || DeltaX > MaxForwardReachX)
 		{
 			continue;
 		}
 
-		// 정밀한 상·중·하 자세 일치 검사 (하단 레인은 숙이기[S], 상단 레인은 점프[W/Space]로 정확히 대응)
+		// 상·중·하 자세 일치 검사 (포물선·바운스 궤적에도 공정하게 맞도록 수직 허용 105cm)
 		const EFlightLane ObjLane = Obj->GetCurrentFlightLane();
 		const float VerticalDiff = FMath::Abs(ObjLoc.Z - TargetLaneCenterZ);
-		const bool bLaneMatches = (ObjLane == PlayerAttackLane) || (VerticalDiff <= 85.0f);
+		const bool bLaneMatches = (ObjLane == PlayerAttackLane) || (VerticalDiff <= 105.0f);
 
 		if (!bLaneMatches)
 		{
@@ -837,8 +837,8 @@ void APhysicPlayerCharacter::UpdateAutoDemoAI(float DeltaTime)
 		}
 	}
 
-	// 2. 화면에 물체가 4개 이상 몰려 있고 피버 게이지가 62% 이상(또는 피버 타임 중)이면 GAS 충격파 필살기 자동 시연!
-	if (ScreenObjectCount >= 4 && UltimateCooldownTimer <= 0.0f && (GS->IsFeverActive() || GS->GetFeverPercent() >= 0.62f))
+	// 2. 화면에 물체가 3개 이상 몰려 있고 피버 게이지가 55% 이상(또는 피버 타임 중)이면 GAS 충격파 필살기 자동 시연!
+	if (ScreenObjectCount >= 3 && UltimateCooldownTimer <= 0.0f && (GS->IsFeverActive() || GS->GetFeverPercent() >= 0.55f))
 	{
 		ActionUltimatePressed();
 		return;
@@ -983,7 +983,7 @@ void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
 
 	// 웨이브 진행도에 따라 화면 왼쪽(-560)에서 전방(-360)까지 여유 있게 전진하며 우측 시야 거리 확보
 	const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
-	const float WaveProgress = GS ? (FMath::Fmod(GS->GetElapsedSurvivalTime(), 18.0f) / 18.0f) : 0.0f;
+	const float WaveProgress = GS ? (FMath::Fmod(GS->GetElapsedSurvivalTime(), 20.0f) / 20.0f) : 0.0f;
 	const float BaseForwardX = FMath::Lerp(-560.0f, -360.0f, WaveProgress);
 	const float ActionOffsetX = IsDodgingInvincible() ? -110.0f : (bIsAttacking ? 28.0f : 0.0f);
 	const float TargetX = BaseForwardX + ActionOffsetX;

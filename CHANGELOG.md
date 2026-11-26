@@ -5,6 +5,15 @@
 ## [2026-11-26]
 
 ### Changed
+- **초반 완화·후반 가속 점진적 난이도 곡선(Progressive Difficulty Curve) 재조정 (`PhysicGameState.*`, `ObjectWaveSpawner.cpp`, `PhysicPlayerCharacter.cpp`, `FlyingObjectBase.cpp`, `PhysicAttributeSet.cpp`, `PhysicHUDWidget.cpp`, `PhysicAutomationTests.cpp`)**:
+  - **웨이브별 점진적 속도·패턴 상승 (`ObjectWaveSpawner.cpp`, `PhysicGameState.cpp`)**:
+    - `Wave 1 (0~20초)`: 쾌적한 워밍업 — 기본 속도 `600 UU/s`, 첫 스폰 `1.0초`, 여유 있는 간격(`0.78~0.95초`), 가시 기뢰 및 복합 장갑 미등장으로 주먹·발차기 리듬에 편하게 적응
+    - `Wave 2 (20~40초)`: 중반 전환 — `BaseSpeed`가 웨이브당 `+45 UU/s`씩 상승(`645 UU/s` + 글로벌 배속), 상·중·하 자세 전환과 예고된 가시 기뢰 본격 등장
+    - `Wave 3+ (40초+)`: 본격 가속 — 중장갑 보스 코어(`0.84x` 속도, 1타 넉백 `+260 UU`) 및 포물선/바운스 궤적 해금, 상한 `1000 UU/s` × 최대 글로벌 배속 `2.05배`(최소 스폰 간격 `0.24초`)까지 점진적으로 강해지는 아케이드 곡선 완성
+  - **공정한 전투 판정·생존력·피버 밸런스**:
+    - 최대 체력 `6 HP`, 피격 무적 `0.75초`, 약점 불일치 경직 `0.22~0.25초`, 회피 무적/쿨다운 `0.40s / 0.50s`, 전방 사거리 `300 UU` / `PERFECT 66 UU` / 수직 허용 `105 UU`로 인간 플레이어 반응에 맞게 정밀 조정
+    - 피버 충전 `PERFECT 8.5% / GREAT 5.5% / 연쇄 6.5% / 저스트 회피 13%`, 지속 시간 `6.5초`, 필살기 소모 `50% / 쿨다운 3.2초`로 조정하되 **필살기 자가 재충전 차단(`bGrantFever=false`)은 그대로 유지**
+
 - **아케이드 난이도 상향 및 필살기 무한 충전 루프 제거 (`PhysicGameState.*`, `ObjectWaveSpawner.cpp`, `PhysicPlayerCharacter.cpp`, `FlyingObjectBase.cpp`, `PhysicAttributeSet.cpp`, `PhysicHUDWidget.cpp`, `PhysicAutomationTests.cpp`)**:
   - **필살기(`Q`/`L`) 자가 재충전 루프 차단 및 소모·쿨다운 강화**: `TriggerUltimateBlast`가 `RegisterSuccessfulHit(..., bGrantFever = false)`를 전달해 광역 격파로 피버 게이지가 즉시 되돌아오던 문제를 해결하고, 필살기 소모량 `50% -> 60%`, 쿨다운 `1.8초 -> 4.5초`로 상향
   - **피버 게이지 충전량 및 지속 시간 하향**: 단일 적중 `PERFECT 10% -> 6.5%`, `GREAT/GOOD 6.5% -> 4.0%`, 연쇄 폭파당 `9.0% -> 4.5%`, 저스트 회피 `15.0% -> 10.0%`, 지속 시간 `7.0초 -> 6.0초`, 기공 공명 특성 보너스 `+15%(상한 1.60x) -> +10%(상한 1.40x)`로 조정
