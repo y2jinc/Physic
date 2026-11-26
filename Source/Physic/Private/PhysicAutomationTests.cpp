@@ -102,10 +102,10 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	Test->TestFalse(TEXT("World unpauses cleanly on Restart"), PC->IsPaused());
 	Test->TestEqual(TEXT("Score resets to 0 on Restart"), GS->GetCurrentScore(), 0);
 	Test->TestEqual(TEXT("Wave resets to 1 on Restart"), GS->GetStageWaveNumber(), 1);
-	Test->TestEqual(TEXT("Player HP resets to balanced 6"), GS->GetPlayerHP(), 6);
-	Test->TestEqual(TEXT("Player Max HP is balanced 6"), GS->GetMaxPlayerHP(), 6);
+	Test->TestEqual(TEXT("Player HP resets to balanced 5"), GS->GetPlayerHP(), 5);
+	Test->TestEqual(TEXT("Player Max HP is balanced 5"), GS->GetMaxPlayerHP(), 5);
 
-	// 6. 적정 난이도 밸런스 검증: 1타 PERFECT(+10%) + 3연쇄(+27%) = 37% 피버 (1타로 즉시 피버 100% 진입 불가)
+	// 6. 아케이드 난이도 밸런스 검증: 1타 PERFECT(+6.5%) + 3연쇄(+13.5%) = 20% 피버 & 필살기(bGrantFever=false) 자가 충전 방지
 	Test->TestEqual(TEXT("Initial Fever gauge is 0%"), GS->GetFeverPercent(), 0.0f);
 	Test->TestFalse(TEXT("Initial Fever is not active"), GS->IsFeverActive());
 	GS->RegisterSuccessfulHit(100, EHitJudgement::Perfect, EAttackType::Kick, true);
@@ -113,7 +113,11 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	GS->RegisterChainDestruction(2, 100);
 	GS->RegisterChainDestruction(3, 100);
 	Test->TestFalse(TEXT("Fever does not instantly pop on single 3-chain kick"), GS->IsFeverActive());
-	Test->TestTrue(TEXT("Fever gauge fills moderately (~37%)"), GS->GetFeverPercent() >= 0.35f && GS->GetFeverPercent() <= 0.40f);
+	Test->TestTrue(TEXT("Fever gauge fills steadily (~20%)"), GS->GetFeverPercent() >= 0.18f && GS->GetFeverPercent() <= 0.23f);
+
+	const float FeverBeforeUltHit = GS->GetFeverPercent();
+	GS->RegisterSuccessfulHit(200, EHitJudgement::Perfect, EAttackType::Punch, false, false);
+	Test->TestEqual(TEXT("Ultimate blast does not self-refill Fever gauge"), GS->GetFeverPercent(), FeverBeforeUltHit);
 
 	return true;
 }

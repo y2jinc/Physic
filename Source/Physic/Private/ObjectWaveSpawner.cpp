@@ -76,7 +76,7 @@ void AObjectWaveSpawner::ResetAndStartWaves()
 	PendingWaveQueue.Reset();
 	DataTableRowIndex = 0;
 	GeneratedPatternCounter = 0;
-	NextSpawnTimer = 0.95f;
+	NextSpawnTimer = 0.70f;
 
 	RefillProceduralWaveQueue(1);
 }
@@ -161,9 +161,9 @@ void AObjectWaveSpawner::SpawnFromNextWaveRow()
 		Obj->ActivateFlyingObject(RowToSpawn, GlobalMultiplier, this);
 	}
 
-	// 속도 및 글로벌 배속에 맞춘 스폰 간격 (최소 0.30초 보장)
-	const float SpeedAdjustedInterval = RowToSpawn.SpawnDelay / FMath::Max(0.88f, FMath::Sqrt(GlobalMultiplier));
-	NextSpawnTimer = FMath::Max(0.30f, SpeedAdjustedInterval);
+	// 속도 및 글로벌 배속에 맞춘 스폰 간격 (최소 0.22초 보장)
+	const float SpeedAdjustedInterval = RowToSpawn.SpawnDelay / FMath::Max(0.95f, FMath::Sqrt(GlobalMultiplier));
+	NextSpawnTimer = FMath::Max(0.22f, SpeedAdjustedInterval);
 }
 
 void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
@@ -191,78 +191,77 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 		PendingWaveQueue.Add(Row);
 	};
 
-	// 적정 템포의 비행 속도 (Wave 1: 650 UU/s -> 웨이브당 +28 UU/s, 상한 900 UU/s)
-	const float BaseSpeed = 650.0f + FMath::Min(250.0f, (CurrentWaveLevel - 1) * 28.0f);
+	// 긴장감 있는 아케이드 비행 속도 (Wave 1: 760 UU/s -> 웨이브당 +38 UU/s, 상한 1080 UU/s)
+	const float BaseSpeed = 760.0f + FMath::Min(320.0f, (CurrentWaveLevel - 1) * 38.0f);
 
-	// [Wave 1] 입문 워밍업 구간: 주먹[J] / 발차기[K] 볼링 연쇄의 경쾌한 리듬감 학습
+	// [Wave 1] 본격 아케이드 오프닝: 상·중·하 자세 전환, 발차기 볼링 연쇄, 가시 기뢰 회피까지 빠르게 전개
 	if (CurrentWaveLevel <= 1)
 	{
 		const int32 IntroPattern = GeneratedPatternCounter % 3;
 		if (IntroPattern == 1)
 		{
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.78f);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.72f);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.95f, 0.40f, EFlyingTrajectory::Linear, 130, 10);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.40f);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::FreeHit, BaseSpeed * 0.98f, 0.95f, EFlyingTrajectory::Linear, 150, 12);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.62f);
+			AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.60f);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.34f, EFlyingTrajectory::Linear, 130, 10);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.34f);
+			AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.72f, EFlyingTrajectory::Linear, 150, 12);
 		}
 		else if (IntroPattern == 2)
 		{
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.95f, 0.38f, EFlyingTrajectory::Linear, 140, 10);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.38f);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.85f);
-			AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed * 0.95f, 0.85f, EFlyingTrajectory::Linear, 120, 9);
-			AddWaveItem(EFlightLane::Low, EObjectWeakness::FreeHit, BaseSpeed * 0.95f, 0.95f, EFlyingTrajectory::Linear, 150, 12);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.32f, EFlyingTrajectory::Linear, 140, 10);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.34f);
+			AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed, 0.64f, EFlyingTrajectory::Linear, 120, 9);
+			AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.62f, EFlyingTrajectory::Linear, 120, 9);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.72f, EFlyingTrajectory::Linear, 180, 12);
 		}
 		else
 		{
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::FreeHit, BaseSpeed * 0.98f, 0.70f, EFlyingTrajectory::Linear, 150, 10);
-			AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed * 0.95f, 0.40f, EFlyingTrajectory::Linear, 130, 10);
-			AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.40f);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.92f);
+			AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.68f);
+			AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.34f, EFlyingTrajectory::Linear, 130, 10);
+			AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.34f);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.68f);
 		}
 		return;
 	}
 
-	// [Wave 2] 상·중·하 자세 전환 + 회피 장애물(Hazard) 본격 등장
+	// [Wave 2] 상·중·하 고속 전환 + 가시 기뢰 + 포물선/바운스 + 2단 복합 장갑 첫 등장
 	if (CurrentWaveLevel == 2)
 	{
 		const int32 Wave2Pattern = GeneratedPatternCounter % 3;
 		if (Wave2Pattern == 1)
 		{
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.70f);
-			AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.78f, EFlyingTrajectory::Linear, 120, 9);
-			AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.38f, EFlyingTrajectory::Linear, 130, 10);
-			AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.38f);
-			AddWaveItem(EFlightLane::Low, EObjectWeakness::FreeHit, BaseSpeed, 0.90f, EFlyingTrajectory::Linear, 150, 12);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.56f);
+			AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed, 0.60f, EFlyingTrajectory::Linear, 120, 9);
+			AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed * 0.98f, 0.32f, EFlyingTrajectory::Linear, 130, 10);
+			AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.32f);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.68f, EFlyingTrajectory::Linear, 200, 12);
 		}
 		else if (Wave2Pattern == 2)
 		{
-			// 앞쪽 발차기 드럼통으로 뒤쪽 위험물까지 한 번에 볼링 스트라이크로 날려버릴 수 있는 통쾌한 구성!
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.36f, EFlyingTrajectory::Linear, 140, 10);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.36f);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.42f, EFlyingTrajectory::Linear, 200, 12);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::FreeHit, BaseSpeed, 0.95f, EFlyingTrajectory::Linear, 160, 12);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.32f, EFlyingTrajectory::Linear, 140, 10);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.32f);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.36f, EFlyingTrajectory::Linear, 200, 12);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.68f, EFlyingTrajectory::Parabolic, 160, 12);
 		}
 		else
 		{
-			AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed * 0.96f, 0.85f);
+			AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.66f);
+			AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.88f, 0.46f, EFlyingTrajectory::Linear, 260, 14);
+			AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed * 0.98f, 0.34f, EFlyingTrajectory::Bouncing, 140, 10);
 			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.68f);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.38f, EFlyingTrajectory::Linear, 140, 10);
-			AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.90f);
 		}
 		return;
 	}
 
-	// [Wave 3+] 3웨이브마다(Wave 3, 6, 9...) 중장갑 보스 코어 공세 (속도 0.85배)
+	// [Wave 3+] 3웨이브마다(Wave 3, 6, 9...) 중장갑 보스 코어 집중 공세 (속도 0.90배)
 	if ((CurrentWaveLevel % 3 == 0) && (GeneratedPatternCounter % 2 == 1))
 	{
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.85f, 0.52f, EFlyingTrajectory::Linear, 380, 16);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.40f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.88f);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::BossArmored, BaseSpeed * 0.85f, 0.52f, EFlyingTrajectory::Linear, 380, 16);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed * 0.98f, 0.40f);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.95f, EFlyingTrajectory::Linear, 200, 12);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.90f, 0.44f, EFlyingTrajectory::Linear, 380, 16);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.32f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.62f);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::BossArmored, BaseSpeed * 0.90f, 0.44f, EFlyingTrajectory::Linear, 380, 16);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed, 0.34f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.68f, EFlyingTrajectory::Linear, 200, 12);
 		return;
 	}
 
@@ -270,55 +269,55 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 	switch (PatternType)
 	{
 	case 1:
-		// 패턴 1: 기본 리듬 콤보 (중단 주먹 x2 -> 중단 발차기 드럼통 -> 뒤따르는 상자 도미노)
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.70f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.65f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.38f, EFlyingTrajectory::Linear, 130, 10);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.38f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.88f);
+		// 패턴 1: 고속 리듬 콤보
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.54f);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.52f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.98f, 0.32f, EFlyingTrajectory::Linear, 130, 10);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.32f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed, 0.66f);
 		break;
 
 	case 2:
-		// 패턴 2: 상·중·하 스탠스 체인지 (중단 주먹 -> 상단 점프 주먹 -> 하단 숙여 발차기 반사 도미노)
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.68f);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.72f, EFlyingTrajectory::Linear, 120, 9);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.38f, EFlyingTrajectory::Linear, 130, 10);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.38f);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::FreeHit, BaseSpeed, 0.90f, EFlyingTrajectory::Linear, 150, 12);
+		// 패턴 2: 상·중·하 고속 스탠스 체인지
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.52f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed, 0.56f, EFlyingTrajectory::Linear, 120, 9);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed * 0.98f, 0.32f, EFlyingTrajectory::Linear, 130, 10);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.32f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.66f, EFlyingTrajectory::Linear, 180, 12);
 		break;
 
 	case 3:
-		// 패턴 3: 볼링 스트라이크 특화 (발차기 드럼통 바로 뒤에 도미노 대열 배치!)
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.94f, 0.36f, EFlyingTrajectory::Linear, 140, 10);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.36f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.38f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.40f, EFlyingTrajectory::Linear, 200, 12);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::FreeHit, BaseSpeed, 0.92f, EFlyingTrajectory::Linear, 160, 12);
+		// 패턴 3: 볼링 스트라이크 + 가시 기뢰 혼합 대열
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.96f, 0.30f, EFlyingTrajectory::Linear, 140, 10);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.30f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.32f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.34f, EFlyingTrajectory::Linear, 200, 12);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::FreeHit, BaseSpeed, 0.68f, EFlyingTrajectory::Linear, 160, 12);
 		break;
 
 	case 4:
-		// 패턴 4: 가시 철퇴 회피 + 2단 복합 장갑 보스 타겟 (1타 주먹[J] -> 2타 발차기[K] 볼링 반사!)
-		AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed * 0.96f, 0.82f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.85f, 0.52f, EFlyingTrajectory::Linear, 250, 14);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.40f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.90f);
+		// 패턴 4: 가시 기뢰 회피 + 2단 복합 장갑 보스 타겟
+		AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.62f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.90f, 0.44f, EFlyingTrajectory::Linear, 250, 14);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.34f);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.66f);
 		break;
 
 	case 5:
-		// 패턴 5: 포물선/바운스 궤적 (적정 속도로 리드미컬하게 타격 가능)
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.68f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.95f, 0.48f, EFlyingTrajectory::Bouncing, 140, 10);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.96f, 0.72f, EFlyingTrajectory::Parabolic);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::FreeHit, BaseSpeed * 0.98f, 0.90f, EFlyingTrajectory::Linear, 160, 12);
+		// 패턴 5: 포물선/바운스 변칙 궤적 콤비네이션
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.54f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.98f, 0.40f, EFlyingTrajectory::Bouncing, 140, 10);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.56f, EFlyingTrajectory::Parabolic);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.66f, EFlyingTrajectory::Linear, 180, 12);
 		break;
 
 	default:
-		// 패턴 0: 골든 스타 보너스 & 중단 가시 철퇴 저스트 회피(Shift) 찬스
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::FreeHit, BaseSpeed, 0.65f, EFlyingTrajectory::Linear, 150, 10);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed * 0.98f, 0.72f, EFlyingTrajectory::Linear, 150, 10);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed * 0.98f, 0.86f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.85f, 0.52f, EFlyingTrajectory::Linear, 250, 14);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed * 0.98f, 0.88f);
+		// 패턴 0: 상·중·하 기뢰 압박 & 복합 장갑 러시
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.54f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.56f, EFlyingTrajectory::Linear, 150, 10);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.64f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.90f, 0.44f, EFlyingTrajectory::Linear, 250, 14);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.66f);
 		break;
 	}
 }

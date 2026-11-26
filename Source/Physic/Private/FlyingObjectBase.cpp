@@ -256,8 +256,8 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		}
 		if (PlayerChar)
 		{
-			PlayerChar->GrantDamageInvincibility(0.75f);
-			PlayerChar->ApplyStunState(0.24f);
+			PlayerChar->GrantDamageInvincibility(0.50f);
+			PlayerChar->ApplyStunState(0.30f);
 			PlayerChar->TriggerHitFeedback(0.07f, 1.4f);
 		}
 		ReturnToSpawnerPool();
@@ -304,11 +304,11 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 				}
 			}
 
-			// 우측으로 밀려나며 후속 발차기[K]를 입력할 수 있도록 전환
+			// 우측으로 밀려나며 후속 발차기[K]를 빠르게 연계 입력하도록 전환
 			FVector KnockbackLoc = GetActorLocation();
-			KnockbackLoc.X += 265.0f;
+			KnockbackLoc.X += 225.0f;
 			SetActorLocation(KnockbackLoc);
-			Velocity2D.X *= 0.82f;
+			Velocity2D.X *= 0.90f;
 			WeaknessType = EObjectWeakness::KickOnly;
 			bArmorBrokenCore = true;
 			BaseScore += 250;
@@ -328,7 +328,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.20f);
+				PlayerChar->ApplyStunState(0.28f);
 				PlayerChar->TriggerHitFeedback(0.04f, 0.7f);
 			}
 			return true;
@@ -427,7 +427,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.20f);
+				PlayerChar->ApplyStunState(0.28f);
 				PlayerChar->TriggerHitFeedback(0.04f, 0.65f);
 			}
 			bDeflectedByMismatch = true;
@@ -474,7 +474,7 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->ApplyStunState(0.24f);
+				PlayerChar->ApplyStunState(0.32f);
 				PlayerChar->TriggerHitFeedback(0.05f, 0.8f);
 			}
 			if (UFragmentPoolSubsystem* FragPool = World ? World->GetSubsystem<UFragmentPoolSubsystem>() : nullptr)
@@ -502,12 +502,13 @@ void AFlyingObjectBase::TriggerUltimateBlast(APhysicPlayerCharacter* PlayerChar)
 	UWorld* World = GetWorld();
 	APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
 
+	// 필살기 광역 격파는 피버 게이지를 자가 재충전하지 않도록 bGrantFever = false 전달 (무한 필살기 루프 방지)
 	if (WeaknessType == EObjectWeakness::KickOnly || WeaknessType == EObjectWeakness::BossArmored)
 	{
 		WeaknessType = EObjectWeakness::KickOnly;
 		if (GS)
 		{
-			GS->RegisterSuccessfulHit(BaseScore + 100, EHitJudgement::Perfect, EAttackType::Kick, true);
+			GS->RegisterSuccessfulHit(BaseScore + 100, EHitJudgement::Perfect, EAttackType::Kick, true, false);
 		}
 		LaunchAsReflected(PlayerChar);
 	}
@@ -515,7 +516,7 @@ void AFlyingObjectBase::TriggerUltimateBlast(APhysicPlayerCharacter* PlayerChar)
 	{
 		if (GS)
 		{
-			GS->RegisterSuccessfulHit(BaseScore + 100, EHitJudgement::Perfect, EAttackType::Punch, false);
+			GS->RegisterSuccessfulHit(BaseScore + 100, EHitJudgement::Perfect, EAttackType::Punch, false, false);
 		}
 		ShatterIntoFragments(FVector(1.0f, 0.0f, 0.55f), 1.55f);
 		ReturnToSpawnerPool();
@@ -729,8 +730,8 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 			: FText::FromString(TEXT("날아오는 물체에 부딪힘!"));
 		GS->ApplyPlayerDamage(1, Reason);
 	}
-	PlayerChar->GrantDamageInvincibility(0.75f);
-	PlayerChar->ApplyStunState(0.22f);
+	PlayerChar->GrantDamageInvincibility(0.50f);
+	PlayerChar->ApplyStunState(0.28f);
 	PlayerChar->TriggerHitFeedback(0.06f, 1.25f);
 	ReturnToSpawnerPool();
 }

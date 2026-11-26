@@ -24,7 +24,7 @@ public:
 	void TickGameState(float DeltaTime);
 
 	/** 주먹/발 격파 성공 시 점수, 콤보, 피버 게이지 반영 */
-	void RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Judgement, EAttackType AttackType, bool bLaunchedKick = false);
+	void RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Judgement, EAttackType AttackType, bool bLaunchedKick = false, bool bGrantFever = true);
 
 	/** 발차기로 날아간 물체가 뒤쪽 물체를 연쇄 격파했을 때 호출 */
 	void RegisterChainDestruction(int32 ChainIndex, int32 BasePoints);
@@ -140,13 +140,13 @@ private:
 	int32 TotalObjectsSmashed = 0;
 	bool bCareerDataLoaded = false;
 
-	int32 PlayerHP = 6;
-	int32 MaxPlayerHP = 6;
+	int32 PlayerHP = 5;
+	int32 MaxPlayerHP = 5;
 
 	float FeverGauge = 0.0f;
 	bool bIsFeverActive = false;
 	float FeverRemainingTime = 0.0f;
-	float FeverTotalDuration = 7.0f;
+	float FeverTotalDuration = 6.0f;
 
 	float ScrollSpeedMultiplier = 1.0f;
 	int32 StageWaveNumber = 1;

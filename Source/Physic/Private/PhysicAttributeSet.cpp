@@ -3,7 +3,7 @@
 
 UPhysicAttributeSet::UPhysicAttributeSet()
 {
-	ResetAttributes(6.0f, 100.0f);
+	ResetAttributes(5.0f, 100.0f);
 }
 
 void UPhysicAttributeSet::ResetAttributes(float InMaxHealth, float InMaxFever)
