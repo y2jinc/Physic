@@ -32,6 +32,10 @@ public:
 	UWidget* GetDefaultPauseFocusWidget() const;
 	bool IsPauseMenuVisible() const;
 
+	/** 초반 튜토리얼 팝업 표시 상태 및 내용 조회 (자동화 테스트 검증용) */
+	bool IsTutorialPopupVisible() const;
+	FString GetTutorialPopupText() const;
+
 protected:
 	UFUNCTION()
 	void HandleRestartButtonClicked();
@@ -87,6 +91,15 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> FeedbackBannerText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> TutorialPopupBorder;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> TutorialTitleText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> TutorialKeyText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> GameOverPanel;

@@ -3,6 +3,8 @@
 #include "PhysicPlayerCharacter.h"
 #include "PhysicAbilitySystemComponent.h"
 #include "PhysicPlayerController.h"
+#include "FlyingObjectBase.h"
+#include "EngineUtils.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -103,6 +105,47 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	FeedbackBannerText->SetFont(BannerFont);
 	FeedbackBannerText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
 	FeedbackBannerBorder->SetContent(FeedbackBannerText);
+
+	// =========================================================================
+	// 3b. 상단 중앙 하부: 초반 플레이 튜토리얼 팝업 카드 (주먹/발/점프/숙이기/회피/보스 실시간 안내)
+	// =========================================================================
+	TutorialPopupBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialPopupBorder"));
+	TutorialPopupBorder->SetBrushColor(FLinearColor(0.06f, 0.10f, 0.22f, 0.90f));
+	TutorialPopupBorder->SetPadding(FMargin(20.0f, 10.0f));
+	TutorialPopupBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	if (UCanvasPanelSlot* TutSlot = RootCanvas->AddChildToCanvas(TutorialPopupBorder))
+	{
+		TutSlot->SetAnchors(FAnchors(0.5f, 0.0f));
+		TutSlot->SetAlignment(FVector2D(0.5f, 0.0f));
+		TutSlot->SetPosition(FVector2D(0.0f, 94.0f));
+		TutSlot->SetSize(FVector2D(620.0f, 78.0f));
+		TutSlot->SetZOrder(5);
+	}
+
+	UVerticalBox* TutVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TutorialVBox"));
+	TutorialPopupBorder->SetContent(TutVBox);
+
+	TutorialTitleText = CreateStyledText(
+		TutVBox,
+		TEXT("TutorialTitleText"),
+		FText::FromString(TEXT("TUTORIAL — WAVE 1 조작 가이드")),
+		15,
+		FLinearColor(1.0f, 0.90f, 0.35f, 1.0f));
+	if (TutorialTitleText)
+	{
+		TutorialTitleText->SetJustification(ETextJustify::Center);
+	}
+
+	TutorialKeyText = CreateStyledText(
+		TutVBox,
+		TEXT("TutorialKeyText"),
+		FText::FromString(TEXT("붉은 상자: 주먹 [J / 좌클릭]  |  푸른 드럼: 발차기 [K / 우클릭]")),
+		18,
+		FLinearColor(1.0f, 1.0f, 1.0f, 1.0f));
+	if (TutorialKeyText)
+	{
+		TutorialKeyText->SetJustification(ETextJustify::Center);
+	}
 
 	// =========================================================================
 	// 4. 하단 중앙: 피버 게이지 바 & 조작법 안내
@@ -389,6 +432,21 @@ bool UPhysicHUDWidget::IsPauseMenuVisible() const
 	return PauseMenuPanel && PauseMenuPanel->GetVisibility() == ESlateVisibility::Visible;
 }
 
+bool UPhysicHUDWidget::IsTutorialPopupVisible() const
+{
+	return TutorialPopupBorder
+		&& (TutorialPopupBorder->GetVisibility() == ESlateVisibility::Visible
+			|| TutorialPopupBorder->GetVisibility() == ESlateVisibility::SelfHitTestInvisible
+			|| TutorialPopupBorder->GetVisibility() == ESlateVisibility::HitTestInvisible);
+}
+
+FString UPhysicHUDWidget::GetTutorialPopupText() const
+{
+	const FString Title = TutorialTitleText ? TutorialTitleText->GetText().ToString() : FString();
+	const FString Body = TutorialKeyText ? TutorialKeyText->GetText().ToString() : FString();
+	return Title + TEXT(" | ") + Body;
+}
+
 void UPhysicHUDWidget::RefreshHUD()
 {
 	UWorld* World = GetWorld();
@@ -521,6 +579,127 @@ void UPhysicHUDWidget::RefreshHUD()
 		FeedbackBannerText->SetColorAndOpacity(FSlateColor(GS->GetFeedbackColor()));
 	}
 
+	// =========================================================================
+	// 초반 튜토리얼 팝업: 접근 중인 가장 가까운 물체의 약점·고도에 맞춰 실시간 키 안내 출력
+	// (Wave 1~2 전 구간 + Wave 3 복합 장갑 보스 접근 시 자동 표시, 이후 자동 숨김)
+	// =========================================================================
+	const APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer());
+	const bool bPauseOpen = PC && PC->IsPauseMenuOpen();
+	if (TutorialPopupBorder && TutorialTitleText && TutorialKeyText)
+	{
+		const int32 WaveNum = GS->GetStageWaveNumber();
+		if (GS->IsGameOver() || bPauseOpen || WaveNum >= 4)
+		{
+			TutorialPopupBorder->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		else
+		{
+			const APhysicPlayerCharacter* PlayerChar = PC ? Cast<APhysicPlayerCharacter>(PC->GetPawn()) : nullptr;
+			const float PlayerX = PlayerChar ? PlayerChar->GetActorLocation().X : PhysicConstants::PlayerRunnerX;
+
+			AFlyingObjectBase* ClosestObj = nullptr;
+			float ClosestDeltaX = TNumericLimits<float>::Max();
+			for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
+			{
+				AFlyingObjectBase* Obj = *It;
+				if (!IsValid(Obj) || !Obj->IsObjectActive() || Obj->IsReflectedProjectile())
+				{
+					continue;
+				}
+				const float DeltaX = Obj->GetActorLocation().X - PlayerX;
+				if (DeltaX >= -10.0f && DeltaX <= 980.0f && DeltaX < ClosestDeltaX)
+				{
+					ClosestDeltaX = DeltaX;
+					ClosestObj = Obj;
+				}
+			}
+
+			bool bShowPopup = false;
+			FString TutTitle;
+			FString TutKey;
+			FLinearColor BgColor(0.06f, 0.10f, 0.22f, 0.90f);
+			FLinearColor TitleColor(1.0f, 0.90f, 0.35f, 1.0f);
+
+			if (ClosestObj)
+			{
+				const EObjectWeakness Weak = ClosestObj->GetEffectiveWeakness();
+				const EFlightLane Lane = ClosestObj->GetCurrentFlightLane();
+				const FString LanePrefix = (Lane == EFlightLane::High)
+					? TEXT("[W / Space] 점프 후 ")
+					: ((Lane == EFlightLane::Low) ? TEXT("[S] 숙인 채 ") : TEXT(""));
+
+				if (WaveNum <= 2 || Weak == EObjectWeakness::BossArmored)
+				{
+					bShowPopup = true;
+					switch (Weak)
+					{
+					case EObjectWeakness::PunchOnly:
+						TutTitle = TEXT("TUTORIAL | 붉은 목재 상자 접근! (주먹 약점)");
+						TutKey = FString::Printf(TEXT("%s[J] 또는 [좌클릭] 으로 주먹 격파!"), *LanePrefix);
+						BgColor = FLinearColor(0.24f, 0.06f, 0.05f, 0.92f);
+						TitleColor = FLinearColor(1.0f, 0.52f, 0.32f, 1.0f);
+						break;
+					case EObjectWeakness::KickOnly:
+						TutTitle = TEXT("TUTORIAL | 푸른 강철 드럼 접근! (발차기 반사)");
+						TutKey = FString::Printf(TEXT("%s[K] 또는 [우클릭] 으로 차서 뒤쪽 물체 연쇄 폭파!"), *LanePrefix);
+						BgColor = FLinearColor(0.04f, 0.16f, 0.26f, 0.92f);
+						TitleColor = FLinearColor(0.32f, 0.90f, 1.0f, 1.0f);
+						break;
+					case EObjectWeakness::FreeHit:
+						TutTitle = TEXT("TUTORIAL | 황금 크리스탈 접근! (만능 타격)");
+						TutKey = FString::Printf(TEXT("%s[J] 주먹 또는 [K] 발차기 어느 키로나 격파!"), *LanePrefix);
+						BgColor = FLinearColor(0.22f, 0.17f, 0.03f, 0.92f);
+						TitleColor = FLinearColor(1.0f, 0.92f, 0.30f, 1.0f);
+						break;
+					case EObjectWeakness::BossArmored:
+						TutTitle = TEXT("TUTORIAL | 2단 복합 장갑 보스 접근!");
+						TutKey = FString::Printf(TEXT("%s1타 주먹 [J] 장갑 파쇄  ->  2타 발차기 [K] 반사!"), *LanePrefix);
+						BgColor = FLinearColor(0.26f, 0.10f, 0.03f, 0.94f);
+						TitleColor = FLinearColor(1.0f, 0.72f, 0.22f, 1.0f);
+						break;
+					case EObjectWeakness::HazardUnbreakable:
+					default:
+						TutTitle = TEXT("TUTORIAL | 파괴 불가 가시 기뢰 접근! (타격 금지)");
+						if (Lane == EFlightLane::High)
+						{
+							TutKey = TEXT("[S] 숙이기로 머리 위로 흘려보내세요!");
+						}
+						else if (Lane == EFlightLane::Low)
+						{
+							TutKey = TEXT("[W / Space] 점프로 뛰어넘으세요!");
+						}
+						else
+						{
+							TutKey = TEXT("[Shift / A] 회피 무적으로 안전하게 통과하세요!");
+						}
+						BgColor = FLinearColor(0.20f, 0.04f, 0.24f, 0.94f);
+						TitleColor = FLinearColor(0.95f, 0.45f, 1.0f, 1.0f);
+						break;
+					}
+				}
+			}
+			else if (WaveNum == 1)
+			{
+				bShowPopup = true;
+				TutTitle = TEXT("TUTORIAL — WAVE 1 기본 조작 안내");
+				TutKey = TEXT("붉은 상자: 주먹 [J / 좌클릭]  |  푸른 드럼: 발차기 [K / 우클릭]");
+			}
+
+			if (bShowPopup)
+			{
+				TutorialPopupBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+				TutorialPopupBorder->SetBrushColor(BgColor);
+				TutorialTitleText->SetText(FText::FromString(TutTitle));
+				TutorialTitleText->SetColorAndOpacity(FSlateColor(TitleColor));
+				TutorialKeyText->SetText(FText::FromString(TutKey));
+			}
+			else
+			{
+				TutorialPopupBorder->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}
+	}
+
 	if (GameOverPanel)
 	{
 		if (GS->IsGameOver())
@@ -545,8 +724,6 @@ void UPhysicHUDWidget::RefreshHUD()
 		}
 	}
 
-	const APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer());
-	const bool bPauseOpen = PC && PC->IsPauseMenuOpen();
 	const ESlateVisibility PauseVis = bPauseOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
 	if (PauseOverlay)
 	{

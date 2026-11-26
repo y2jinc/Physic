@@ -4,6 +4,12 @@
 
 ## [2026-11-26]
 
+### Added
+- **초반 실시간 튜토리얼 팝업 카드 구현 (`PhysicHUDWidget.*`, `PhysicAutomationTests.cpp`)**:
+  - 상단 중앙 하부에 비간섭형(`SelfHitTestInvisible`) 튜토리얼 팝업 카드(`TutorialPopupBorder`, `TutorialTitleText`, `TutorialKeyText`)를 추가해 `Wave 1~2` 전 구간 및 `Wave 3` 복합 장갑 보스 접근 시 가장 가까운 물체의 약점·고도에 맞춘 실시간 조작 가이드를 자동 출력
+  - **약점/고도별 색상·키 연동 안내**: 붉은 상자(`주먹 [J/좌클릭]`), 푸른 드럼(`발차기 [K/우클릭] 연쇄 폭파`), 황금 크리스탈(`주먹/발차기 만능`), 보라 가시 기뢰(`상단 [S] 숙이기 / 하단 [W/Space] 점프 / 중단 [Shift/A] 회피`), 2단 복합 장갑 보스(`1타 주먹 [J] → 2타 발차기 [K]`) + 상/하단 레인 진입 시 점프/숙이기 접두 안내 자동 결합 (`Wave 4+`, 일시정지, 게임오버 시 자동 숨김)
+  - `Physic.UI.PauseMenuFlow` 자동화 테스트에 Wave 1 시작 시 튜토리얼 팝업 표시(`IsTutorialPopupVisible`) 및 `[J]` 키 안내 문구 검증 추가
+
 ### Changed
 - **초반 완화·후반 가속 점진적 난이도 곡선(Progressive Difficulty Curve) 재조정 (`PhysicGameState.*`, `ObjectWaveSpawner.cpp`, `PhysicPlayerCharacter.cpp`, `FlyingObjectBase.cpp`, `PhysicAttributeSet.cpp`, `PhysicHUDWidget.cpp`, `PhysicAutomationTests.cpp`)**:
   - **웨이브별 점진적 속도·패턴 상승 (`ObjectWaveSpawner.cpp`, `PhysicGameState.cpp`)**:

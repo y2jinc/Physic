@@ -64,10 +64,14 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 			FootOutlineBottomWorldZ <= 0.5f && FootOutlineBottomWorldZ >= -2.5f);
 	}
 
-	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 게임 진행 중
+	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 게임 진행 중 & Wave 1 튜토리얼 팝업 활성화
+	HUD->RefreshHUD();
 	Test->TestFalse(TEXT("Initial pause menu is closed"), PC->IsPauseMenuOpen());
 	Test->TestFalse(TEXT("Initial world is unpaused"), PC->IsPaused());
 	Test->TestFalse(TEXT("Initial HUD pause menu hidden"), HUD->IsPauseMenuVisible());
+	Test->TestTrue(TEXT("Wave 1 tutorial popup is visible on start"), HUD->IsTutorialPopupVisible());
+	const FString TutText = HUD->GetTutorialPopupText();
+	Test->TestTrue(TEXT("Tutorial popup displays Punch/Kick guide"), TutText.Contains(TEXT("TUTORIAL")) && TutText.Contains(TEXT("J")) && TutText.Contains(TEXT("K")));
 
 	// 2. [ESC] 입력(TogglePauseMenu) -> 일시정지 메뉴 열림 & 월드 일시정지 & 커서/포커스 위젯 활성화
 	PC->TogglePauseMenu();
