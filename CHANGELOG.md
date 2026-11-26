@@ -2,6 +2,30 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-11-26]
+
+### Changed
+- **캐릭터 맨발 조형·발목 스탭 개선 및 날아오는 물체 5종·이펙트 그래픽 고해상도(128×128) 업그레이드 (`PhysicSpriteFactory.cpp`, `PhysicAutomationTests.cpp`)**:
+  - **해부학적 맨발 렌더러(`DrawBareFoot`) 및 발목 스탭 자연화**:
+    - 기존 5개 원형 캡슐 연결로 발이 둥글게 말리거나 꺾여 보이던 문제를 국소 발바닥 좌표계(`(u, v)`) 기반 단일 패스 해부학 SDF 렌더러로 전면 교체하여, 평평하게 지면에 밀착되는 발바닥·은은한 족궁(아치)·둥근 뒤꿈치·경사진 발등·엄지발가락·복사뼈 하이라이트를 구현
+    - 바지 밑단(`BuildTornPantChain`)의 발목 여유(`CuffDist: 6.4 -> 7.8px`)를 확보해 발목이 바지에 파묻히지 않도록 개선하고, `Standing` 4프레임 발목 앞뒤 스탭의 과도한 수직 기울기(`~5px`)를 자연스러운 체중 이동 각도(`~2.2px / ~9°`, 평발 하단 `Y=123.5` 고정)로 교정
+  - **날아오는 물체 5종 128×128 셀쉐이딩 픽셀아트 리디자인 (`GetFlyingObjectSprite`, `Spr_FlyingObj_V2_*`)**:
+    - **주먹 약점(`PunchOnly`)**: 4단 가로 판자·나뭇결 음영·대각선 X자 목재 보강대·4모서리 강철 브래킷/리벳·중앙 붉은/황금 너클 인장이 새겨진 도장 격파 목재 상자
+    - **발차기 약점(`KickOnly`)**: 8방향 강철 트레드/돌기·브러시드 스틸 베벨 림·4방향 터빈 스포크·리벳·중앙 청록 플라즈마 코어 및 반사 화살표(`>>`)가 포함된 강철 키네틱 드럼
+    - **피버 만능 타격(`FreeHit`)**: 8각 다면체 2면 명암 커팅 황금 기공 크리스탈 스타 코어
+    - **2단 복합 중장갑 보스(`BossArmored`)**: 황금/블랙 해저드 트림·4분할 붉은 강철 장갑 플레이트·빛나는 균열 이음새·코너 리벳 내부에 푸른 반사 코어가 드러나는 중장갑 메카 코어
+    - **파괴 불가 위험물(`HazardUnbreakable`)**: 8방향 입체 삼각 금속 가시·3톤 구면 음영 기뢰 본체·적도 리벳 밴드·중앙 적색 X 경고 코어
+  - **타격 이펙트·오라 링·파편 그래픽 동반 개선 (`GetAttackSlashSprite`, `GetAuraRingSprite`, `GetFragmentSprite`)**:
+    - 주먹 임팩트(128×128 8방향 화염 버스트) / 발차기 아크(128×128 청록 소닉 초승달 충격파 + 스피드 라인), 4분할 방사형 에너지 아크 오라 링(128×128), 4종 3톤 비대칭 입체 파편 조각으로 시각적 통일감 강화
+
+### Added
+- **날아오는 물체·이펙트 V2 스프라이트 자동화 테스트 추가 (`Physic.Art.FlyingObjectSpritesV2` in `PhysicAutomationTests.cpp`)**: 5종 약점 물체(`Spr_FlyingObj_V2_*`), 주먹/발차기 타격 이펙트, 오라 링, 4종 파편의 생성 및 `BakedRenderData` 무결성 자동 검증
+
+### Verified
+- **에디터 빌드 · 자동화 테스트 3종 · Win64 재패키징 및 인게임 실화면 캡처 검증 완료 (`ExitCode=0`)**:
+  - `BuildEditor.bat` 컴파일/링크 성공 (`0 errors`) 및 `Automation RunTests Physic` (`Physic.Art.CharacterSpriteV3`, `Physic.Art.FlyingObjectSpritesV2`, `Physic.UI.PauseMenuFlow`) 전부 `Success` 통과
+  - `PackageWin64Release.bat` Win64 독립 배포 빌드(`BUILD SUCCESSFUL`) 후 `PlayDemoShowcase.bat` 실행 및 1600×900 인게임 실화면·발 확대 캡처로 발바닥 지면 밀착과 128×128 신규 오브젝트 렌더링 확인
+
 ## [2026-11-08]
 
 ### Changed

@@ -232,38 +232,195 @@ namespace
 
 		OutSegs[0] = { HipX, HipY, HipR, KnX, KnY, KnR };
 		OutSegs[1] = { KnX, KnY, KnR + 0.2f, CX, CY, AnkR };
-		OutSegs[2] = { CX - NX * 4.4f, CY - NY * 4.4f, 2.5f, CX - NX * 5.2f + UX * 3.8f, CY - NY * 5.2f + UY * 3.8f, 0.85f };
-		OutSegs[3] = { CX, CY, 2.6f, CX + UX * 4.6f, CY + UY * 4.6f, 0.9f };
-		OutSegs[4] = { CX + NX * 4.4f, CY + NY * 4.4f, 2.5f, CX + NX * 5.2f + UX * 3.4f, CY + NY * 5.2f + UY * 3.4f, 0.85f };
+		OutSegs[2] = { CX - NX * 4.2f, CY - NY * 4.2f, 2.3f, CX - NX * 4.8f + UX * 3.0f, CY - NY * 4.8f + UY * 3.0f, 0.8f };
+		OutSegs[3] = { CX, CY, 2.4f, CX + UX * 3.6f, CY + UY * 3.6f, 0.85f };
+		OutSegs[4] = { CX + NX * 4.2f, CY + NY * 4.2f, 2.3f, CX + NX * 4.8f + UX * 2.8f, CY + NY * 4.8f + UY * 2.8f, 0.8f };
 	}
 
-	// 단일 패스 맨발 렌더링 (발목 경계 이음새 없이 뒤꿈치·아치·앞꿈치·엄지발가락 연결)
+	// 단일 패스 해부학적 맨발 렌더링 (평평한 발바닥·아치·경사진 발등·뒤꿈치·엄지발가락 실루엣)
 	void DrawBareFoot(
 		TArray<FColor>& Pixels, int32 W, int32 H,
 		float AX, float AY, float FX, float FY,
 		const FColor& SkinB, const FColor& SkinL, const FColor& SkinS, const FColor& Outline)
 	{
-		const float DX = FX - AX;
-		const float DY = FY - AY;
-		const float Len = FMath::Max(1.0f, FMath::Sqrt(DX * DX + DY * DY));
-		const float UX = DX / Len;
-		const float UY = DY / Len;
-		const float HeelX = AX - UX * 1.6f;
-		const float HeelY = AY + 1.1f;
-		const float MidX = FMath::Lerp(HeelX, FX, 0.52f);
-		const float MidY = FMath::Lerp(HeelY, FY, 0.52f) - 0.3f;
-		const float ToeX = FX + UX * 2.6f;
-		const float ToeY = FY + UY * 2.0f;
+		// 발뒤꿈치 바닥 기준점(HeelPt)과 발끝 바닥 기준점(ToePt)
+		// 평발(AY=119.0, FY=120.5) 기준 HeelY=123.5, ToeY=123.5 로 정확히 수평 착지 (외곽선 포함 하단 Y=125)
+		const float HeelX = AX - 2.6f;
+		const float HeelY = AY + 4.5f;
+		const float ToeX = FX + 2.4f;
+		const float ToeY = FY + 3.0f;
 
-		const FSegment2D FootSegs[5] = {
-			{ AX, AY - 7.5f, 3.3f, AX, AY - 0.2f, 3.1f },
-			{ AX, AY - 0.2f, 3.1f, HeelX, HeelY, 3.0f },
-			{ HeelX, HeelY, 2.95f, MidX, MidY, 2.8f },
-			{ MidX, MidY, 2.8f, FX, FY, 2.6f },
-			{ FX, FY, 2.25f, ToeX, ToeY, 1.65f }
+		const float SoleDX = ToeX - HeelX;
+		const float SoleDY = ToeY - HeelY;
+		const float FootLen = FMath::Max(8.0f, FMath::Sqrt(SoleDX * SoleDX + SoleDY * SoleDY));
+		const float UX = SoleDX / FootLen;
+		const float UY = SoleDY / FootLen;
+		// 발등 위쪽 법선 벡터 (화면 Y는 아래가 +이므로, +X 방향 발의 위쪽은 (UY, -UX))
+		const float UpX = UY;
+		const float UpY = -UX;
+
+		// 발목 연결 축 (바지 밑단 안쪽까지 이어짐)
+		const float ShaftX0 = AX;
+		const float ShaftY0 = AY - 8.2f;
+		const float ShaftX1 = AX + UX * 0.4f;
+		const float ShaftY1 = AY + 1.0f;
+		const float ShaftDX = ShaftX1 - ShaftX0;
+		const float ShaftDY = ShaftY1 - ShaftY0;
+		const float ShaftLenSq = FMath::Max(0.001f, ShaftDX * ShaftDX + ShaftDY * ShaftDY);
+
+		// 발 윤곽의 국소 (u, v) 프로파일: u in [0, FootLen], v >= 0 (발바닥에서 위쪽 높이)
+		auto EvalFootProfile = [FootLen](float U, float& OutVBot, float& OutVTop)
+		{
+			const float T = FMath::Clamp(U / FootLen, 0.0f, 1.0f);
+
+			// 1. 발바닥(Sole): 평평한 뒤꿈치 -> 은은한 아치 -> 평평한 앞꿈치/발가락
+			if (T < 0.11f)
+			{
+				const float K = 1.0f - (T / 0.11f);
+				OutVBot = 1.25f * K * K;
+			}
+			else if (T < 0.34f)
+			{
+				OutVBot = 0.0f;
+			}
+			else if (T < 0.62f)
+			{
+				const float ArchT = (T - 0.34f) / 0.28f;
+				OutVBot = 0.65f * FMath::Sin(ArchT * PI);
+			}
+			else if (T < 0.90f)
+			{
+				OutVBot = 0.0f;
+			}
+			else
+			{
+				const float K = (T - 0.90f) / 0.10f;
+				OutVBot = 1.0f * K * K;
+			}
+
+			// 2. 발등(Instep) & 발가락: 둥근 뒤꿈치 -> 발목 연결 -> 자연스럽게 내려가는 발등 -> 엄지발가락 끝
+			if (T < 0.14f)
+			{
+				const float K = T / 0.14f;
+				OutVTop = FMath::Lerp(1.6f, 4.4f, FMath::Sqrt(K));
+			}
+			else if (T < 0.36f)
+			{
+				const float K = (T - 0.14f) / 0.22f;
+				OutVTop = FMath::Lerp(4.4f, 5.2f, K);
+			}
+			else if (T < 0.76f)
+			{
+				const float K = (T - 0.36f) / 0.40f;
+				OutVTop = FMath::Lerp(5.2f, 2.75f, K);
+			}
+			else
+			{
+				const float K = (T - 0.76f) / 0.24f;
+				// 발가락 관절에서 부드럽게 둥글어지는 엄지발가락 실루엣
+				OutVTop = FMath::Lerp(2.75f, 1.05f, K * K);
+			}
 		};
-		DrawArticulatedChain(Pixels, W, H, FootSegs, SkinB, SkinL, SkinS, Outline, 1.5f);
-		SetPixelSafe(Pixels, W, H, FMath::RoundToInt(FX + UX * 0.5f), FMath::RoundToInt(FY - 1.2f), SkinS);
+
+		const float MinX = FMath::Min3(HeelX, ToeX, ShaftX0) - 7.0f;
+		const float MaxX = FMath::Max3(HeelX, ToeX, ShaftX0) + 7.0f;
+		const float MinY = FMath::Min3(HeelY, ToeY, ShaftY0) - 7.0f;
+		const float MaxY = FMath::Max3(HeelY, ToeY, ShaftY0) + 5.0f;
+
+		const int32 StartX = FMath::Clamp(FMath::FloorToInt(MinX), 0, W - 1);
+		const int32 EndX = FMath::Clamp(FMath::CeilToInt(MaxX), 0, W - 1);
+		const int32 StartY = FMath::Clamp(FMath::FloorToInt(MinY), 0, H - 1);
+		const int32 EndY = FMath::Clamp(FMath::CeilToInt(MaxY), 0, H - 1);
+
+		constexpr float OutlineW = 1.45f;
+
+		for (int32 Y = StartY; Y <= EndY; ++Y)
+		{
+			for (int32 X = StartX; X <= EndX; ++X)
+			{
+				const float PX = static_cast<float>(X) + 0.5f;
+				const float PY = static_cast<float>(Y) + 0.5f;
+
+				// (a) 발목 기둥 SDF
+				const float ST = FMath::Clamp(((PX - ShaftX0) * ShaftDX + (PY - ShaftY0) * ShaftDY) / ShaftLenSq, 0.0f, 1.0f);
+				const float SCX = ShaftX0 + ST * ShaftDX;
+				const float SCY = ShaftY0 + ST * ShaftDY;
+				const float SR = FMath::Lerp(3.3f, 2.95f, ST);
+				const float DistShaft = FMath::Sqrt((PX - SCX) * (PX - SCX) + (PY - SCY) * (PY - SCY)) - SR;
+
+				// (b) 발 본체 SDF (국소 u, v 기반)
+				const float RelX = PX - HeelX;
+				const float RelY = PY - HeelY;
+				const float U = RelX * UX + RelY * UY;
+				const float V = RelX * UpX + RelY * UpY;
+
+				const float ClampedU = FMath::Clamp(U, 0.0f, FootLen);
+				float VBot = 0.0f;
+				float VTop = 0.0f;
+				EvalFootProfile(ClampedU, VBot, VTop);
+
+				const float OverU = (U < 0.0f) ? (-U) : ((U > FootLen) ? (U - FootLen) : 0.0f);
+				float DistFoot = 0.0f;
+				if (OverU > 0.0f)
+				{
+					const float ClampedV = FMath::Clamp(V, VBot, VTop);
+					const float DV = V - ClampedV;
+					DistFoot = FMath::Sqrt(OverU * OverU + DV * DV);
+				}
+				else if (V < VBot)
+				{
+					DistFoot = VBot - V;
+				}
+				else if (V > VTop)
+				{
+					DistFoot = V - VTop;
+				}
+				else
+				{
+					// 내부: 가장 가까운 경계까지의 음수 거리
+					const float EdgeD = FMath::Min(FMath::Min(V - VBot, VTop - V), FMath::Min(U, FootLen - U));
+					DistFoot = -EdgeD;
+				}
+
+				const float SignedDist = FMath::Min(DistShaft, DistFoot);
+				if (SignedDist <= 0.0f)
+				{
+					FColor Picked = SkinB;
+					if (DistFoot <= DistShaft)
+					{
+						// 발등 상단 하이라이트 / 발바닥·아치 하단 그림자
+						if (V >= VTop - 1.35f && U >= 3.0f)
+						{
+							Picked = SkinL;
+						}
+						else if (V <= VBot + 1.05f || U <= 1.8f)
+						{
+							Picked = SkinS;
+						}
+					}
+					else
+					{
+						// 발목 측면 음영
+						const float LightDot = ((PX - SCX) * 0.65f - (PY - SCY) * 0.75f) / FMath::Max(1.0f, SR);
+						Picked = (LightDot > 0.30f) ? SkinL : ((LightDot < -0.28f) ? SkinS : SkinB);
+					}
+					BlendPixelSafe(Pixels, W, H, X, Y, Picked);
+				}
+				else if (SignedDist <= OutlineW)
+				{
+					BlendPixelSafe(Pixels, W, H, X, Y, Outline);
+				}
+			}
+		}
+
+		// 복사뼈 하이라이트 & 발가락 마디 디테일 픽셀
+		const float AnkleBoneX = HeelX + UX * 3.1f + UpX * 3.8f;
+		const float AnkleBoneY = HeelY + UY * 3.1f + UpY * 3.8f;
+		SetPixelSafe(Pixels, W, H, FMath::RoundToInt(AnkleBoneX), FMath::RoundToInt(AnkleBoneY), SkinL);
+
+		const float ToeCreaseX = HeelX + UX * (FootLen - 3.0f) + UpX * 1.4f;
+		const float ToeCreaseY = HeelY + UY * (FootLen - 3.0f) + UpY * 1.4f;
+		SetPixelSafe(Pixels, W, H, FMath::RoundToInt(ToeCreaseX), FMath::RoundToInt(ToeCreaseY), SkinS);
 	}
 
 	// 류 스타일 붉은 오픈핑거 파이터 글러브 (손바닥/엄지 피부 노출 + 등쪽 붉은 패드 쉘)
@@ -473,21 +630,21 @@ namespace
 		}
 		else
 		{
-			// [류 V3 기본 스텝] 양발 위치(+X 전방 정렬)는 고정한 채 발목만 앞뒤(뒤꿈치↑ <-> 발끝↑)로 꺾는 4프레임 가라테 스탭
-			static constexpr float BobYArr[4]   = {  0.4f,  1.2f,  0.0f, -0.6f };
-			static constexpr float ShiftXArr[4] = { -0.8f,  0.2f,  1.0f,  0.0f };
+			// [류 V3 기본 스텝] 양발 위치(+X 전방 정렬)는 고정한 채 발목만 앞뒤(뒤꿈치↑ <-> 발끝↑)로 자연스럽게 꺾는 4프레임 가라테 스탭
+			static constexpr float BobYArr[4]   = {  0.4f,  1.0f,  0.0f, -0.5f };
+			static constexpr float ShiftXArr[4] = { -0.7f,  0.2f,  0.9f,  0.0f };
 
-			static constexpr float LKnXArr[4]   = { 45.5f, 46.5f, 46.5f, 45.5f };
-			static constexpr float LAnkXArr[4]  = { 42.0f, 42.5f, 43.0f, 42.5f };
-			static constexpr float LAnkYArr[4]  = {114.2f,119.0f,119.2f,119.0f };
-			static constexpr float LFootXArr[4] = { 51.0f, 51.5f, 52.0f, 51.5f };
-			static constexpr float LFootYArr[4] = {120.5f,120.5f,115.6f,120.5f };
+			static constexpr float LKnXArr[4]   = { 45.5f, 46.2f, 46.5f, 45.8f };
+			static constexpr float LAnkXArr[4]  = { 42.0f, 42.4f, 42.8f, 42.4f };
+			static constexpr float LAnkYArr[4]  = {116.8f,119.0f,119.0f,119.0f };
+			static constexpr float LFootXArr[4] = { 51.2f, 51.6f, 52.0f, 51.6f };
+			static constexpr float LFootYArr[4] = {120.5f,120.5f,118.3f,120.5f };
 
-			static constexpr float RKnXArr[4]   = { 73.0f, 74.5f, 75.5f, 74.0f };
-			static constexpr float RAnkXArr[4]  = { 71.0f, 71.5f, 72.0f, 71.5f };
-			static constexpr float RAnkYArr[4]  = {119.2f,119.0f,114.2f,119.0f };
-			static constexpr float RFootXArr[4] = { 80.5f, 81.0f, 81.5f, 81.0f };
-			static constexpr float RFootYArr[4] = {115.6f,120.5f,120.5f,120.5f };
+			static constexpr float RKnXArr[4]   = { 73.5f, 74.5f, 75.2f, 74.2f };
+			static constexpr float RAnkXArr[4]  = { 71.0f, 71.4f, 71.8f, 71.4f };
+			static constexpr float RAnkYArr[4]  = {119.0f,119.0f,116.8f,119.0f };
+			static constexpr float RFootXArr[4] = { 80.5f, 80.9f, 81.3f, 80.9f };
+			static constexpr float RFootYArr[4] = {118.3f,120.5f,120.5f,120.5f };
 
 			static constexpr float NearPumpY[4] = { -1.2f,  0.4f,  1.0f, -0.2f };
 			static constexpr float LeadPumpX[4] = { -1.2f,  0.5f,  1.4f,  0.0f };
@@ -563,7 +720,7 @@ namespace
 			DrawBareFoot(Pixels, W, H, LAnkX, LAnkY, LFootX, LFootY, BackFootBase, SkinBase, SkinShadow, Outline);
 
 			FSegment2D BackPantSegs[5];
-			BuildTornPantChain(HipX - 2.5f, HipY + 1.5f, 8.2f, LKnX, LKnY, 8.6f, LAnkX, LAnkY, 6.4f, 7.2f, BackPantSegs);
+			BuildTornPantChain(HipX - 2.5f, HipY + 1.5f, 8.2f, LKnX, LKnY, 8.5f, LAnkX, LAnkY, 7.8f, 6.8f, BackPantSegs);
 			DrawArticulatedChain(Pixels, W, H, BackPantSegs, GiShadow, GiBase, GiShadow, Outline, 1.9f);
 		}
 
@@ -576,7 +733,7 @@ namespace
 			DrawBareFoot(Pixels, W, H, RAnkX, RAnkY, RFootX, RFootY, SkinBase, SkinLight, SkinShadow, Outline);
 
 			FSegment2D FrontPantSegs[5];
-			BuildTornPantChain(HipX + 4.0f, HipY + 1.5f, 8.2f, RKnX, RKnY, 8.8f, RAnkX, RAnkY, 6.4f, 7.4f, FrontPantSegs);
+			BuildTornPantChain(HipX + 4.0f, HipY + 1.5f, 8.2f, RKnX, RKnY, 8.6f, RAnkX, RAnkY, 7.8f, 7.0f, FrontPantSegs);
 			DrawArticulatedChain(Pixels, W, H, FrontPantSegs, GiBase, GiLight, GiShadow, Outline, 1.9f);
 
 			if (bIsAttacking && AttackType == EAttackType::Kick)
@@ -863,28 +1020,96 @@ UPaperFlipbook* UPhysicSpriteFactory::GetCharacterFlipbook(ECharacterStance Stan
 
 UPaperSprite* UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType AttackType)
 {
-	const FName Key = (AttackType == EAttackType::Punch) ? TEXT("Spr_Attack_PunchImpact") : TEXT("Spr_Attack_KickArc");
+	const FName Key = (AttackType == EAttackType::Punch) ? TEXT("Spr_Attack_PunchImpact_V2") : TEXT("Spr_Attack_KickArc_V2");
 	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
 	{
 		return Existing->Get();
 	}
 
-	constexpr int32 W = 64;
-	constexpr int32 H = 64;
+	constexpr int32 W = 128;
+	constexpr int32 H = 128;
 	TArray<FColor> Pixels;
 	Pixels.Init(FColor(0, 0, 0, 0), W * H);
 
 	if (AttackType == EAttackType::Punch)
 	{
-		// 주먹 타격: 폭발형 붉은/황금 임팩트 스타
-		DrawCircle(Pixels, W, H, 32, 32, 26, FColor(255, 95, 25, 220), FColor(255, 240, 110, 255), 4);
-		DrawCircle(Pixels, W, H, 36, 32, 14, FColor(255, 245, 160, 255), FColor(255, 255, 255, 255), 2);
+		// 주먹 타격: 8방향 날카로운 화염/황금 임팩트 버스트 + 전방 충격파 코어
+		const float CX = 60.0f;
+		const float CY = 64.0f;
+		for (int32 Y = 0; Y < H; ++Y)
+		{
+			for (int32 X = 0; X < W; ++X)
+			{
+				const float DX = static_cast<float>(X) - CX;
+				const float DY = static_cast<float>(Y) - CY;
+				const float Dist = FMath::Sqrt(DX * DX + DY * DY);
+				const float Angle = FMath::Atan2(DY, DX);
+				const float ForwardBias = 1.0f + 0.24f * FMath::Cos(Angle);
+				const float StarSpike = 0.66f + 0.34f * FMath::Pow(FMath::Abs(FMath::Cos(Angle * 4.0f)), 2.2f);
+				const float OuterR = 54.0f * StarSpike * ForwardBias;
+
+				if (Dist <= OuterR)
+				{
+					const float T = Dist / FMath::Max(1.0f, OuterR);
+					if (T < 0.34f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 255, 240, 255));
+					}
+					else if (T < 0.64f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 224, 92, 245));
+					}
+					else if (T < 0.88f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 102, 28, 225));
+					}
+					else
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, FColor(225, 38, 18, 175));
+					}
+				}
+			}
+		}
+		// 전방 집중 스파크 링
+		DrawCircle(Pixels, W, H, 68, 64, 18, FColor(255, 250, 190, 240), FColor(255, 255, 255, 255), 3);
 	}
 	else
 	{
-		// 발차기 타격: 초승달 형태의 푸른/청록 쇼크웨이브 아크
-		DrawCircle(Pixels, W, H, 28, 32, 28, FColor(30, 180, 255, 220), FColor(190, 250, 255, 255), 5);
-		DrawCircle(Pixels, W, H, 18, 32, 22, FColor(0, 0, 0, 0), FColor(0, 0, 0, 0), 0);
+		// 발차기 타격: 날카롭게 휘어지는 청록/백색 소닉 초승달 충격파 아크 + 스피드 라인
+		for (int32 Y = 0; Y < H; ++Y)
+		{
+			for (int32 X = 0; X < W; ++X)
+			{
+				const float DX1 = static_cast<float>(X) - 52.0f;
+				const float DY1 = static_cast<float>(Y) - 64.0f;
+				const float D1 = FMath::Sqrt(DX1 * DX1 + DY1 * DY1);
+
+				const float DX2 = static_cast<float>(X) - 34.0f;
+				const float DY2 = static_cast<float>(Y) - 64.0f;
+				const float D2 = FMath::Sqrt(DX2 * DX2 + DY2 * DY2);
+
+				if (D1 <= 58.0f && D2 >= 43.0f && DX1 > -12.0f)
+				{
+					const float EdgeNorm = (D1 - 42.0f) / 16.0f;
+					if (D1 >= 52.5f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, FColor(235, 254, 255, 255));
+					}
+					else if (EdgeNorm > 0.35f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, FColor(65, 224, 255, 235));
+					}
+					else
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, FColor(18, 138, 255, 185));
+					}
+				}
+			}
+		}
+		// 후방 잔상 스피드 라인
+		FillRect(Pixels, W, H, 16, 40, 56, 42, FColor(145, 240, 255, 175));
+		FillRect(Pixels, W, H, 10, 63, 62, 65, FColor(220, 252, 255, 210));
+		FillRect(Pixels, W, H, 16, 86, 56, 88, FColor(145, 240, 255, 175));
 	}
 
 	return CreateSpriteFromPixels(Key, W, H, 145.0f, 145.0f, Pixels);
@@ -892,71 +1117,433 @@ UPaperSprite* UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType AttackType)
 
 UPaperSprite* UPhysicSpriteFactory::GetFlyingObjectSprite(EObjectWeakness Weakness)
 {
-	const FName Key(*FString::Printf(TEXT("Spr_FlyingObj_%d"), static_cast<int32>(Weakness)));
+	const FName Key(*FString::Printf(TEXT("Spr_FlyingObj_V2_%d"), static_cast<int32>(Weakness)));
 	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
 	{
 		return Existing->Get();
 	}
 
-	constexpr int32 W = 64;
-	constexpr int32 H = 64;
+	// 128x128 고디테일 3톤 셀쉐이딩 픽셀아트 캔버스 (월드 크기 96x96 UU 유지)
+	constexpr int32 W = 128;
+	constexpr int32 H = 128;
 	TArray<FColor> Pixels;
 	Pixels.Init(FColor(0, 0, 0, 0), W * H);
 
-	const FColor DarkOutline(20, 22, 30, 255);
+	const FColor DarkOutline(16, 18, 26, 255);
+	const FColor WhiteSpec(255, 255, 255, 255);
+
+	auto DrawRivet = [&](int32 RX, int32 RY, int32 R, const FColor& LightC, const FColor& DarkC)
+	{
+		DrawCircle(Pixels, W, H, RX, RY, R, DarkC, DarkOutline, 1);
+		SetPixelSafe(Pixels, W, H, RX - 1, RY - 1, LightC);
+		SetPixelSafe(Pixels, W, H, RX, RY - 1, LightC);
+	};
+
+	auto DrawThickLine = [&](float X0, float Y0, float X1, float Y1, float HalfW, const FColor& FillC, const FColor& LightC, const FColor& DarkC, bool bOutline)
+	{
+		const float DX = X1 - X0;
+		const float DY = Y1 - Y0;
+		const float LenSq = FMath::Max(0.001f, DX * DX + DY * DY);
+		const float Pad = HalfW + (bOutline ? 2.5f : 1.0f);
+		const int32 MinX = FMath::Clamp(FMath::FloorToInt(FMath::Min(X0, X1) - Pad), 0, W - 1);
+		const int32 MaxX = FMath::Clamp(FMath::CeilToInt(FMath::Max(X0, X1) + Pad), 0, W - 1);
+		const int32 MinY = FMath::Clamp(FMath::FloorToInt(FMath::Min(Y0, Y1) - Pad), 0, H - 1);
+		const int32 MaxY = FMath::Clamp(FMath::CeilToInt(FMath::Max(Y0, Y1) + Pad), 0, H - 1);
+
+		for (int32 Y = MinY; Y <= MaxY; ++Y)
+		{
+			for (int32 X = MinX; X <= MaxX; ++X)
+			{
+				const float PX = static_cast<float>(X) + 0.5f;
+				const float PY = static_cast<float>(Y) + 0.5f;
+				const float T = FMath::Clamp(((PX - X0) * DX + (PY - Y0) * DY) / LenSq, 0.0f, 1.0f);
+				const float CX = X0 + T * DX;
+				const float CY = Y0 + T * DY;
+				const float Dist = FMath::Sqrt((PX - CX) * (PX - CX) + (PY - CY) * (PY - CY));
+				if (Dist <= HalfW)
+				{
+					const float Side = (PX - CX) * 0.6f - (PY - CY) * 0.8f;
+					const FColor& C = (Side > HalfW * 0.35f) ? LightC : ((Side < -HalfW * 0.35f) ? DarkC : FillC);
+					SetPixelSafe(Pixels, W, H, X, Y, C);
+				}
+				else if (bOutline && Dist <= HalfW + 1.6f)
+				{
+					SetPixelSafe(Pixels, W, H, X, Y, DarkOutline);
+				}
+			}
+		}
+	};
 
 	switch (Weakness)
 	{
 	case EObjectWeakness::PunchOnly:
 	{
-		// [주먹 약점] 붉은/주황 테두리 나무 상자 + 중앙 주먹/크랙 마크
-		FillRect(Pixels, W, H, 6, 6, 57, 57, FColor(255, 68, 34, 255));
-		FillRect(Pixels, W, H, 10, 10, 53, 53, FColor(185, 115, 52, 255));
-		// 나무 판자 무늬 & 대각선 지지대
-		FillRect(Pixels, W, H, 10, 23, 53, 25, FColor(120, 68, 24, 255));
-		FillRect(Pixels, W, H, 10, 39, 53, 41, FColor(120, 68, 24, 255));
-		DrawCircle(Pixels, W, H, 32, 32, 11, FColor(255, 80, 40, 255), FColor(255, 235, 120, 255), 2);
+		// [주먹 약점: 도장 강화 격파 목재 상자]
+		// 1) 외곽선 + 불꽃 붉은/주황 에너지 프레임
+		const FColor WoodLight(226, 158, 86, 255);
+		const FColor WoodBase(182, 114, 52, 255);
+		const FColor WoodShadow(124, 70, 28, 255);
+		const FColor WoodDeep(82, 42, 16, 255);
+		const FColor RimBright(255, 110, 48, 255);
+		const FColor RimDeep(195, 36, 20, 255);
+		const FColor IronLight(175, 184, 198, 255);
+		const FColor IronBase(96, 104, 118, 255);
+		const FColor IronDark(52, 58, 70, 255);
+
+		// 둥근 모서리 외곽 박스 + 베벨드 붉은 프레임
+		FillRect(Pixels, W, H, 10, 10, 117, 117, DarkOutline);
+		FillRect(Pixels, W, H, 13, 13, 114, 114, RimDeep);
+		FillRect(Pixels, W, H, 13, 13, 114, 19, RimBright);
+		FillRect(Pixels, W, H, 13, 13, 19, 114, RimBright);
+		// 모서리 2px 라운딩 컷
+		FillRect(Pixels, W, H, 10, 10, 12, 12, FColor(0, 0, 0, 0));
+		FillRect(Pixels, W, H, 115, 10, 117, 12, FColor(0, 0, 0, 0));
+		FillRect(Pixels, W, H, 10, 115, 12, 117, FColor(0, 0, 0, 0));
+		FillRect(Pixels, W, H, 115, 115, 117, 117, FColor(0, 0, 0, 0));
+
+		// 내부 목재 판자 (4단 가로 판자 + 나뭇결 음영)
+		FillRect(Pixels, W, H, 20, 20, 107, 107, WoodBase);
+		for (int32 Y = 20; Y <= 107; ++Y)
+		{
+			const int32 PlankIdx = (Y - 20) / 22;
+			const int32 LocalY = (Y - 20) % 22;
+			for (int32 X = 20; X <= 107; ++X)
+			{
+				FColor C = WoodBase;
+				if (LocalY == 0 || LocalY == 1)
+				{
+					C = WoodDeep;
+				}
+				else if (LocalY == 2 || LocalY == 3)
+				{
+					C = WoodLight;
+				}
+				else if (LocalY >= 19)
+				{
+					C = WoodShadow;
+				}
+				else
+				{
+					// 자연스러운 가로 나뭇결 스트릭
+					const int32 Grain = ((X * 3 + PlankIdx * 19 + LocalY * 7) % 29);
+					if (Grain == 0 || Grain == 1)
+					{
+						C = WoodShadow;
+					}
+					else if (Grain == 14)
+					{
+						C = WoodLight;
+					}
+				}
+				SetPixelSafe(Pixels, W, H, X, Y, C);
+			}
+		}
+
+		// 대각선 X자 목재 보강 프레임 (입체 베벨)
+		DrawThickLine(24.0f, 24.0f, 103.0f, 103.0f, 5.5f, WoodBase, WoodLight, WoodShadow, true);
+		DrawThickLine(103.0f, 24.0f, 24.0f, 103.0f, 5.5f, WoodBase, WoodLight, WoodShadow, true);
+
+		// 4개 모서리 강철 브래킷 & 리벳
+		auto DrawCornerBracket = [&](int32 BX, int32 BY)
+		{
+			FillRect(Pixels, W, H, BX, BY, BX + 15, BY + 15, DarkOutline);
+			FillRect(Pixels, W, H, BX + 2, BY + 2, BX + 13, BY + 13, IronBase);
+			FillRect(Pixels, W, H, BX + 2, BY + 2, BX + 13, BY + 4, IronLight);
+			FillRect(Pixels, W, H, BX + 2, BY + 11, BX + 13, BY + 13, IronDark);
+			DrawRivet(BX + 7, BY + 7, 3, WhiteSpec, IronDark);
+		};
+		DrawCornerBracket(14, 14);
+		DrawCornerBracket(98, 14);
+		DrawCornerBracket(14, 98);
+		DrawCornerBracket(98, 98);
+
+		// 중앙 빛나는 붉은/황금 격파 인장 (주먹 약점 시인성 극대화!)
+		DrawCircle(Pixels, W, H, 64, 64, 24, DarkOutline, DarkOutline, 2);
+		DrawCircle(Pixels, W, H, 64, 64, 21, FColor(232, 46, 26, 255), FColor(255, 224, 96, 255), 3);
+		DrawCircle(Pixels, W, H, 64, 64, 14, FColor(255, 96, 36, 255), FColor(168, 22, 16, 255), 2);
+		// 중앙 격파 크랙/너클 심볼
+		FillRect(Pixels, W, H, 54, 57, 74, 70, FColor(255, 245, 195, 255));
+		FillRect(Pixels, W, H, 56, 55, 60, 62, FColor(255, 255, 240, 255));
+		FillRect(Pixels, W, H, 62, 54, 66, 62, FColor(255, 255, 240, 255));
+		FillRect(Pixels, W, H, 68, 55, 72, 62, FColor(255, 255, 240, 255));
+		FillRect(Pixels, W, H, 58, 70, 70, 74, FColor(255, 210, 120, 255));
+		// 너클 마디 구분선
+		FillRect(Pixels, W, H, 61, 56, 61, 63, FColor(185, 42, 22, 255));
+		FillRect(Pixels, W, H, 67, 56, 67, 63, FColor(185, 42, 22, 255));
 		break;
 	}
 	case EObjectWeakness::KickOnly:
 	{
-		// [발차기 약점] 푸른/청록 테두리 강철 드럼통/타이어 + 우측 반사 화살표 마크
-		DrawCircle(Pixels, W, H, 32, 32, 27, FColor(48, 86, 128, 255), FColor(30, 195, 255, 255), 5);
-		FillRect(Pixels, W, H, 14, 20, 50, 23, FColor(150, 215, 255, 255));
-		FillRect(Pixels, W, H, 14, 41, 50, 44, FColor(150, 215, 255, 255));
-		// 중앙 푸른 코어
-		DrawCircle(Pixels, W, H, 32, 32, 9, FColor(40, 220, 255, 255), FColor(230, 255, 255, 255), 2);
+		// [발차기 약점: 푸른 강철 키네틱 터빈 휠 / 반사 코어 드럼]
+		const FColor SteelLight(178, 218, 245, 255);
+		const FColor SteelBase(72, 118, 162, 255);
+		const FColor SteelDark(32, 54, 86, 255);
+		const FColor SteelDeep(18, 30, 50, 255);
+		const FColor CyanBright(165, 252, 255, 255);
+		const FColor CyanCore(26, 206, 255, 255);
+		const FColor CyanDeep(14, 124, 212, 255);
+
+		// 1) 외곽 8방향 강철 트레드/돌기 (회전 시 박진감 극대화)
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const float Ang = static_cast<float>(i) * (PI * 0.25f);
+			const float LX = 64.0f + FMath::Cos(Ang) * 51.0f;
+			const float LY = 64.0f + FMath::Sin(Ang) * 51.0f;
+			DrawCircle(Pixels, W, H, FMath::RoundToInt(LX), FMath::RoundToInt(LY), 9, SteelBase, DarkOutline, 2);
+			DrawCircle(Pixels, W, H, FMath::RoundToInt(LX - 1.5f), FMath::RoundToInt(LY - 1.5f), 4, SteelLight, SteelBase, 1);
+		}
+
+		// 2) 메인 강철 휠 림 (3톤 금속 쉐이딩)
+		for (int32 Y = 8; Y < 120; ++Y)
+		{
+			for (int32 X = 8; X < 120; ++X)
+			{
+				const float DX = static_cast<float>(X) - 64.0f;
+				const float DY = static_cast<float>(Y) - 64.0f;
+				const float Dist = FMath::Sqrt(DX * DX + DY * DY);
+				if (Dist <= 51.5f)
+				{
+					if (Dist >= 48.5f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, DarkOutline);
+					}
+					else if (Dist >= 43.0f)
+					{
+						// 외곽 청록 에너지 림
+						const float Light = (DX * 0.6f - DY * 0.8f) / 48.0f;
+						SetPixelSafe(Pixels, W, H, X, Y, (Light > 0.25f) ? CyanBright : ((Light < -0.30f) ? CyanDeep : CyanCore));
+					}
+					else if (Dist >= 33.0f)
+					{
+						// 브러시드 스틸 베벨 링
+						const float Light = (DX * 0.6f - DY * 0.8f) / 40.0f;
+						SetPixelSafe(Pixels, W, H, X, Y, (Light > 0.30f) ? SteelLight : ((Light < -0.25f) ? SteelDark : SteelBase));
+					}
+					else
+					{
+						// 내부 터빈 챔버
+						SetPixelSafe(Pixels, W, H, X, Y, SteelDeep);
+					}
+				}
+			}
+		}
+
+		// 3) 내부 4방향 강철 터빈 스포크 & 볼트
+		DrawThickLine(64.0f, 24.0f, 64.0f, 104.0f, 4.5f, SteelBase, SteelLight, SteelDark, true);
+		DrawThickLine(24.0f, 64.0f, 104.0f, 64.0f, 4.5f, SteelBase, SteelLight, SteelDark, true);
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const float Ang = static_cast<float>(i) * (PI * 0.25f) + (PI * 0.125f);
+			DrawRivet(
+				FMath::RoundToInt(64.0f + FMath::Cos(Ang) * 38.0f),
+				FMath::RoundToInt(64.0f + FMath::Sin(Ang) * 38.0f),
+				3, CyanBright, SteelDeep);
+		}
+
+		// 4) 중앙 발광 키네틱 플라즈마 코어 + 반사 방향 쉐브론(>>)
+		DrawCircle(Pixels, W, H, 64, 64, 21, CyanDeep, DarkOutline, 3);
+		DrawCircle(Pixels, W, H, 64, 64, 17, CyanCore, CyanBright, 3);
+		DrawCircle(Pixels, W, H, 61, 61, 9, CyanBright, CyanBright, 1);
+		// 반사 화살표(>>)
+		DrawThickLine(55.0f, 56.0f, 63.0f, 64.0f, 2.2f, WhiteSpec, WhiteSpec, CyanBright, false);
+		DrawThickLine(63.0f, 64.0f, 55.0f, 72.0f, 2.2f, WhiteSpec, WhiteSpec, CyanBright, false);
+		DrawThickLine(66.0f, 56.0f, 74.0f, 64.0f, 2.2f, WhiteSpec, WhiteSpec, CyanBright, false);
+		DrawThickLine(74.0f, 64.0f, 66.0f, 72.0f, 2.2f, WhiteSpec, WhiteSpec, CyanBright, false);
 		break;
 	}
 	case EObjectWeakness::FreeHit:
 	{
-		// [피버 만능 타격] 황금빛 크리스탈 타겟
-		DrawCircle(Pixels, W, H, 32, 32, 27, FColor(255, 205, 35, 255), FColor(255, 250, 180, 255), 5);
-		DrawCircle(Pixels, W, H, 32, 32, 14, FColor(255, 245, 130, 255), DarkOutline, 2);
+		// [피버 만능 타격: 황금 기공 크리스탈 스타 코어]
+		const FColor GoldWhite(255, 254, 224, 255);
+		const FColor GoldLight(255, 236, 118, 255);
+		const FColor GoldBase(248, 186, 26, 255);
+		const FColor GoldShadow(194, 118, 12, 255);
+		const FColor AmberDeep(128, 62, 8, 255);
+
+		// 1) 외곽 광휘 링
+		DrawCircle(Pixels, W, H, 64, 64, 48, FColor(255, 215, 65, 65), FColor(255, 245, 165, 190), 3);
+
+		// 2) 8각 다면체 황금 크리스탈 스타 (상/하/좌/우 대가시 + 4대각 보조 가시)
+		auto DrawFacetStar = [&](float OuterR, float InnerR, float AngleOffset, const FColor& LightC, const FColor& BaseC, const FColor& DarkC)
+		{
+			for (int32 i = 0; i < 4; ++i)
+			{
+				const float A0 = AngleOffset + static_cast<float>(i) * (PI * 0.5f);
+				const float ALeft = A0 - PI * 0.25f;
+				const float ARight = A0 + PI * 0.25f;
+				const float TipX = 64.0f + FMath::Cos(A0) * OuterR;
+				const float TipY = 64.0f + FMath::Sin(A0) * OuterR;
+				const float LX = 64.0f + FMath::Cos(ALeft) * InnerR;
+				const float LY = 64.0f + FMath::Sin(ALeft) * InnerR;
+				const float RX = 64.0f + FMath::Cos(ARight) * InnerR;
+				const float RY = 64.0f + FMath::Sin(ARight) * InnerR;
+
+				// 좌/우 명암 2면 커팅으로 크리스탈 입체감 구현
+				DrawTriangleFilled(Pixels, W, H, 64.0f, 64.0f, TipX, TipY, LX, LY, (i == 0 || i == 3) ? LightC : BaseC, DarkOutline, 1.5f);
+				DrawTriangleFilled(Pixels, W, H, 64.0f, 64.0f, TipX, TipY, RX, RY, (i == 1 || i == 2) ? DarkC : BaseC, DarkOutline, 1.5f);
+			}
+		};
+
+		// 보조 45도 대각 크리스탈 먼저
+		DrawFacetStar(46.0f, 18.0f, PI * 0.25f, GoldBase, GoldShadow, AmberDeep);
+		// 주 4방향(상하좌우) 대형 황금 스타 크리스탈
+		DrawFacetStar(57.0f, 21.0f, 0.0f, GoldLight, GoldBase, GoldShadow);
+
+		// 3) 중앙 다이아몬드 광원 코어
+		DrawTriangleFilled(Pixels, W, H, 64.0f, 44.0f, 84.0f, 64.0f, 64.0f, 84.0f, GoldLight, DarkOutline, 1.4f);
+		DrawTriangleFilled(Pixels, W, H, 64.0f, 44.0f, 44.0f, 64.0f, 64.0f, 84.0f, GoldWhite, DarkOutline, 1.4f);
+		DrawCircle(Pixels, W, H, 64, 64, 9, WhiteSpec, GoldLight, 2);
 		break;
 	}
 	case EObjectWeakness::BossArmored:
 	{
-		// [복합 장갑 코어] 외부 붉은/골드 중장갑 + 내부 푸른 발차기 반사 코어 (1타 주먹J -> 2타 발차기K)
-		FillRect(Pixels, W, H, 3, 3, 60, 60, FColor(255, 180, 30, 255));
-		FillRect(Pixels, W, H, 7, 7, 56, 56, FColor(220, 50, 25, 255));
-		FillRect(Pixels, W, H, 12, 12, 51, 51, FColor(75, 38, 28, 255));
-		// 내부에 빛나는 푸른 반사 코어
-		DrawCircle(Pixels, W, H, 32, 32, 14, FColor(25, 185, 255, 255), FColor(220, 250, 255, 255), 3);
+		// [2단 복합 중장갑 보스 코어: 외부 4분할 붉은/골드 강철 장갑 + 내부 푸른 플라즈마 코어]
+		const FColor ArmorLight(255, 118, 68, 255);
+		const FColor ArmorBase(208, 42, 28, 255);
+		const FColor ArmorDark(122, 20, 18, 255);
+		const FColor GoldTrim(255, 204, 48, 255);
+		const FColor GoldDark(176, 112, 16, 255);
+		const FColor DarkSteel(42, 46, 58, 255);
+		const FColor CyanGlow(32, 212, 255, 255);
+		const FColor CyanSpec(215, 252, 255, 255);
+
+		// 1) 팔각형 중장갑 외피 베이스
+		for (int32 Y = 6; Y < 122; ++Y)
+		{
+			for (int32 X = 6; X < 122; ++X)
+			{
+				const float AX = FMath::Abs(static_cast<float>(X) - 64.0f);
+				const float AY = FMath::Abs(static_cast<float>(Y) - 64.0f);
+				const float OctDist = FMath::Max(FMath::Max(AX, AY), (AX + AY) * 0.7071f);
+				if (OctDist <= 56.0f)
+				{
+					if (OctDist >= 52.5f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, DarkOutline);
+					}
+					else if (OctDist >= 46.5f)
+					{
+						// 외곽 황금/블랙 해저드 경계 트림
+						const bool bStripe = ((X + Y) / 10) % 2 == 0;
+						SetPixelSafe(Pixels, W, H, X, Y, bStripe ? GoldTrim : DarkSteel);
+					}
+					else if (OctDist >= 28.0f)
+					{
+						// 4분할 장갑 플레이트 + 빛나는 균열 이음새
+						const bool bSeam = (AX < 3.5f || AY < 3.5f);
+						if (bSeam)
+						{
+							SetPixelSafe(Pixels, W, H, X, Y, (AX < 1.5f || AY < 1.5f) ? GoldTrim : DarkOutline);
+						}
+						else
+						{
+							const float Light = ((static_cast<float>(X) - 64.0f) * 0.55f - (static_cast<float>(Y) - 64.0f) * 0.83f) / 45.0f;
+							SetPixelSafe(Pixels, W, H, X, Y, (Light > 0.28f) ? ArmorLight : ((Light < -0.22f) ? ArmorDark : ArmorBase));
+						}
+					}
+					else
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, DarkSteel);
+					}
+				}
+			}
+		}
+
+		// 2) 4개 장갑 플레이트 볼트 & 골드 코너 리벳
+		DrawRivet(32, 32, 4, GoldTrim, GoldDark);
+		DrawRivet(96, 32, 4, GoldTrim, GoldDark);
+		DrawRivet(32, 96, 4, GoldTrim, GoldDark);
+		DrawRivet(96, 96, 4, GoldTrim, GoldDark);
+
+		// 3) 중앙 노출된 푸른 발차기 반사 코어 (2타 기믹 직관적 암시!)
+		DrawCircle(Pixels, W, H, 64, 64, 27, DarkSteel, DarkOutline, 3);
+		DrawCircle(Pixels, W, H, 64, 64, 22, FColor(16, 128, 225, 255), CyanGlow, 4);
+		DrawCircle(Pixels, W, H, 64, 64, 15, CyanGlow, CyanSpec, 3);
+		DrawCircle(Pixels, W, H, 59, 59, 6, WhiteSpec, CyanSpec, 1);
 		break;
 	}
 	case EObjectWeakness::HazardUnbreakable:
 	default:
 	{
-		// [파괴 불가 위험물] 보라/검은 가시 철구
-		DrawCircle(Pixels, W, H, 32, 32, 22, FColor(38, 24, 52, 255), FColor(215, 45, 255, 255), 4);
-		// 상하좌우 및 대각선 가시 돌기
-		FillRect(Pixels, W, H, 29, 1, 35, 11, FColor(225, 60, 255, 255));
-		FillRect(Pixels, W, H, 29, 53, 35, 63, FColor(225, 60, 255, 255));
-		FillRect(Pixels, W, H, 1, 29, 11, 35, FColor(225, 60, 255, 255));
-		FillRect(Pixels, W, H, 53, 29, 63, 35, FColor(225, 60, 255, 255));
-		// 붉은 경고 코어
-		DrawCircle(Pixels, W, H, 32, 32, 7, FColor(255, 30, 80, 255), FColor(255, 200, 220, 255), 2);
+		// [파괴 불가 위험물: 8방향 날카로운 금속 가시 플라즈마 기뢰]
+		const FColor BodyLight(96, 62, 132, 255);
+		const FColor BodyBase(46, 28, 68, 255);
+		const FColor BodyDark(22, 14, 34, 255);
+		const FColor SpikeLight(248, 124, 255, 255);
+		const FColor SpikeBase(192, 42, 232, 255);
+		const FColor SpikeDark(108, 22, 142, 255);
+		const FColor DangerRed(255, 34, 86, 255);
+		const FColor DangerBright(255, 198, 218, 255);
+
+		// 1) 8방향 날카로운 입체 삼각 가시 돌기 (상하좌우 + 4대각선)
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const float Ang = static_cast<float>(i) * (PI * 0.25f);
+			const float CosA = FMath::Cos(Ang);
+			const float SinA = FMath::Sin(Ang);
+			const float PerpX = -SinA;
+			const float PerpY = CosA;
+
+			const float BaseR = 33.0f;
+			const float TipR = (i % 2 == 0) ? 61.0f : 56.0f;
+			const float HalfBase = (i % 2 == 0) ? 9.5f : 8.0f;
+
+			const float TipX = 64.0f + CosA * TipR;
+			const float TipY = 64.0f + SinA * TipR;
+			const float BaseCX = 64.0f + CosA * BaseR;
+			const float BaseCY = 64.0f + SinA * BaseR;
+
+			const float BLX = BaseCX + PerpX * HalfBase;
+			const float BLY = BaseCY + PerpY * HalfBase;
+			const float BRX = BaseCX - PerpX * HalfBase;
+			const float BRY = BaseCY - PerpY * HalfBase;
+
+			DrawTriangleFilled(Pixels, W, H, BaseCX, BaseCY, TipX, TipY, BLX, BLY, SpikeLight, DarkOutline, 1.5f);
+			DrawTriangleFilled(Pixels, W, H, BaseCX, BaseCY, TipX, TipY, BRX, BRY, SpikeDark, DarkOutline, 1.5f);
+		}
+
+		// 2) 중앙 구체 기뢰 본체 (3톤 구면 음영 + 네온 퍼플 림)
+		for (int32 Y = 22; Y < 106; ++Y)
+		{
+			for (int32 X = 22; X < 106; ++X)
+			{
+				const float DX = static_cast<float>(X) - 64.0f;
+				const float DY = static_cast<float>(Y) - 64.0f;
+				const float Dist = FMath::Sqrt(DX * DX + DY * DY);
+				if (Dist <= 40.5f)
+				{
+					if (Dist >= 37.5f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, DarkOutline);
+					}
+					else if (Dist >= 33.5f)
+					{
+						SetPixelSafe(Pixels, W, H, X, Y, SpikeBase);
+					}
+					else
+					{
+						const float Light = (DX * 0.58f - DY * 0.81f) / 34.0f;
+						SetPixelSafe(Pixels, W, H, X, Y, (Light > 0.34f) ? BodyLight : ((Light < -0.24f) ? BodyDark : BodyBase));
+					}
+				}
+			}
+		}
+
+		// 3) 적도 리벳 밴드
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const float Ang = static_cast<float>(i) * (PI * 0.25f) + (PI * 0.125f);
+			DrawRivet(
+				FMath::RoundToInt(64.0f + FMath::Cos(Ang) * 26.5f),
+				FMath::RoundToInt(64.0f + FMath::Sin(Ang) * 26.5f),
+				3, SpikeLight, BodyDark);
+		}
+
+		// 4) 중앙 맥동하는 적색 위험 코어 & X 경고 마크
+		DrawCircle(Pixels, W, H, 64, 64, 16, DarkOutline, SpikeBase, 2);
+		DrawCircle(Pixels, W, H, 64, 64, 13, DangerRed, DangerBright, 3);
+		DrawThickLine(58.0f, 58.0f, 70.0f, 70.0f, 1.8f, WhiteSpec, WhiteSpec, DangerBright, false);
+		DrawThickLine(70.0f, 58.0f, 58.0f, 70.0f, 1.8f, WhiteSpec, WhiteSpec, DangerBright, false);
 		break;
 	}
 	}
@@ -966,25 +1553,61 @@ UPaperSprite* UPhysicSpriteFactory::GetFlyingObjectSprite(EObjectWeakness Weakne
 
 UPaperSprite* UPhysicSpriteFactory::GetAuraRingSprite(float RadiusUU)
 {
-	const FName Key(*FString::Printf(TEXT("Spr_AuraRing_%d"), FMath::RoundToInt(RadiusUU)));
+	const FName Key(*FString::Printf(TEXT("Spr_AuraRing_V2_%d"), FMath::RoundToInt(RadiusUU)));
 	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
 	{
 		return Existing->Get();
 	}
 
-	constexpr int32 W = 64;
-	constexpr int32 H = 64;
+	constexpr int32 W = 128;
+	constexpr int32 H = 128;
 	TArray<FColor> Pixels;
 	Pixels.Init(FColor(0, 0, 0, 0), W * H);
 
-	DrawCircle(Pixels, W, H, 32, 32, 30, FColor(255, 255, 255, 55), FColor(255, 255, 255, 235), 4);
+	// 부드러운 방사형 에너지 글로우 + 외곽 4분할 테크/기공 아크 링
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		for (int32 X = 0; X < W; ++X)
+		{
+			const float DX = static_cast<float>(X) - 64.0f;
+			const float DY = static_cast<float>(Y) - 64.0f;
+			const float Dist = FMath::Sqrt(DX * DX + DY * DY);
+			if (Dist > 62.0f)
+			{
+				continue;
+			}
+
+			const float Angle = FMath::Atan2(DY, DX);
+			const float SegWave = FMath::Abs(FMath::Sin(Angle * 2.0f));
+			uint8 Alpha = 0;
+			if (Dist >= 55.5f && Dist <= 61.0f && SegWave > 0.25f)
+			{
+				// 외곽 선명한 4분할 에너지 아크
+				Alpha = 225;
+			}
+			else if (Dist >= 48.0f && Dist < 55.5f)
+			{
+				Alpha = static_cast<uint8>(FMath::Lerp(48.0f, 130.0f, (Dist - 48.0f) / 7.5f));
+			}
+			else if (Dist < 48.0f)
+			{
+				Alpha = static_cast<uint8>(FMath::Lerp(12.0f, 44.0f, Dist / 48.0f));
+			}
+
+			if (Alpha > 0)
+			{
+				SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 255, 255, Alpha));
+			}
+		}
+	}
+
 	return CreateSpriteFromPixels(Key, W, H, RadiusUU * 2.0f, RadiusUU * 2.0f, Pixels);
 }
 
 UPaperSprite* UPhysicSpriteFactory::GetFragmentSprite(int32 VariantIndex)
 {
 	const int32 ClampedIdx = FMath::Abs(VariantIndex) % 4;
-	const FName Key(*FString::Printf(TEXT("Spr_Fragment_%d"), ClampedIdx));
+	const FName Key(*FString::Printf(TEXT("Spr_Fragment_V2_%d"), ClampedIdx));
 	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
 	{
 		return Existing->Get();
@@ -995,15 +1618,31 @@ UPaperSprite* UPhysicSpriteFactory::GetFragmentSprite(int32 VariantIndex)
 	TArray<FColor> Pixels;
 	Pixels.Init(FColor(0, 0, 0, 0), W * H);
 
-	// 날카로운 파편 조각 픽셀 형태 생성 (SetSpriteColor로 약점 색상이 곱해짐)
-	for (int32 Y = 4; Y < 28; ++Y)
+	const FColor DarkEdge(38, 42, 54, 255);
+	const FColor LightFacet(255, 255, 255, 255);
+	const FColor BaseFacet(226, 232, 242, 255);
+	const FColor ShadowFacet(156, 166, 184, 255);
+
+	// 4종 비대칭 입체 파편(목재/강철/크리스탈 조각) - SetSpriteColor로 약점 색상이 곱해짐
+	if (ClampedIdx == 0)
 	{
-		const int32 Span = (ClampedIdx % 2 == 0) ? FMath::Max(2, 14 - FMath::Abs(Y - 16)) : FMath::Max(3, 12 - (Y / 3));
-		for (int32 X = 16 - Span; X <= 16 + Span; ++X)
-		{
-			const bool bBorder = (X == 16 - Span || X == 16 + Span || Y == 4 || Y == 27);
-			SetPixelSafe(Pixels, W, H, X, Y, bBorder ? FColor(255, 255, 255, 255) : FColor(220, 225, 235, 255));
-		}
+		DrawTriangleFilled(Pixels, W, H, 5.0f, 8.0f, 27.0f, 13.0f, 14.0f, 26.0f, BaseFacet, DarkEdge, 1.5f);
+		DrawTriangleFilled(Pixels, W, H, 5.0f, 8.0f, 27.0f, 13.0f, 16.0f, 16.0f, LightFacet, DarkEdge, 0.8f);
+	}
+	else if (ClampedIdx == 1)
+	{
+		DrawTriangleFilled(Pixels, W, H, 4.0f, 17.0f, 22.0f, 5.0f, 28.0f, 23.0f, BaseFacet, DarkEdge, 1.5f);
+		DrawTriangleFilled(Pixels, W, H, 4.0f, 17.0f, 18.0f, 18.0f, 28.0f, 23.0f, ShadowFacet, DarkEdge, 0.8f);
+	}
+	else if (ClampedIdx == 2)
+	{
+		DrawTriangleFilled(Pixels, W, H, 8.0f, 4.0f, 26.0f, 9.0f, 19.0f, 28.0f, LightFacet, DarkEdge, 1.5f);
+		DrawTriangleFilled(Pixels, W, H, 8.0f, 4.0f, 15.0f, 18.0f, 19.0f, 28.0f, ShadowFacet, DarkEdge, 0.8f);
+	}
+	else
+	{
+		DrawTriangleFilled(Pixels, W, H, 3.0f, 13.0f, 28.0f, 9.0f, 24.0f, 24.0f, BaseFacet, DarkEdge, 1.5f);
+		DrawTriangleFilled(Pixels, W, H, 3.0f, 13.0f, 28.0f, 9.0f, 15.0f, 16.0f, LightFacet, DarkEdge, 0.8f);
 	}
 
 	return CreateSpriteFromPixels(Key, W, H, 28.0f, 22.0f, Pixels);

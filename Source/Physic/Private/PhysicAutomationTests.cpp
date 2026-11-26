@@ -191,4 +191,50 @@ bool FPhysicCharacterSpriteV3Test::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPhysicFlyingObjectSpritesV2Test,
+	"Physic.Art.FlyingObjectSpritesV2",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FPhysicFlyingObjectSpritesV2Test::RunTest(const FString& Parameters)
+{
+	const EObjectWeakness Weaknesses[] = {
+		EObjectWeakness::PunchOnly,
+		EObjectWeakness::KickOnly,
+		EObjectWeakness::FreeHit,
+		EObjectWeakness::BossArmored,
+		EObjectWeakness::HazardUnbreakable
+	};
+
+	for (EObjectWeakness Weakness : Weaknesses)
+	{
+		UPaperSprite* ObjSprite = UPhysicSpriteFactory::GetFlyingObjectSprite(Weakness);
+		TestNotNull(TEXT("Flying object V2 sprite created"), ObjSprite);
+		if (ObjSprite)
+		{
+			TestTrue(TEXT("Flying object uses V2 cache key"), ObjSprite->GetName().StartsWith(TEXT("Spr_FlyingObj_V2_")));
+			TestEqual(TEXT("Flying object has 6 baked render vertices"), ObjSprite->BakedRenderData.Num(), 6);
+		}
+	}
+
+	UPaperSprite* PunchSlash = UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType::Punch);
+	UPaperSprite* KickSlash = UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType::Kick);
+	UPaperSprite* AuraRing = UPhysicSpriteFactory::GetAuraRingSprite(54.0f);
+	TestNotNull(TEXT("Punch slash V2 sprite created"), PunchSlash);
+	TestNotNull(TEXT("Kick slash V2 sprite created"), KickSlash);
+	TestNotNull(TEXT("Aura ring V2 sprite created"), AuraRing);
+
+	for (int32 Variant = 0; Variant < 4; ++Variant)
+	{
+		UPaperSprite* Frag = UPhysicSpriteFactory::GetFragmentSprite(Variant);
+		TestNotNull(TEXT("Fragment V2 sprite created"), Frag);
+		if (Frag)
+		{
+			TestEqual(TEXT("Fragment has 6 baked render vertices"), Frag->BakedRenderData.Num(), 6);
+		}
+	}
+
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
