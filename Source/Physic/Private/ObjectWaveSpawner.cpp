@@ -193,6 +193,8 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 
 	// 점진적 난이도 상승 곡선: Wave 1은 편안한 600 UU/s로 시작해 웨이브당 +45 UU/s씩 가속 (상한 1000 UU/s)
 	const float BaseSpeed = 600.0f + FMath::Min(400.0f, (CurrentWaveLevel - 1) * 45.0f);
+	// 복합 장갑 보스(BossArmored) 후속 간격: 초반(Wave 3) 1.35초로 넉넉히 보장 -> 후반(Wave 7+) 최소 0.65초까지 점진적 압박 강화
+	const float BossFollowupDelay = FMath::Clamp(1.35f - FMath::Max(0, CurrentWaveLevel - 3) * 0.16f, 0.65f, 1.35f);
 
 	// [Wave 1] 쾌적한 초반 워밍업: 가시 기뢰·복합 장갑 없이 여유 있는 간격으로 주먹[J]/발차기[K] 리듬과 볼링 연쇄 학습
 	if (CurrentWaveLevel <= 1)
@@ -253,15 +255,16 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 		return;
 	}
 
-	// [Wave 3+] 3웨이브마다(Wave 3, 6, 9...) 중장갑 보스 코어 공세 + 후반부 고속 패턴
+	// [Wave 3+] 3웨이브마다(Wave 3, 6, 9...) 중장갑 보스 코어 공세
+	// 초반(Wave 3)에는 1.35초 여유 간격으로 1-2 연계 학습, 후반(Wave 6+)으로 갈수록 점진적으로 0.65초까지 타이트해짐
 	if ((CurrentWaveLevel % 3 == 0) && (GeneratedPatternCounter % 2 == 1))
 	{
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.84f, 0.50f, EFlyingTrajectory::Linear, 380, 16);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.38f);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.72f);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::BossArmored, BaseSpeed * 0.84f, 0.50f, EFlyingTrajectory::Linear, 380, 16);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed, 0.38f);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.78f, EFlyingTrajectory::Linear, 200, 12);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.84f, BossFollowupDelay, EFlyingTrajectory::Linear, 380, 16);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.55f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.85f);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::BossArmored, BaseSpeed * 0.84f, BossFollowupDelay, EFlyingTrajectory::Linear, 380, 16);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::KickOnly, BaseSpeed, 0.55f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.85f, EFlyingTrajectory::Linear, 200, 12);
 		return;
 	}
 
@@ -296,11 +299,11 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 		break;
 
 	case 4:
-		// 패턴 4: 가시 기뢰 회피 + 2단 복합 장갑 보스 타겟
-		AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.72f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.84f, 0.50f, EFlyingTrajectory::Linear, 250, 14);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.38f);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.76f);
+		// 패턴 4: 가시 기뢰 회피 + 2단 복합 장갑 보스 타겟 (초반 1.35초 -> 후반 0.65초 동적 간격)
+		AddWaveItem(EFlightLane::High, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.82f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.84f, BossFollowupDelay, EFlyingTrajectory::Linear, 250, 14);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.45f);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.78f);
 		break;
 
 	case 5:
@@ -312,12 +315,12 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 		break;
 
 	default:
-		// 패턴 0: 상·중·하 기뢰 압박 & 복합 장갑 러시
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.62f);
-		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.66f, EFlyingTrajectory::Linear, 150, 10);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.72f);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.84f, 0.50f, EFlyingTrajectory::Linear, 250, 14);
-		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.76f);
+		// 패턴 0: 상·중·하 기뢰 압박 & 복합 장갑 러시 (초반 1.35초 -> 후반 0.65초 동적 간격)
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.66f);
+		AddWaveItem(EFlightLane::High, EObjectWeakness::FreeHit, BaseSpeed, 0.72f, EFlyingTrajectory::Linear, 150, 10);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed, 0.82f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::BossArmored, BaseSpeed * 0.84f, BossFollowupDelay, EFlyingTrajectory::Linear, 250, 14);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.78f);
 		break;
 	}
 }
