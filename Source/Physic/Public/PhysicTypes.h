@@ -117,20 +117,20 @@ struct PHYSIC_API FFlyingObjectWaveRow : public FTableRowBase
 
 namespace PhysicConstants
 {
-	/** 플레이어 고정 러닝 X 좌표 */
-	constexpr float PlayerRunnerX = -460.0f;
+	/** 플레이어 고정 러닝 X 좌표 (좌측 화면 가장자리 약 9% 위치) */
+	constexpr float PlayerRunnerX = -510.0f;
 
 	/** 회피(백스텝) 시 후퇴 X 좌표 */
-	constexpr float PlayerDodgeX = -560.0f;
+	constexpr float PlayerDodgeX = -595.0f;
 
-	/** 우측 오브젝트 스폰 X 좌표 */
-	constexpr float SpawnerStartX = 980.0f;
+	/** 우측 오브젝트 스폰 X 좌표 (우측 화면 경계 +885 바깥에서 자연스럽게 진입) */
+	constexpr float SpawnerStartX = 945.0f;
 
 	/** 화면 좌측 소멸 X 좌표 */
-	constexpr float DespawnLeftX = -980.0f;
+	constexpr float DespawnLeftX = -820.0f;
 
 	/** 화면 우측 반사 소멸 X 좌표 */
-	constexpr float DespawnRightX = 1220.0f;
+	constexpr float DespawnRightX = 1080.0f;
 
 	/** 지면(바닥) Z 높이 */
 	constexpr float GroundFloorZ = 0.0f;

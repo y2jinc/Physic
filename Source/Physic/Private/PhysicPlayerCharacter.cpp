@@ -981,11 +981,11 @@ void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
 		CurrentHeightZ = GroundZ;
 	}
 
-	// 웨이브 진행도에 따라 화면 왼쪽(-560)에서 전방(-360)까지 여유 있게 전진하며 우측 시야 거리 확보
+	// 화면 좌측 가장자리(-530 ~ -420)에 안정적으로 배치하여 우측 전체 폭(약 90%)을 비행 시야로 활용
 	const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
 	const float WaveProgress = GS ? (FMath::Fmod(GS->GetElapsedSurvivalTime(), 20.0f) / 20.0f) : 0.0f;
-	const float BaseForwardX = FMath::Lerp(-560.0f, -360.0f, WaveProgress);
-	const float ActionOffsetX = IsDodgingInvincible() ? -110.0f : (bIsAttacking ? 28.0f : 0.0f);
+	const float BaseForwardX = FMath::Lerp(-530.0f, -420.0f, WaveProgress);
+	const float ActionOffsetX = IsDodgingInvincible() ? -85.0f : (bIsAttacking ? 26.0f : 0.0f);
 	const float TargetX = BaseForwardX + ActionOffsetX;
 	const float NewX = FMath::FInterpTo(GetActorLocation().X, TargetX, DeltaTime, 16.0f);
 

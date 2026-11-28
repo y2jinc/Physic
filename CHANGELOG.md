@@ -5,6 +5,10 @@
 ## [2026-11-28]
 
 ### Changed
+- **2D 카메라 프레이밍 및 플레이 영역 전체 화면 폭 활용 개선 (`PhysicPlayerController.*`, `PhysicTypes.h`, `PhysicPlayerCharacter.cpp`)**:
+  - **좌우 빈 여백 제거 및 가시 비율 확대**: 기존 `BaseOrthoWidth = 1460`에서 16:9 뷰포트 실제 가시 폭이 `~2595 UU`로 과도하게 줌아웃되어 좌측(26%)·우측(14%)에 넓은 빈 공간이 생기고 물체가 화면 안쪽에서 갑자기 나타나던 문제를 해결
+  - **화면 전체 폭(약 90%) 비행 구간 확보**: `BaseOrthoWidth = 860.0f`, `BaseCameraLocation = (120, 1100, 210)`(실제 가시 X: `-645 ~ +885`)로 프레이밍을 꽉 차게 조정하고, 캐릭터를 화면 좌측 가장자리(`-530 ~ -420`, 좌측 약 8~15%)에 배치했으며, 스포너(`SpawnerStartX = +945`)가 화면 우측 경계 바깥에서 자연스럽게 진입해 화면 끝에서 끝까지 넓은 비행 시야를 사용하도록 개선 (줌 펀치 강도도 새 OrthoWidth에 맞춰 비례 보정)
+
 - **튜토리얼 팝업을 1회성 인터랙티브 일시정지 방식으로 개편 (`PhysicPlayerController.*`, `PhysicHUDWidget.cpp`, `PhysicAutomationTests.cpp`)**:
   - **최초 1회 등장 시 화면 일시정지 → 키 입력 즉시 실행·재개 (`UpdateInteractiveTutorial`, `TriggerTutorialPopupForWeakness`, `DismissTutorialPopup`)**: 매 물체마다 팝업이 반복 출력되던 방식을 제거하고, 약점 유형(`PunchOnly`, `KickOnly`, `FreeHit`, `HazardUnbreakable`, `BossArmored`)별로 타격/회피 스윗스팟(`DeltaX 75~240 UU`)에 **최초 1회** 진입할 때만 게임을 일시정지(`SetPause(true)`)하며 중앙 팝업 카드를 표시
   - **입력 즉시 동작 연계 및 재출력 영구 차단 (`ShownTutorialMask`)**: 안내된 키(`J/좌클릭`, `K/우클릭`, `W/Space`, `S`, `Shift/A`, 또는 스킵 `Enter`)를 누르면 즉시 일시정지가 해제되면서 해당 공격·회피 동작이 바로 실행되며, 한 번 안내된 유형은 이후(재시작 포함) 다시 출력되지 않음 (`-AutoDemo` 자동 시연 중에는 멈추지 않도록 자동 건너뜀)
