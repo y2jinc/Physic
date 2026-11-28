@@ -508,52 +508,59 @@ namespace
 
 		if (bIsAttacking && AttackType == EAttackType::Punch)
 		{
-			// [주먹 타격 자세] 허리를 회전하며 우측 전방으로 정권 찌르기 / 숙인 상태면 어퍼컷!
-			const bool bUppercut = (Stance == ECharacterStance::Crouching);
-			const float Thrust = (Frame == 0) ? 0.82f : ((Frame == 1) ? 1.0f : 0.92f);
+			// [주먹 타격 자세] 서기=중단 정권 찌르기 / 숙이기=깊게 앉아 바닥 높이를 가르는 명확한 하단 스트레이트 펀치!
+			const bool bLowPunch = (Stance == ECharacterStance::Crouching);
+			const float Thrust = (Frame == 0) ? 0.84f : ((Frame == 1) ? 1.0f : 0.92f);
 
-			HipX = 52.0f; HipY = bUppercut ? 84.0f : 77.0f;
-			ChestX = 62.0f; ChestY = bUppercut ? 60.0f : 50.0f;
-			HeadX = 66.0f; HeadY = bUppercut ? 39.0f : 29.0f;
+			HipX = bLowPunch ? 50.0f : 52.0f;
+			HipY = bLowPunch ? 93.0f : 77.0f;
+			ChestX = bLowPunch ? 61.0f : 62.0f;
+			ChestY = bLowPunch ? 73.0f : 50.0f;
+			HeadX = bLowPunch ? 67.0f : 66.0f;
+			HeadY = bLowPunch ? 53.0f : 29.0f;
 
-			// 넓게 디딘 맨발 런지 하체 (양발 전방 +X 정렬, 발뒤꿈치·앞꿈치 바닥 평행 착지)
-			LKnX = 41.0f; LKnY = 98.0f; LAnkX = 32.0f; LAnkY = 119.0f; LFootX = 40.5f; LFootY = 120.5f;
-			RKnX = 72.0f; RKnY = 96.0f; RAnkX = 75.0f; RAnkY = 119.0f; RFootX = 86.0f; RFootY = 120.5f;
+			// 넓게 디딘 맨발 런지 하체 (숙이기 시 무릎을 깊게 굽혀 상체와 확실히 구분)
+			LKnX = bLowPunch ? 38.0f : 41.0f;
+			LKnY = bLowPunch ? 106.0f : 98.0f;
+			LAnkX = bLowPunch ? 30.0f : 32.0f; LAnkY = 119.0f; LFootX = LAnkX + 8.5f; LFootY = 120.5f;
+			RKnX = bLowPunch ? 73.0f : 72.0f;
+			RKnY = bLowPunch ? 99.0f : 96.0f;
+			RAnkX = bLowPunch ? 70.0f : 75.0f; RAnkY = 119.0f; RFootX = RAnkX + 10.5f; RFootY = 120.5f;
 
 			// 왼팔: 허리 옆에 강하게 당긴 히키테(Hikite) 자세
-			LShX = ChestX - 6.0f; LShY = ChestY - 3.0f;
-			LElbX = 40.0f; LElbY = ChestY + 9.0f;
-			LWristX = 49.0f; LWristY = ChestY + 14.0f;
-			LFistX = 53.0f; LFistY = ChestY + 14.0f;
+			LShX = ChestX - 6.0f; LShY = ChestY - 2.0f;
+			LElbX = 41.0f; LElbY = ChestY + 9.0f;
+			LWristX = 50.0f; LWristY = ChestY + 13.0f;
+			LFistX = 54.0f; LFistY = ChestY + 13.0f;
 
-			// 오른팔: 전방으로 쭉 뻗은 스트레이트 / 어퍼컷!
-			RShX = ChestX + 4.0f; RShY = ChestY - 3.0f;
-			const float TargetY = bUppercut ? (ChestY - 16.0f) : (ChestY - 3.0f);
-			RElbX = RShX + 18.0f * Thrust; RElbY = FMath::Lerp(RShY, TargetY, 0.5f);
-			RWristX = RShX + 38.0f * Thrust; RWristY = TargetY;
-			RFistX = RShX + 47.0f * Thrust; RFistY = TargetY;
+			// 오른팔: 서기=중단(Y=47) 정권 / 숙이기=하단(Y=84) 바닥 높이 로우 스트레이트!
+			RShX = ChestX + 4.0f; RShY = ChestY - 1.0f;
+			const float TargetY = bLowPunch ? 84.0f : (ChestY - 3.0f);
+			RElbX = RShX + 19.0f * Thrust; RElbY = FMath::Lerp(RShY, TargetY, 0.55f);
+			RWristX = RShX + 39.0f * Thrust; RWristY = TargetY;
+			RFistX = RShX + 48.0f * Thrust; RFistY = TargetY;
 		}
 		else if (bIsAttacking && AttackType == EAttackType::Kick)
 		{
-			// [발차기 타격 자세] 왼발을 축으로 삼고 오른발을 전방으로 강력하게 옆차기/돌려차기!
+			// [발차기 타격 자세] 서기=중단 옆차기 / 숙이기=바닥을 스치는 하단 로우 스윕 킥 / 점프=공중 킥!
 			const float KickExt = (Frame == 0) ? 0.85f : ((Frame == 1) ? 1.0f : 0.93f);
 			const bool bLowKick = (Stance == ECharacterStance::Crouching);
 			const bool bJumpKick = (Stance == ECharacterStance::Jumping);
 
-			HipX = 50.0f; HipY = bLowKick ? 84.0f : (bJumpKick ? 68.0f : 74.0f);
-			ChestX = 44.0f; ChestY = HipY - 25.0f;
-			HeadX = 47.0f; HeadY = ChestY - 20.0f;
+			HipX = 50.0f; HipY = bLowKick ? 92.0f : (bJumpKick ? 68.0f : 74.0f);
+			ChestX = bLowKick ? 46.0f : 44.0f; ChestY = HipY - 22.0f;
+			HeadX = bLowKick ? 49.0f : 47.0f; HeadY = ChestY - 19.0f;
 
 			// 지지하는 축발 (뒷다리 맨발 전방 정렬)
-			LKnX = 47.0f; LKnY = HipY + 22.0f;
-			LAnkX = 45.0f; LAnkY = bJumpKick ? 105.0f : 119.0f;
-			LFootX = 53.0f; LFootY = bJumpKick ? 109.0f : 120.5f;
+			LKnX = bLowKick ? 43.0f : 47.0f; LKnY = bLowKick ? 107.0f : (HipY + 22.0f);
+			LAnkX = bLowKick ? 39.0f : 45.0f; LAnkY = bJumpKick ? 105.0f : 119.0f;
+			LFootX = LAnkX + 8.5f; LFootY = bJumpKick ? 109.0f : 120.5f;
 
-			// 전방으로 뻗어 차는 오른발!
-			const float KickTargetY = bLowKick ? 78.0f : (bJumpKick ? 82.0f : 52.0f);
+			// 전방으로 뻗어 차는 오른발 (숙이기 시 바닥 높이 Y=102 하단 스윕!)
+			const float KickTargetY = bLowKick ? 102.0f : (bJumpKick ? 82.0f : 52.0f);
 			RKnX = HipX + 24.0f * KickExt; RKnY = FMath::Lerp(HipY, KickTargetY, 0.55f);
 			RAnkX = HipX + 52.0f * KickExt; RAnkY = KickTargetY;
-			RFootX = RAnkX + 10.0f; RFootY = KickTargetY - 3.0f;
+			RFootX = RAnkX + 10.0f; RFootY = bLowKick ? (KickTargetY + 1.0f) : (KickTargetY - 3.0f);
 
 			// 상체 균형을 잡는 가드 양팔
 			LShX = ChestX - 3.0f; LShY = ChestY - 3.0f;

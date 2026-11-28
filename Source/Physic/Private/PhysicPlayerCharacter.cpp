@@ -336,8 +336,11 @@ void APhysicPlayerCharacter::ExecutePunchAbilityInternal()
 
 	if (AttackSlashSprite)
 	{
+		const bool bLowAttack = (CurrentStance == ECharacterStance::Crouching || bWantsCrouch) && !bIsInAir;
+		const float SlashZ = bLowAttack ? 12.0f : (bIsInAir ? 115.0f : 95.0f);
+		AttackSlashSprite->SetRelativeLocation(FVector(bLowAttack ? 118.0f : 112.0f, 5.0f, SlashZ));
 		AttackSlashSprite->SetSprite(UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType::Punch));
-		AttackSlashSprite->SetSpriteColor(FLinearColor(1.0f, 0.85f, 0.35f, 0.95f));
+		AttackSlashSprite->SetSpriteColor(bLowAttack ? FLinearColor(1.0f, 0.70f, 0.20f, 0.96f) : FLinearColor(1.0f, 0.85f, 0.35f, 0.95f));
 		AttackSlashSprite->SetVisibility(true);
 	}
 
@@ -354,6 +357,9 @@ void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
 
 	if (AttackSlashSprite)
 	{
+		const bool bLowAttack = (CurrentStance == ECharacterStance::Crouching || bWantsCrouch) && !bIsInAir;
+		const float SlashZ = bLowAttack ? 10.0f : (bIsInAir ? 115.0f : 95.0f);
+		AttackSlashSprite->SetRelativeLocation(FVector(bLowAttack ? 122.0f : 112.0f, 5.0f, SlashZ));
 		AttackSlashSprite->SetSprite(UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType::Kick));
 		AttackSlashSprite->SetSpriteColor(FLinearColor(0.35f, 0.95f, 1.0f, 0.95f));
 		AttackSlashSprite->SetVisibility(true);
