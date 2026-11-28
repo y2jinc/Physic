@@ -8,6 +8,7 @@ class UTextBlock;
 class UProgressBar;
 class UBorder;
 class UButton;
+class UCheckBox;
 class UVerticalBox;
 class UWidget;
 
@@ -35,6 +36,8 @@ public:
 	/** 초반 튜토리얼 팝업 표시 상태 및 내용 조회 (자동화 테스트 검증용) */
 	bool IsTutorialPopupVisible() const;
 	FString GetTutorialPopupText() const;
+	bool IsTutorialOptionChecked() const;
+	void SetTutorialOptionCheckedForTest(bool bChecked);
 
 protected:
 	UFUNCTION()
@@ -45,6 +48,9 @@ protected:
 
 	UFUNCTION()
 	void HandleToggleDemoButtonClicked();
+
+	UFUNCTION()
+	void HandleTutorialCheckBoxChanged(bool bIsChecked);
 
 	UFUNCTION()
 	void HandleQuitButtonClicked();
@@ -130,6 +136,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> PauseToggleDemoButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCheckBox> TutorialOptionCheckBox;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> PauseToggleDemoLabel;

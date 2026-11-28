@@ -2,6 +2,15 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-11-28]
+
+### Changed
+- **튜토리얼 팝업을 1회성 인터랙티브 일시정지 방식으로 개편 (`PhysicPlayerController.*`, `PhysicHUDWidget.cpp`, `PhysicAutomationTests.cpp`)**:
+  - **최초 1회 등장 시 화면 일시정지 → 키 입력 즉시 실행·재개 (`UpdateInteractiveTutorial`, `TriggerTutorialPopupForWeakness`, `DismissTutorialPopup`)**: 매 물체마다 팝업이 반복 출력되던 방식을 제거하고, 약점 유형(`PunchOnly`, `KickOnly`, `FreeHit`, `HazardUnbreakable`, `BossArmored`)별로 타격/회피 스윗스팟(`DeltaX 75~240 UU`)에 **최초 1회** 진입할 때만 게임을 일시정지(`SetPause(true)`)하며 중앙 팝업 카드를 표시
+  - **입력 즉시 동작 연계 및 재출력 영구 차단 (`ShownTutorialMask`)**: 안내된 키(`J/좌클릭`, `K/우클릭`, `W/Space`, `S`, `Shift/A`, 또는 스킵 `Enter`)를 누르면 즉시 일시정지가 해제되면서 해당 공격·회피 동작이 바로 실행되며, 한 번 안내된 유형은 이후(재시작 포함) 다시 출력되지 않음 (`-AutoDemo` 자동 시연 중에는 멈추지 않도록 자동 건너뜀)
+  - **숙련자용 튜토리얼 ON/OFF 체크박스 옵션 추가 (`PhysicSaveGame.h`, `PhysicGameState.*`, `PhysicHUDWidget.*`, `PhysicPlayerController.*`)**: `[ESC]` 일시정지 메뉴 내에 `UCheckBox`(`[옵션] 초반 1회 튜토리얼 팝업 표시 (숙련자는 체크 해제)`)를 배치하고 `UPhysicSaveGame::bTutorialPopupsEnabled`에 영구 저장하여 체크 해제 시 이후 플레이에서도 튜토리얼 팝업이 뜨지 않도록 지원
+  - **자동화 테스트 검증 보강 (`Physic.UI.PauseMenuFlow`)**: 평상시 팝업 미노출, 최초 `PunchOnly` 조우 시 일시정지·팝업 노출, 해제 후 동일 유형 재출력 차단, 체크박스 해제 시 미조우 유형(`KickOnly`) 차단까지 전체 생명주기 단언 검증 추가
+
 ## [2026-11-26]
 
 ### Added

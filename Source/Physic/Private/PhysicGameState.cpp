@@ -31,6 +31,7 @@ void APhysicGameState::LoadCareerSaveData()
 			MaxCombo = FMath::Max(MaxCombo, Loaded->BestCombo);
 			MaxChainRecord = FMath::Max(MaxChainRecord, Loaded->BestBowlingChain);
 			TotalObjectsSmashed = FMath::Max(TotalObjectsSmashed, Loaded->TotalObjectsSmashed);
+			bTutorialPopupsEnabled = Loaded->bTutorialPopupsEnabled;
 		}
 	}
 }
@@ -47,8 +48,19 @@ void APhysicGameState::SaveCareerData()
 	SaveInst->BestCombo = MaxCombo;
 	SaveInst->BestBowlingChain = MaxChainRecord;
 	SaveInst->TotalObjectsSmashed = TotalObjectsSmashed;
+	SaveInst->bTutorialPopupsEnabled = bTutorialPopupsEnabled;
 
 	UGameplayStatics::SaveGameToSlot(SaveInst, UPhysicSaveGame::SaveSlotName, UPhysicSaveGame::SaveUserIndex);
+}
+
+void APhysicGameState::SetTutorialPopupsEnabled(bool bEnabled)
+{
+	if (bTutorialPopupsEnabled != bEnabled)
+	{
+		bTutorialPopupsEnabled = bEnabled;
+		SaveCareerData();
+		OnStateChanged.Broadcast();
+	}
 }
 
 void APhysicGameState::ResetStateForNewGame()

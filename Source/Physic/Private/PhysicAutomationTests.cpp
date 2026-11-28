@@ -64,14 +64,38 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 			FootOutlineBottomWorldZ <= 0.5f && FootOutlineBottomWorldZ >= -2.5f);
 	}
 
-	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 게임 진행 중 & Wave 1 튜토리얼 팝업 활성화
+	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 평상시 튜토리얼 팝업 미노출 (매번 뜨지 않음)
 	HUD->RefreshHUD();
 	Test->TestFalse(TEXT("Initial pause menu is closed"), PC->IsPauseMenuOpen());
 	Test->TestFalse(TEXT("Initial world is unpaused"), PC->IsPaused());
 	Test->TestFalse(TEXT("Initial HUD pause menu hidden"), HUD->IsPauseMenuVisible());
-	Test->TestTrue(TEXT("Wave 1 tutorial popup is visible on start"), HUD->IsTutorialPopupVisible());
-	const FString TutText = HUD->GetTutorialPopupText();
-	Test->TestTrue(TEXT("Tutorial popup displays Punch/Kick guide"), TutText.Contains(TEXT("TUTORIAL")) && TutText.Contains(TEXT("J")) && TutText.Contains(TEXT("K")));
+	Test->TestFalse(TEXT("Tutorial popup is hidden by default until first encounter"), HUD->IsTutorialPopupVisible());
+
+	// 1b. 1회성 인터랙티브 튜토리얼 팝업 + 숙련자 옵션 체크박스 검증
+	const bool bOrigTutorialEnabled = GS->IsTutorialPopupsEnabled();
+	HUD->SetTutorialOptionCheckedForTest(true);
+	PC->ResetTutorialHistory();
+	Test->TestTrue(TEXT("Tutorial checkbox is checked when enabled"), HUD->IsTutorialOptionChecked());
+	Test->TestTrue(TEXT("First PunchOnly tutorial triggers pause popup"),
+		PC->TriggerTutorialPopupForWeakness(EObjectWeakness::PunchOnly, EFlightLane::Mid));
+	Test->TestTrue(TEXT("Controller reports tutorial paused"), PC->IsTutorialPopupActive());
+	Test->TestTrue(TEXT("World pauses during tutorial popup"), PC->IsPaused());
+	Test->TestTrue(TEXT("HUD displays tutorial popup while paused"), HUD->IsTutorialPopupVisible());
+	Test->TestTrue(TEXT("Tutorial popup displays Punch key prompt"), HUD->GetTutorialPopupText().Contains(TEXT("[J")));
+
+	Test->TestTrue(TEXT("Pressing J key dismisses PunchOnly tutorial while paused"), PC->HandleTutorialKeyInput(EKeys::J));
+	Test->TestFalse(TEXT("Tutorial popup closes on J key"), PC->IsTutorialPopupActive());
+	Test->TestFalse(TEXT("World resumes after J key"), PC->IsPaused());
+	Test->TestFalse(TEXT("HUD hides tutorial popup after J key"), HUD->IsTutorialPopupVisible());
+	Test->TestFalse(TEXT("Same tutorial type does NOT trigger a second time"),
+		PC->TriggerTutorialPopupForWeakness(EObjectWeakness::PunchOnly, EFlightLane::Mid));
+
+	// 숙련자 체크박스 해제 시 아직 안 본 유형(KickOnly)도 팝업이 뜨지 않음
+	HUD->SetTutorialOptionCheckedForTest(false);
+	Test->TestFalse(TEXT("Tutorial option disabled via checkbox"), GS->IsTutorialPopupsEnabled());
+	Test->TestFalse(TEXT("Disabled tutorial option blocks unseen KickOnly popup"),
+		PC->TriggerTutorialPopupForWeakness(EObjectWeakness::KickOnly, EFlightLane::Mid));
+	HUD->SetTutorialOptionCheckedForTest(bOrigTutorialEnabled);
 
 	// 2. [ESC] 입력(TogglePauseMenu) -> 일시정지 메뉴 열림 & 월드 일시정지 & 커서/포커스 위젯 활성화
 	PC->TogglePauseMenu();

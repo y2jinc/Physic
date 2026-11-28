@@ -28,5 +28,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Physic|SaveData")
 	int32 TotalObjectsSmashed = 0;
+
+	/** 초반 1회성 튜토리얼 팝업 표시 여부 (숙련자는 옵션 체크박스로 해제 가능) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Physic|Options")
+	bool bTutorialPopupsEnabled = true;
 };
 

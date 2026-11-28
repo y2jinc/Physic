@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "PhysicTypes.h"
 #include "PhysicPlayerController.generated.h"
 
 class ACameraActor;
@@ -46,9 +47,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
 	void ToggleAutoDemoFromMenu();
 
+	/** 일시정지 메뉴 체크박스에서 튜토리얼 팝업 옵션 ON/OFF 전환 (SaveGame 영구 저장) */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Options")
+	void SetTutorialPopupsEnabledFromMenu(bool bEnabled);
+
 	/** 게임 종료 요청 (커리어 저장 후 안전 종료) */
 	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
 	void RequestQuitGame();
+
+	/** 1회성 인터랙티브 튜토리얼 팝업 제어 (최초 등장 시 일시정지 -> 키 입력 시 즉시 실행 & 재출력 방지) */
+	bool TriggerTutorialPopupForWeakness(EObjectWeakness Weakness, EFlightLane Lane);
+	void DismissTutorialPopup(bool bExecutePromptedAction = false);
+	bool HandleTutorialKeyInput(const FKey& Key);
+	void ResetTutorialHistory() { ShownTutorialMask = 0; }
+	bool IsTutorialPopupActive() const { return bTutorialPaused; }
+	bool HasShownTutorialForWeakness(EObjectWeakness Weakness) const;
+	FString GetActiveTutorialTitle() const { return ActiveTutorialTitle; }
+	FString GetActiveTutorialKeyPrompt() const { return ActiveTutorialKeyPrompt; }
+	FLinearColor GetActiveTutorialBgColor() const { return ActiveTutorialBgColor; }
+	FLinearColor GetActiveTutorialTitleColor() const { return ActiveTutorialTitleColor; }
 
 	UPhysicHUDWidget* GetHUDWidget() const { return HUDWidget; }
 
@@ -56,7 +73,15 @@ protected:
 	void EnsureSideViewOrthoCamera();
 	void EnsureHUDCreated();
 	void UpdateCameraEffects(float DeltaTime);
+	void UpdateInteractiveTutorial();
 	void ApplyInputModeForMenuState();
+
+	void OnTutorialPunchKeyPressed();
+	void OnTutorialKickKeyPressed();
+	void OnTutorialJumpKeyPressed();
+	void OnTutorialCrouchKeyPressed();
+	void OnTutorialDodgeKeyPressed();
+	void OnTutorialSkipKeyPressed();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Physic|UI")
 	TSubclassOf<UPhysicHUDWidget> HUDWidgetClass;
@@ -75,5 +100,15 @@ private:
 	float CurrentShakeTrauma = 0.0f;
 	float CurrentZoomPunch = 0.0f;
 	bool bPauseMenuOpen = false;
+
+	// 1회성 튜토리얼 일시정지 상태
+	bool bTutorialPaused = false;
+	uint8 ShownTutorialMask = 0;
+	EObjectWeakness ActiveTutorialWeakness = EObjectWeakness::PunchOnly;
+	EFlightLane ActiveTutorialLane = EFlightLane::Mid;
+	FString ActiveTutorialTitle;
+	FString ActiveTutorialKeyPrompt;
+	FLinearColor ActiveTutorialBgColor = FLinearColor(0.06f, 0.10f, 0.22f, 0.94f);
+	FLinearColor ActiveTutorialTitleColor = FLinearColor(1.0f, 0.90f, 0.35f, 1.0f);
 };
 

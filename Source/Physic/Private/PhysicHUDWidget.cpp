@@ -15,6 +15,9 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
+#include "Components/CheckBox.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Engine/World.h"
 #include "Input/Events.h"
 #include "InputCoreTypes.h"
@@ -107,19 +110,19 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	FeedbackBannerBorder->SetContent(FeedbackBannerText);
 
 	// =========================================================================
-	// 3b. 상단 중앙 하부: 초반 플레이 튜토리얼 팝업 카드 (주먹/발/점프/숙이기/회피/보스 실시간 안내)
+	// 3b. 화면 중앙 상단: 1회성 인터랙티브 튜토리얼 일시정지 팝업 카드
 	// =========================================================================
 	TutorialPopupBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialPopupBorder"));
-	TutorialPopupBorder->SetBrushColor(FLinearColor(0.06f, 0.10f, 0.22f, 0.90f));
-	TutorialPopupBorder->SetPadding(FMargin(20.0f, 10.0f));
-	TutorialPopupBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	TutorialPopupBorder->SetBrushColor(FLinearColor(0.06f, 0.10f, 0.22f, 0.94f));
+	TutorialPopupBorder->SetPadding(FMargin(26.0f, 16.0f));
+	TutorialPopupBorder->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* TutSlot = RootCanvas->AddChildToCanvas(TutorialPopupBorder))
 	{
-		TutSlot->SetAnchors(FAnchors(0.5f, 0.0f));
-		TutSlot->SetAlignment(FVector2D(0.5f, 0.0f));
-		TutSlot->SetPosition(FVector2D(0.0f, 94.0f));
-		TutSlot->SetSize(FVector2D(620.0f, 78.0f));
-		TutSlot->SetZOrder(5);
+		TutSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		TutSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		TutSlot->SetPosition(FVector2D(0.0f, -155.0f));
+		TutSlot->SetSize(FVector2D(700.0f, 108.0f));
+		TutSlot->SetZOrder(25);
 	}
 
 	UVerticalBox* TutVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TutorialVBox"));
@@ -128,8 +131,8 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	TutorialTitleText = CreateStyledText(
 		TutVBox,
 		TEXT("TutorialTitleText"),
-		FText::FromString(TEXT("TUTORIAL — WAVE 1 조작 가이드")),
-		15,
+		FText::FromString(TEXT("")),
+		18,
 		FLinearColor(1.0f, 0.90f, 0.35f, 1.0f));
 	if (TutorialTitleText)
 	{
@@ -139,8 +142,8 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	TutorialKeyText = CreateStyledText(
 		TutVBox,
 		TEXT("TutorialKeyText"),
-		FText::FromString(TEXT("붉은 상자: 주먹 [J / 좌클릭]  |  푸른 드럼: 발차기 [K / 우클릭]")),
-		18,
+		FText::FromString(TEXT("")),
+		20,
 		FLinearColor(1.0f, 1.0f, 1.0f, 1.0f));
 	if (TutorialKeyText)
 	{
@@ -250,7 +253,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 		PauseSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		PauseSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 		PauseSlot->SetPosition(FVector2D(0.0f, 0.0f));
-		PauseSlot->SetSize(FVector2D(540.0f, 470.0f));
+		PauseSlot->SetSize(FVector2D(560.0f, 525.0f));
 		PauseSlot->SetZOrder(51);
 	}
 
@@ -312,6 +315,38 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	if (PauseToggleDemoButton)
 	{
 		PauseToggleDemoButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleToggleDemoButtonClicked);
+	}
+
+	// [옵션] 초반 1회 튜토리얼 팝업 체크박스 (숙련자는 체크 해제 시 영구 저장되어 미출력)
+	UBorder* TutorialOptionBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialOptionBorder"));
+	TutorialOptionBorder->SetBrushColor(FLinearColor(0.08f, 0.12f, 0.24f, 0.92f));
+	TutorialOptionBorder->SetPadding(FMargin(14.0f, 9.0f));
+	if (UVerticalBoxSlot* OptSlot = PauseVBox->AddChildToVerticalBox(TutorialOptionBorder))
+	{
+		OptSlot->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
+	}
+
+	UHorizontalBox* TutorialOptionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TutorialOptionRow"));
+	TutorialOptionBorder->SetContent(TutorialOptionRow);
+
+	TutorialOptionCheckBox = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(), TEXT("TutorialOptionCheckBox"));
+	TutorialOptionCheckBox->SetIsChecked(true);
+	TutorialOptionCheckBox->OnCheckStateChanged.AddDynamic(this, &UPhysicHUDWidget::HandleTutorialCheckBoxChanged);
+	if (UHorizontalBoxSlot* CbSlot = TutorialOptionRow->AddChildToHorizontalBox(TutorialOptionCheckBox))
+	{
+		CbSlot->SetPadding(FMargin(0.0f, 0.0f, 12.0f, 0.0f));
+		CbSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	UTextBlock* TutorialOptionLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("TutorialOptionLabel"));
+	TutorialOptionLabel->SetText(FText::FromString(TEXT("[옵션] 초반 1회 튜토리얼 팝업 표시 (숙련자는 체크 해제)")));
+	FSlateFontInfo OptFont = TutorialOptionLabel->GetFont();
+	OptFont.Size = 14;
+	TutorialOptionLabel->SetFont(OptFont);
+	TutorialOptionLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0.92f, 0.96f, 1.0f, 1.0f)));
+	if (UHorizontalBoxSlot* LabelSlot = TutorialOptionRow->AddChildToHorizontalBox(TutorialOptionLabel))
+	{
+		LabelSlot->SetVerticalAlignment(VAlign_Center);
 	}
 
 	QuitButton = CreateMenuButton(
@@ -408,14 +443,21 @@ UButton* UPhysicHUDWidget::CreateMenuButton(
 
 FReply UPhysicHUDWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape && !InKeyEvent.IsRepeat())
+	if (!InKeyEvent.IsRepeat())
 	{
 		if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
 		{
-			if (PC->IsPauseMenuOpen())
+			if (InKeyEvent.GetKey() == EKeys::Escape && PC->IsPauseMenuOpen())
 			{
 				PC->SetPauseMenuOpen(false);
 				return FReply::Handled();
+			}
+			if (PC->IsTutorialPopupActive() && !PC->IsPauseMenuOpen())
+			{
+				if (PC->HandleTutorialKeyInput(InKeyEvent.GetKey()))
+				{
+					return FReply::Handled();
+				}
 			}
 		}
 	}
@@ -445,6 +487,20 @@ FString UPhysicHUDWidget::GetTutorialPopupText() const
 	const FString Title = TutorialTitleText ? TutorialTitleText->GetText().ToString() : FString();
 	const FString Body = TutorialKeyText ? TutorialKeyText->GetText().ToString() : FString();
 	return Title + TEXT(" | ") + Body;
+}
+
+bool UPhysicHUDWidget::IsTutorialOptionChecked() const
+{
+	return TutorialOptionCheckBox && TutorialOptionCheckBox->IsChecked();
+}
+
+void UPhysicHUDWidget::SetTutorialOptionCheckedForTest(bool bChecked)
+{
+	if (TutorialOptionCheckBox)
+	{
+		TutorialOptionCheckBox->SetIsChecked(bChecked);
+	}
+	HandleTutorialCheckBoxChanged(bChecked);
 }
 
 void UPhysicHUDWidget::RefreshHUD()
@@ -580,123 +636,23 @@ void UPhysicHUDWidget::RefreshHUD()
 	}
 
 	// =========================================================================
-	// 초반 튜토리얼 팝업: 접근 중인 가장 가까운 물체의 약점·고도에 맞춰 실시간 키 안내 출력
-	// (Wave 1~2 전 구간 + Wave 3 복합 장갑 보스 접근 시 자동 표시, 이후 자동 숨김)
+	// 1회성 인터랙티브 튜토리얼 일시정지 팝업: 컨트롤러가 최초 조우로 일시정지했을 때만 표시 (평상시 숨김)
 	// =========================================================================
 	const APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer());
 	const bool bPauseOpen = PC && PC->IsPauseMenuOpen();
 	if (TutorialPopupBorder && TutorialTitleText && TutorialKeyText)
 	{
-		const int32 WaveNum = GS->GetStageWaveNumber();
-		if (GS->IsGameOver() || bPauseOpen || WaveNum >= 4)
+		if (PC && PC->IsTutorialPopupActive() && !bPauseOpen && !GS->IsGameOver())
 		{
-			TutorialPopupBorder->SetVisibility(ESlateVisibility::Collapsed);
+			TutorialPopupBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			TutorialPopupBorder->SetBrushColor(PC->GetActiveTutorialBgColor());
+			TutorialTitleText->SetText(FText::FromString(PC->GetActiveTutorialTitle()));
+			TutorialTitleText->SetColorAndOpacity(FSlateColor(PC->GetActiveTutorialTitleColor()));
+			TutorialKeyText->SetText(FText::FromString(PC->GetActiveTutorialKeyPrompt()));
 		}
 		else
 		{
-			const APhysicPlayerCharacter* PlayerChar = PC ? Cast<APhysicPlayerCharacter>(PC->GetPawn()) : nullptr;
-			const float PlayerX = PlayerChar ? PlayerChar->GetActorLocation().X : PhysicConstants::PlayerRunnerX;
-
-			AFlyingObjectBase* ClosestObj = nullptr;
-			float ClosestDeltaX = TNumericLimits<float>::Max();
-			for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
-			{
-				AFlyingObjectBase* Obj = *It;
-				if (!IsValid(Obj) || !Obj->IsObjectActive() || Obj->IsReflectedProjectile())
-				{
-					continue;
-				}
-				const float DeltaX = Obj->GetActorLocation().X - PlayerX;
-				if (DeltaX >= -10.0f && DeltaX <= 980.0f && DeltaX < ClosestDeltaX)
-				{
-					ClosestDeltaX = DeltaX;
-					ClosestObj = Obj;
-				}
-			}
-
-			bool bShowPopup = false;
-			FString TutTitle;
-			FString TutKey;
-			FLinearColor BgColor(0.06f, 0.10f, 0.22f, 0.90f);
-			FLinearColor TitleColor(1.0f, 0.90f, 0.35f, 1.0f);
-
-			if (ClosestObj)
-			{
-				const EObjectWeakness Weak = ClosestObj->GetEffectiveWeakness();
-				const EFlightLane Lane = ClosestObj->GetCurrentFlightLane();
-				const FString LanePrefix = (Lane == EFlightLane::High)
-					? TEXT("[W / Space] 점프 후 ")
-					: ((Lane == EFlightLane::Low) ? TEXT("[S] 숙인 채 ") : TEXT(""));
-
-				if (WaveNum <= 2 || Weak == EObjectWeakness::BossArmored)
-				{
-					bShowPopup = true;
-					switch (Weak)
-					{
-					case EObjectWeakness::PunchOnly:
-						TutTitle = TEXT("TUTORIAL | 붉은 목재 상자 접근! (주먹 약점)");
-						TutKey = FString::Printf(TEXT("%s[J] 또는 [좌클릭] 으로 주먹 격파!"), *LanePrefix);
-						BgColor = FLinearColor(0.24f, 0.06f, 0.05f, 0.92f);
-						TitleColor = FLinearColor(1.0f, 0.52f, 0.32f, 1.0f);
-						break;
-					case EObjectWeakness::KickOnly:
-						TutTitle = TEXT("TUTORIAL | 푸른 강철 드럼 접근! (발차기 반사)");
-						TutKey = FString::Printf(TEXT("%s[K] 또는 [우클릭] 으로 차서 뒤쪽 물체 연쇄 폭파!"), *LanePrefix);
-						BgColor = FLinearColor(0.04f, 0.16f, 0.26f, 0.92f);
-						TitleColor = FLinearColor(0.32f, 0.90f, 1.0f, 1.0f);
-						break;
-					case EObjectWeakness::FreeHit:
-						TutTitle = TEXT("TUTORIAL | 황금 크리스탈 접근! (만능 타격)");
-						TutKey = FString::Printf(TEXT("%s[J] 주먹 또는 [K] 발차기 어느 키로나 격파!"), *LanePrefix);
-						BgColor = FLinearColor(0.22f, 0.17f, 0.03f, 0.92f);
-						TitleColor = FLinearColor(1.0f, 0.92f, 0.30f, 1.0f);
-						break;
-					case EObjectWeakness::BossArmored:
-						TutTitle = TEXT("TUTORIAL | 2단 복합 장갑 보스 접근!");
-						TutKey = FString::Printf(TEXT("%s1타 주먹 [J] 장갑 파쇄  ->  2타 발차기 [K] 반사!"), *LanePrefix);
-						BgColor = FLinearColor(0.26f, 0.10f, 0.03f, 0.94f);
-						TitleColor = FLinearColor(1.0f, 0.72f, 0.22f, 1.0f);
-						break;
-					case EObjectWeakness::HazardUnbreakable:
-					default:
-						TutTitle = TEXT("TUTORIAL | 파괴 불가 가시 기뢰 접근! (타격 금지)");
-						if (Lane == EFlightLane::High)
-						{
-							TutKey = TEXT("[S] 숙이기로 머리 위로 흘려보내세요!");
-						}
-						else if (Lane == EFlightLane::Low)
-						{
-							TutKey = TEXT("[W / Space] 점프로 뛰어넘으세요!");
-						}
-						else
-						{
-							TutKey = TEXT("[Shift / A] 회피 무적으로 안전하게 통과하세요!");
-						}
-						BgColor = FLinearColor(0.20f, 0.04f, 0.24f, 0.94f);
-						TitleColor = FLinearColor(0.95f, 0.45f, 1.0f, 1.0f);
-						break;
-					}
-				}
-			}
-			else if (WaveNum == 1)
-			{
-				bShowPopup = true;
-				TutTitle = TEXT("TUTORIAL — WAVE 1 기본 조작 안내");
-				TutKey = TEXT("붉은 상자: 주먹 [J / 좌클릭]  |  푸른 드럼: 발차기 [K / 우클릭]");
-			}
-
-			if (bShowPopup)
-			{
-				TutorialPopupBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-				TutorialPopupBorder->SetBrushColor(BgColor);
-				TutorialTitleText->SetText(FText::FromString(TutTitle));
-				TutorialTitleText->SetColorAndOpacity(FSlateColor(TitleColor));
-				TutorialKeyText->SetText(FText::FromString(TutKey));
-			}
-			else
-			{
-				TutorialPopupBorder->SetVisibility(ESlateVisibility::Collapsed);
-			}
+			TutorialPopupBorder->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 
@@ -755,6 +711,14 @@ void UPhysicHUDWidget::RefreshHUD()
 					? TEXT("🤖 AI AUTO DEMO: ON  (클릭하여 수동 조작 전환)")
 					: TEXT("🤖 AI AUTO DEMO: OFF (클릭하여 AI 자동 시연)")));
 			}
+			if (TutorialOptionCheckBox)
+			{
+				const bool bWantChecked = GS->IsTutorialPopupsEnabled();
+				if (TutorialOptionCheckBox->IsChecked() != bWantChecked)
+				{
+					TutorialOptionCheckBox->SetIsChecked(bWantChecked);
+				}
+			}
 		}
 	}
 }
@@ -780,6 +744,14 @@ void UPhysicHUDWidget::HandleToggleDemoButtonClicked()
 	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
 	{
 		PC->ToggleAutoDemoFromMenu();
+	}
+}
+
+void UPhysicHUDWidget::HandleTutorialCheckBoxChanged(bool bIsChecked)
+{
+	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
+	{
+		PC->SetTutorialPopupsEnabledFromMenu(bIsChecked);
 	}
 }
 
