@@ -39,6 +39,10 @@ public:
 	bool IsTutorialOptionChecked() const;
 	void SetTutorialOptionCheckedForTest(bool bChecked);
 
+	/** 체력(하트) 회복 시각 이펙트 상태 조회 및 수동 트리거 */
+	void TriggerHealVisualEffect(int32 HealAmount = 1);
+	bool IsHealEffectActive() const;
+
 protected:
 	UFUNCTION()
 	void HandleRestartButtonClicked();
@@ -60,10 +64,16 @@ private:
 	UButton* CreateMenuButton(UVerticalBox* Parent, FName ButtonName, FName LabelName, const FText& DefaultLabel, const FLinearColor& BgColor, float TopPadding, TObjectPtr<UTextBlock>* OutLabel = nullptr);
 
 	UPROPERTY(Transient)
+	TObjectPtr<UBorder> LeftPanelBorder;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HPText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UProgressBar> HPBar;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> HPHealBadgeText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> StanceText;
@@ -145,5 +155,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> QuitButton;
+
+	// 하트(HP) 회복 시각 이펙트 추적 상태
+	int32 LastObservedHP = -1;
+	int32 LastHealedAmount = 0;
+	double HealEffectStartTime = -10.0;
 };
 

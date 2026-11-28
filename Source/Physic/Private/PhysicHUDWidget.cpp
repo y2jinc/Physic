@@ -37,7 +37,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	// =========================================================================
 	// 1. 좌측 상단: 체력(HP), 현재 스탠스/고도, GAS 태그, 웨이브 속도 정보 패널
 	// =========================================================================
-	UBorder* LeftPanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LeftPanelBorder"));
+	LeftPanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LeftPanelBorder"));
 	LeftPanelBorder->SetBrushColor(FLinearColor(0.03f, 0.05f, 0.11f, 0.82f));
 	LeftPanelBorder->SetPadding(FMargin(16.0f, 12.0f));
 	if (UCanvasPanelSlot* LeftSlot = RootCanvas->AddChildToCanvas(LeftPanelBorder))
@@ -46,6 +46,23 @@ void UPhysicHUDWidget::NativeOnInitialized()
 		LeftSlot->SetAlignment(FVector2D(0.0f, 0.0f));
 		LeftSlot->SetPosition(FVector2D(28.0f, 24.0f));
 		LeftSlot->SetSize(FVector2D(430.0f, 180.0f));
+	}
+
+	// 하트 회복 순간 좌측 상단 하트 바 옆에 떠오르는 플로팅 "+1 ♥ HP 회복!" 이펙트 배지
+	HPHealBadgeText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("HPHealBadgeText"));
+	HPHealBadgeText->SetText(FText::FromString(TEXT("+1 ♥ HP 회복!")));
+	FSlateFontInfo HealBadgeFont = HPHealBadgeText->GetFont();
+	HealBadgeFont.Size = 22;
+	HPHealBadgeText->SetFont(HealBadgeFont);
+	HPHealBadgeText->SetColorAndOpacity(FSlateColor(FLinearColor(0.35f, 1.0f, 0.62f, 1.0f)));
+	HPHealBadgeText->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* HealSlot = RootCanvas->AddChildToCanvas(HPHealBadgeText))
+	{
+		HealSlot->SetAnchors(FAnchors(0.0f, 0.0f));
+		HealSlot->SetAlignment(FVector2D(0.0f, 0.0f));
+		HealSlot->SetPosition(FVector2D(468.0f, 34.0f));
+		HealSlot->SetSize(FVector2D(240.0f, 40.0f));
+		HealSlot->SetZOrder(20);
 	}
 
 	UVerticalBox* LeftVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LeftVBox"));
@@ -503,6 +520,26 @@ void UPhysicHUDWidget::SetTutorialOptionCheckedForTest(bool bChecked)
 	HandleTutorialCheckBoxChanged(bChecked);
 }
 
+void UPhysicHUDWidget::TriggerHealVisualEffect(int32 HealAmount)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		HealEffectStartTime = World->GetRealTimeSeconds();
+		LastHealedAmount = FMath::Max(1, HealAmount);
+	}
+}
+
+bool UPhysicHUDWidget::IsHealEffectActive() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || HealEffectStartTime < 0.0)
+	{
+		return false;
+	}
+	const double Elapsed = World->GetRealTimeSeconds() - HealEffectStartTime;
+	return (Elapsed >= 0.0 && Elapsed < 1.35);
+}
+
 void UPhysicHUDWidget::RefreshHUD()
 {
 	UWorld* World = GetWorld();
@@ -515,6 +552,26 @@ void UPhysicHUDWidget::RefreshHUD()
 	const int32 CurHP = GS->GetPlayerHP();
 	const int32 MaxHP = FMath::Max(1, GS->GetMaxPlayerHP());
 
+	// 체력(하트)이 회복된 순간 자동 감지 (라운드 시작 직후 전체 초기화는 제외)
+	if (LastObservedHP >= 0 && CurHP > LastObservedHP && !(CurHP == MaxHP && GS->GetElapsedSurvivalTime() < 0.35f && LastObservedHP == 0))
+	{
+		TriggerHealVisualEffect(CurHP - LastObservedHP);
+	}
+	LastObservedHP = CurHP;
+
+	constexpr double HealEffectDuration = 1.35;
+	const double HealElapsed = (HealEffectStartTime >= 0.0) ? (World->GetRealTimeSeconds() - HealEffectStartTime) : 99.0;
+	const bool bHealActive = (HealElapsed >= 0.0 && HealElapsed < HealEffectDuration);
+	const float HealAlpha = bHealActive ? static_cast<float>(1.0 - (HealElapsed / HealEffectDuration)) : 0.0f;
+	const float HealPulse = bHealActive ? (0.5f + 0.5f * FMath::Sin(static_cast<float>(HealElapsed) * 18.0f)) : 0.0f;
+
+	if (LeftPanelBorder)
+	{
+		const FLinearColor BaseBg(0.03f, 0.05f, 0.11f, 0.82f);
+		const FLinearColor HealBg(0.08f, 0.34f, 0.22f, 0.95f);
+		LeftPanelBorder->SetBrushColor(FMath::Lerp(BaseBg, HealBg, HealAlpha * (0.55f + 0.45f * HealPulse)));
+	}
+
 	if (HPText)
 	{
 		FString Hearts;
@@ -522,12 +579,42 @@ void UPhysicHUDWidget::RefreshHUD()
 		{
 			Hearts += (Index < CurHP) ? TEXT("♥ ") : TEXT("♡ ");
 		}
-		HPText->SetText(FText::FromString(FString::Printf(TEXT("HP: %s(%d / %d)"), *Hearts, CurHP, MaxHP)));
+		const FString HealSuffix = bHealActive ? FString::Printf(TEXT("  +%d ♥!"), FMath::Max(1, LastHealedAmount)) : TEXT("");
+		HPText->SetText(FText::FromString(FString::Printf(TEXT("HP: %s(%d / %d)%s"), *Hearts, CurHP, MaxHP, *HealSuffix)));
+
+		const FLinearColor NormalHPColor(1.0f, 0.35f, 0.42f, 1.0f);
+		const FLinearColor HealHPColor(0.38f, 1.0f, 0.65f, 1.0f);
+		HPText->SetColorAndOpacity(FSlateColor(FMath::Lerp(NormalHPColor, HealHPColor, HealAlpha * (0.5f + 0.5f * HealPulse))));
+
+		const float PopScale = bHealActive ? (1.0f + 0.15f * FMath::Sin(FMath::Min(static_cast<float>(HealElapsed) * 6.5f, PI))) : 1.0f;
+		HPText->SetRenderScale(FVector2D(PopScale, PopScale));
 	}
 
 	if (HPBar)
 	{
 		HPBar->SetPercent(static_cast<float>(CurHP) / static_cast<float>(MaxHP));
+		const FLinearColor NormalBarColor(0.95f, 0.22f, 0.32f, 1.0f);
+		const FLinearColor HealBarColor(0.28f, 1.0f, 0.56f, 1.0f);
+		HPBar->SetFillColorAndOpacity(FMath::Lerp(NormalBarColor, HealBarColor, HealAlpha));
+	}
+
+	if (HPHealBadgeText)
+	{
+		if (bHealActive)
+		{
+			HPHealBadgeText->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			HPHealBadgeText->SetText(FText::FromString(FString::Printf(TEXT("+%d ♥ HP 회복!"), FMath::Max(1, LastHealedAmount))));
+			HPHealBadgeText->SetColorAndOpacity(FSlateColor(FLinearColor(0.38f, 1.0f, 0.65f, FMath::Clamp(HealAlpha * 1.4f, 0.0f, 1.0f))));
+			if (UCanvasPanelSlot* HealSlot = Cast<UCanvasPanelSlot>(HPHealBadgeText->Slot))
+			{
+				const float FloatUp = static_cast<float>(HealElapsed / HealEffectDuration) * 26.0f;
+				HealSlot->SetPosition(FVector2D(468.0f, 34.0f - FloatUp));
+			}
+		}
+		else
+		{
+			HPHealBadgeText->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 
 	if (StanceText)

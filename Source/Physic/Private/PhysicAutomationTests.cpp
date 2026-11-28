@@ -147,6 +147,13 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	GS->RegisterSuccessfulHit(200, EHitJudgement::Perfect, EAttackType::Punch, false, false);
 	Test->TestEqual(TEXT("Ultimate blast does not self-refill Fever gauge"), GS->GetFeverPercent(), FeverBeforeUltHit);
 
+	// 7. 하트(HP) 회복 시각 이펙트 검증: 피격 후 회복 시 하트 회복 글로우/배지 이펙트 자동 활성화
+	GS->ApplyPlayerDamage(1, FText::FromString(TEXT("Test Damage")));
+	HUD->RefreshHUD();
+	GS->RestorePlayerHealth(1);
+	HUD->RefreshHUD();
+	Test->TestTrue(TEXT("Heart heal visual effect activates when HP increases"), HUD->IsHealEffectActive());
+
 	return true;
 }
 

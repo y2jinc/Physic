@@ -4,6 +4,14 @@
 
 ## [2026-11-28]
 
+### Added
+- **체력(하트) 회복 시 HUD 시각·청각 이펙트 추가 (`PhysicHUDWidget.*`, `PhysicGameState.cpp`, `PhysicAutomationTests.cpp`)**:
+  - 복합 장갑 보스 격파 또는 `[금강불괴]` 웨이브 돌파로 하트가 회복되는 순간 좌측 상단 체력 UI에 1.35초간 다중 이펙트 출력:
+    - 하트 텍스트 탄성 확대 팝(`RenderTransform` 스케일 펄스) + 민트/핑크 발광 + `(+1 ♥!)` 강조 표시
+    - 체력 바(`HPBar`) 에메랄드 글로우 플래시 및 좌측 체력 패널 테두리 배경(`LeftPanelBorder`) 은은한 회복 광휘 플래시
+    - 하트 패널 우측에 떠오르며 페이드아웃되는 플로팅 **`+1 ♥ HP 회복!`** 배지(`HPHealBadgeText`) 및 상승 톤 회복 효과음 추가
+  - `Physic.UI.PauseMenuFlow` 자동화 테스트에 피격 → 회복 시 `HUD->IsHealEffectActive()` 활성화 단언 검증 추가
+
 ### Changed
 - **앉아 펀치·앉아 발차기 하단 공격 자세 및 타격 이펙트 고도 분리 (`PhysicSpriteFactory.cpp`, `PhysicPlayerCharacter.cpp`)**:
   - **하단 자세 명확화 (`BuildCharacterFrameSprite`)**: 기존 앉아 펀치가 상향 어퍼컷(`TargetY=44`)으로 서기 펀치(`47`)보다 오히려 높게 뻗어 상·하단 구분이 안 되던 문제를 수정해, 깊게 앉은 자세(`HipY=93, ChestY=73, HeadY=53`)에서 바닥 높이를 가르는 **하단 로우 스트레이트(`TargetY=84`)** 및 **하단 로우 스윕 킥(`KickTargetY=102`)**으로 전면 개편

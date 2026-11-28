@@ -375,6 +375,7 @@ void APhysicGameState::RestorePlayerHealth(int32 HealAmount)
 		PlayerHP = FMath::Min(MaxPlayerHP, PlayerHP + ClampedHeal);
 	}
 
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::FeverStart, 1.35f);
 	ShowFeedbackBanner(
 		FText::FromString(FString::Printf(TEXT("💖 보스 코어 2단 격파 보너스! 체력 +1 회복 (%d / %d)"), PlayerHP, MaxPlayerHP)),
 		FLinearColor(0.35f, 1.0f, 0.55f, 1.0f),
