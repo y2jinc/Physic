@@ -3,6 +3,7 @@
 #include "PhysicGameMode.h"
 #include "PhysicGameState.h"
 #include "PhysicPlayerCharacter.h"
+#include "PhysicAudioSynth.h"
 #include "FlyingObjectBase.h"
 #include "EngineUtils.h"
 #include "Camera/CameraActor.h"
@@ -159,6 +160,12 @@ void APhysicPlayerController::PlayerTick(float DeltaTime)
 	{
 		const APhysicGameState* GS = World->GetGameState<APhysicGameState>();
 		bShowMouseCursor = bPauseMenuOpen || (GS && GS->IsGameOver());
+
+		if (GS)
+		{
+			const bool bDuckBGM = bPauseMenuOpen || bTutorialPaused || GS->IsGameOver();
+			UPhysicAudioSynth::TickBGM(World, GS->IsBGMEnabled(), GS->IsFeverActive(), bDuckBGM);
+		}
 	}
 }
 
@@ -560,6 +567,27 @@ void APhysicPlayerController::SetTutorialPopupsEnabledFromMenu(bool bEnabled)
 	{
 		bTutorialPaused = false;
 		SetPause(bPauseMenuOpen);
+	}
+
+	if (HUDWidget)
+	{
+		HUDWidget->RefreshHUD();
+	}
+}
+
+void APhysicPlayerController::SetBGMEnabledFromMenu(bool bEnabled)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (APhysicGameState* GS = World->GetGameState<APhysicGameState>())
+		{
+			GS->SetBGMEnabled(bEnabled);
+		}
+	}
+
+	if (!bEnabled)
+	{
+		UPhysicAudioSynth::StopBGM();
 	}
 
 	if (HUDWidget)

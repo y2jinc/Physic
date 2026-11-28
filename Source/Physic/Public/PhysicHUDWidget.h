@@ -38,6 +38,8 @@ public:
 	FString GetTutorialPopupText() const;
 	bool IsTutorialOptionChecked() const;
 	void SetTutorialOptionCheckedForTest(bool bChecked);
+	bool IsBGMOptionChecked() const;
+	void SetBGMOptionCheckedForTest(bool bChecked);
 
 	/** 체력(하트) 회복 시각 이펙트 상태 조회 및 수동 트리거 */
 	void TriggerHealVisualEffect(int32 HealAmount = 1);
@@ -55,6 +57,9 @@ protected:
 
 	UFUNCTION()
 	void HandleTutorialCheckBoxChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void HandleBGMCheckBoxChanged(bool bIsChecked);
 
 	UFUNCTION()
 	void HandleQuitButtonClicked();
@@ -149,6 +154,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCheckBox> TutorialOptionCheckBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCheckBox> BGMOptionCheckBox;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> PauseToggleDemoLabel;

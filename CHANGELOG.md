@@ -5,6 +5,16 @@
 ## [2026-11-28]
 
 ### Added
+- **반복 청취에도 질리지 않는 16마디 프로시저럴 챌린지 BGM ("Dojo Spirit") 및 BGM ON/OFF 옵션 구현 (`PhysicAudioSynth.*`, `PhysicPlayerController.*`, `PhysicGameState.*`, `PhysicSaveGame.h`, `PhysicHUDWidget.*`, `PhysicAutomationTests.cpp`)**:
+  - **16마디(정확히 30.0초, 128 BPM, D Minor / Dorian) 4섹션 구성 (`A` 도장 그루브 → `A'` 하모니 도약 → `B` 영웅적 상승 코러스 → `C` 아르페지오 브릿지 & 턴어라운드 필)**:
+    - 킥·스네어·절제된 소프트 하이햇·옥타브 드라이빙 베이스·따뜻한 로즈 일렉트릭 피아노 패드·반짝이는 펜타토닉 아르페지오·비브라토 리드 신스를 다중 트랙 합성
+    - 귀 피로를 유발하는 고주파 치찰음을 막기 위해 1-Pole 로우패스 스무딩(`~3.5kHz`), `tanh` 소프트 리미터, 루프 경계 64샘플 제로크로싱 마이크로 페이드 적용
+  - **실시간 심리스 스트리밍 & 동적 사운드 연출 (`TickBGM`)**:
+    - `USoundWaveProcedural` + `UAudioComponent(bIsUISound=true)`로 1.5초 청크를 끊김 없이 순환 공급하며, **피버 타임** 시 약간의 피치/에너지 상승(`1.045x`), **일시정지·튜토리얼·게임오버** 시 부드러운 볼륨 덕킹(`0.10x`)을 자동 보간
+  - **`[ESC]` 일시정지 메뉴 BGM ON/OFF 체크박스 & 영구 저장 (`UPhysicSaveGame::bBGMEnabled`)**:
+    - 일시정지 메뉴에 `[옵션] 아케이드 챌린지 BGM 재생` 체크박스를 추가해 즉시 켜고 끌 수 있으며 설정이 세이브 파일에 영구 저장됨
+  - **자동화 테스트 4종 확장**: `Physic.Audio.BGMProceduralSynth` 테스트를 신설해 30초(`661,500` 샘플) 길이, 적정 RMS 에너지, 클리핑 방지, 제로크로싱 시작을 검증하고 `Physic.UI.PauseMenuFlow`에 BGM 체크박스 토글 검증 추가
+
 - **체력(하트) 회복 시 HUD 시각·청각 이펙트 추가 (`PhysicHUDWidget.*`, `PhysicGameState.cpp`, `PhysicAutomationTests.cpp`)**:
   - 복합 장갑 보스 격파 또는 `[금강불괴]` 웨이브 돌파로 하트가 회복되는 순간 좌측 상단 체력 UI에 1.35초간 다중 이펙트 출력:
     - 하트 텍스트 탄성 확대 팝(`RenderTransform` 스케일 펄스) + 민트/핑크 발광 + `(+1 ♥!)` 강조 표시

@@ -32,5 +32,9 @@ public:
 	/** 초반 1회성 튜토리얼 팝업 표시 여부 (숙련자는 옵션 체크박스로 해제 가능) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Physic|Options")
 	bool bTutorialPopupsEnabled = true;
+
+	/** 아케이드 배경음악(BGM) 재생 여부 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Physic|Options")
+	bool bBGMEnabled = true;
 };
 

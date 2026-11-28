@@ -51,6 +51,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|Options")
 	void SetTutorialPopupsEnabledFromMenu(bool bEnabled);
 
+	/** 일시정지 메뉴 체크박스에서 BGM 재생 ON/OFF 전환 (SaveGame 영구 저장) */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Options")
+	void SetBGMEnabledFromMenu(bool bEnabled);
+
 	/** 게임 종료 요청 (커리어 저장 후 안전 종료) */
 	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
 	void RequestQuitGame();

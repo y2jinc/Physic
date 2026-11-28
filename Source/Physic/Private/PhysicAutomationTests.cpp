@@ -5,6 +5,7 @@
 #include "PhysicGameState.h"
 #include "PhysicPlayerCharacter.h"
 #include "PhysicSpriteFactory.h"
+#include "PhysicAudioSynth.h"
 #include "PaperFlipbook.h"
 #include "PaperFlipbookComponent.h"
 #include "PaperSprite.h"
@@ -154,6 +155,14 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	HUD->RefreshHUD();
 	Test->TestTrue(TEXT("Heart heal visual effect activates when HP increases"), HUD->IsHealEffectActive());
 
+	// 8. 일시정지 메뉴 BGM ON/OFF 체크박스 옵션 동기화 검증 후 원상 복구
+	const bool bOrigBGMEnabled = GS->IsBGMEnabled();
+	HUD->SetBGMOptionCheckedForTest(false);
+	Test->TestFalse(TEXT("BGM disabled via pause menu checkbox"), GS->IsBGMEnabled());
+	HUD->SetBGMOptionCheckedForTest(true);
+	Test->TestTrue(TEXT("BGM re-enabled via pause menu checkbox"), GS->IsBGMEnabled());
+	HUD->SetBGMOptionCheckedForTest(bOrigBGMEnabled);
+
 	return true;
 }
 
@@ -271,6 +280,38 @@ bool FPhysicFlyingObjectSpritesV2Test::RunTest(const FString& Parameters)
 		{
 			TestEqual(TEXT("Fragment has 6 baked render vertices"), Frag->BakedRenderData.Num(), 6);
 		}
+	}
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FPhysicBGMProceduralSynthTest,
+	"Physic.Audio.BGMProceduralSynth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::ProductFilter)
+
+bool FPhysicBGMProceduralSynthTest::RunTest(const FString& Parameters)
+{
+	int32 SampleRate = 0;
+	const TArray<int16>& PCM = UPhysicAudioSynth::GetOrBuildBGMLoopPCM(SampleRate);
+
+	TestEqual(TEXT("BGM sample rate is 22050 Hz"), SampleRate, 22050);
+	TestEqual(TEXT("BGM 16-bar 128 BPM loop is exactly 30.0 seconds (661500 samples)"), PCM.Num(), 661500);
+
+	if (PCM.Num() > 0)
+	{
+		double SumSq = 0.0;
+		int32 MaxAbs = 0;
+		for (int16 Sample : PCM)
+		{
+			const double Norm = static_cast<double>(Sample) / 32768.0;
+			SumSq += Norm * Norm;
+			MaxAbs = FMath::Max(MaxAbs, FMath::Abs(static_cast<int32>(Sample)));
+		}
+		const double RMS = FMath::Sqrt(SumSq / static_cast<double>(PCM.Num()));
+		TestTrue(TEXT("BGM RMS energy is musical and non-fatiguing (0.04 ~ 0.45)"), RMS >= 0.04 && RMS <= 0.45);
+		TestTrue(TEXT("BGM peak avoids digital hard clipping (< 32000)"), MaxAbs > 3000 && MaxAbs < 32000);
+		TestEqual(TEXT("BGM loop starts cleanly at zero crossing"), static_cast<int32>(PCM[0]), 0);
 	}
 
 	return true;

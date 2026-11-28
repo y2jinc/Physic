@@ -124,6 +124,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|Options")
 	void SetTutorialPopupsEnabled(bool bEnabled);
 
+	UFUNCTION(BlueprintPure, Category = "Physic|Options")
+	bool IsBGMEnabled() const { return bBGMEnabled; }
+
+	UFUNCTION(BlueprintCallable, Category = "Physic|Options")
+	void SetBGMEnabled(bool bEnabled);
+
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	FText GetFeedbackText() const { return FeedbackDisplayTimer > 0.0f ? LastFeedbackText : FText::GetEmpty(); }
 
@@ -160,6 +166,7 @@ private:
 	float ElapsedSurvivalTime = 0.0f;
 	bool bIsGameOver = false;
 	bool bTutorialPopupsEnabled = true;
+	bool bBGMEnabled = true;
 
 	// 웨이브 돌파 시 누적 각성되는 GAS 패시브 특성(Perk) 배율
 	float StrikeReachBonusMultiplier = 1.0f;

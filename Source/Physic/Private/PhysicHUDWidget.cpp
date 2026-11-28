@@ -270,7 +270,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 		PauseSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		PauseSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 		PauseSlot->SetPosition(FVector2D(0.0f, 0.0f));
-		PauseSlot->SetSize(FVector2D(560.0f, 525.0f));
+		PauseSlot->SetSize(FVector2D(560.0f, 580.0f));
 		PauseSlot->SetZOrder(51);
 	}
 
@@ -364,6 +364,38 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	if (UHorizontalBoxSlot* LabelSlot = TutorialOptionRow->AddChildToHorizontalBox(TutorialOptionLabel))
 	{
 		LabelSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	// [옵션] 아케이드 챌린지 배경음악(BGM) ON/OFF 체크박스 (영구 저장)
+	UBorder* BGMOptionBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("BGMOptionBorder"));
+	BGMOptionBorder->SetBrushColor(FLinearColor(0.08f, 0.12f, 0.24f, 0.92f));
+	BGMOptionBorder->SetPadding(FMargin(14.0f, 9.0f));
+	if (UVerticalBoxSlot* BGMOptSlot = PauseVBox->AddChildToVerticalBox(BGMOptionBorder))
+	{
+		BGMOptSlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
+	}
+
+	UHorizontalBox* BGMOptionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("BGMOptionRow"));
+	BGMOptionBorder->SetContent(BGMOptionRow);
+
+	BGMOptionCheckBox = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(), TEXT("BGMOptionCheckBox"));
+	BGMOptionCheckBox->SetIsChecked(true);
+	BGMOptionCheckBox->OnCheckStateChanged.AddDynamic(this, &UPhysicHUDWidget::HandleBGMCheckBoxChanged);
+	if (UHorizontalBoxSlot* BGMCbSlot = BGMOptionRow->AddChildToHorizontalBox(BGMOptionCheckBox))
+	{
+		BGMCbSlot->SetPadding(FMargin(0.0f, 0.0f, 12.0f, 0.0f));
+		BGMCbSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	UTextBlock* BGMOptionLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BGMOptionLabel"));
+	BGMOptionLabel->SetText(FText::FromString(TEXT("[옵션] 아케이드 챌린지 BGM 재생 (도장의 투지 16마디 루프)")));
+	FSlateFontInfo BGMOptFont = BGMOptionLabel->GetFont();
+	BGMOptFont.Size = 14;
+	BGMOptionLabel->SetFont(BGMOptFont);
+	BGMOptionLabel->SetColorAndOpacity(FSlateColor(FLinearColor(0.92f, 0.96f, 1.0f, 1.0f)));
+	if (UHorizontalBoxSlot* BGMLabelSlot = BGMOptionRow->AddChildToHorizontalBox(BGMOptionLabel))
+	{
+		BGMLabelSlot->SetVerticalAlignment(VAlign_Center);
 	}
 
 	QuitButton = CreateMenuButton(
@@ -518,6 +550,20 @@ void UPhysicHUDWidget::SetTutorialOptionCheckedForTest(bool bChecked)
 		TutorialOptionCheckBox->SetIsChecked(bChecked);
 	}
 	HandleTutorialCheckBoxChanged(bChecked);
+}
+
+bool UPhysicHUDWidget::IsBGMOptionChecked() const
+{
+	return BGMOptionCheckBox && BGMOptionCheckBox->IsChecked();
+}
+
+void UPhysicHUDWidget::SetBGMOptionCheckedForTest(bool bChecked)
+{
+	if (BGMOptionCheckBox)
+	{
+		BGMOptionCheckBox->SetIsChecked(bChecked);
+	}
+	HandleBGMCheckBoxChanged(bChecked);
 }
 
 void UPhysicHUDWidget::TriggerHealVisualEffect(int32 HealAmount)
@@ -806,6 +852,14 @@ void UPhysicHUDWidget::RefreshHUD()
 					TutorialOptionCheckBox->SetIsChecked(bWantChecked);
 				}
 			}
+			if (BGMOptionCheckBox)
+			{
+				const bool bWantBGM = GS->IsBGMEnabled();
+				if (BGMOptionCheckBox->IsChecked() != bWantBGM)
+				{
+					BGMOptionCheckBox->SetIsChecked(bWantBGM);
+				}
+			}
 		}
 	}
 }
@@ -839,6 +893,14 @@ void UPhysicHUDWidget::HandleTutorialCheckBoxChanged(bool bIsChecked)
 	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
 	{
 		PC->SetTutorialPopupsEnabledFromMenu(bIsChecked);
+	}
+}
+
+void UPhysicHUDWidget::HandleBGMCheckBoxChanged(bool bIsChecked)
+{
+	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
+	{
+		PC->SetBGMEnabledFromMenu(bIsChecked);
 	}
 }
 
