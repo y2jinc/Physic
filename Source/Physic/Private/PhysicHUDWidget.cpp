@@ -513,7 +513,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	}
 
 	UTextBlock* BGMOptionLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BGMOptionLabel"));
-	BGMOptionLabel->SetText(FText::FromString(TEXT("[옵션] 아케이드 챌린지 BGM 재생 (도장의 투지 16마디 루프)")));
+	BGMOptionLabel->SetText(FText::FromString(TEXT("[옵션] 레트로 MIDI / FM 아케이드 BGM 재생")));
 	FSlateFontInfo BGMOptFont = BGMOptionLabel->GetFont();
 	BGMOptFont.Size = 14;
 	BGMOptionLabel->SetFont(BGMOptFont);

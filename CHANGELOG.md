@@ -10,6 +10,10 @@
   - 오디오 스레드 `OnSoundWaveProceduralUnderflow` 콜백(`FCriticalSection` 동기화) + `bAlwaysPlay = true` + `EVirtualizationMode::PlayWhenSilent` + 4~6초 선행 버퍼링을 결합해 장시간 플레이나 프레임 드랍 중에도 끊김 없이 무한 루프 보장
 
 ### Changed
+- **프로시저럴 BGM을 90년대 레트로 MIDI / FM 음원(SoundBlaster OPL3 / 아케이드) 스타일로 전면 개편 (`PhysicAudioSynth.cpp`, `PhysicHUDWidget.cpp`)**:
+  - 2-Operator FM 합성(`SynthFM2Op`)과 레트로 펄스파(`RetroPulse`)를 도입해 **90년대 FM 슬랩 베이스(GM #37), DX/OPL3 타인 스타카토 코드, 25% 펄스 칩튠 아르페지오, 열혈 FM 브라스 리드, 클래식 MIDI 탐탐(Tom-Tom) 턴어라운드 필**로 전면 재작곡 (`Dojo Spirit 1994`, 128 BPM / 16마디 30.0초 무한 루프)
+  - 16-bit DAC 감성의 선명한 고음 질감(`LPAlpha = 0.78`)과 소프트 리미터를 적용해 레트로 MIDI 특유의 경쾌한 타격감을 살리면서 귀 피로를 방지
+
 - **예측 플레이용 비행 시야·접근 공간 대폭 확장 (`PhysicPlayerController.*`, `PhysicTypes.h`, `PhysicStageScenery.cpp`)**:
   - 카메라 줌과 중심을 `BaseOrthoWidth = 860 → 1140`, `BaseCameraLocation = (120, 1100, 210) → (250, 1100, 275)`(16:9 가시 폭 `~1530 → ~2027 UU`, `X: -763 ~ +1263`)로 확장
   - 플레이어를 좌측 가장자리(`PlayerRunnerX = -510 → -620`)로, 스포너를 우측 경계 바깥(`SpawnerStartX = +945 → +1320`)으로 확장해 가시 접근 거리를 `1280 UU → 1768 UU`(**+38% 확장**, 후반 최고 배속에서도 약 1초, 초·중반 1.8~3.0초의 넉넉한 예측 시야 확보)

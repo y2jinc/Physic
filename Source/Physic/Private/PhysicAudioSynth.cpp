@@ -26,6 +26,20 @@ namespace
 		return 440.0f * FMath::Pow(2.0f, (static_cast<float>(MidiNote) - 69.0f) / 12.0f);
 	}
 
+	// 2-Operator FM 합성 유틸리티 (90년대 SoundBlaster / OPL3 / 아케이드 FM 음원 특유의 윤기)
+	float SynthFM2Op(float CarrierPhase, float ModPhase, float ModIndex)
+	{
+		return FMath::Sin(CarrierPhase + ModIndex * FMath::Sin(ModPhase));
+	}
+
+	// 클래식 레트로 펄스파 (Duty = 0.25f / 0.50f)
+	float RetroPulse(float Phase, float Duty)
+	{
+		const float Norm = FMath::Fmod(Phase / (2.0f * PI), 1.0f);
+		const float Wrapped = (Norm < 0.0f) ? (Norm + 1.0f) : Norm;
+		return (Wrapped < Duty) ? 1.0f : -1.0f;
+	}
+
 	// 부드러운 삼각파 (-1 ~ +1)
 	float SoftTriangle(float Phase)
 	{
@@ -269,87 +283,96 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 	}
 
 	// =========================================================================
-	// "Dojo Spirit" — 128 BPM, 16마디(정확히 30.0초) 심리스 아케이드 챌린지 BGM
-	// - 조성: D Minor / Dorian (도전의식을 고취하는 영웅적 무도 아케이드 톤)
-	// - 구성: A(집중 그루브) -> A'(하모니 상승) -> B(영웅적 코러스) -> C(아르페지오 브릿지 & 턴어라운드)
-	// - 반복 청취 시 귀가 피로하지 않도록 따뜻한 삼각파/사인파/로즈 패드 + 마스터 로우패스 + 소프트 리미터 적용
+	// "Dojo Spirit 1994" — 90년대 레트로 MIDI / FM 음원(SoundBlaster OPL3 / 아케이드) 16마디(30.0초) BGM
+	// - 템포: 128 BPM, 16마디(256 스텝, 정확히 30.0초 / 661,500 샘플 심리스 루프)
+	// - 음색: 2-Op FM 슬랩 베이스 + FM 브라스/리드 + DX/OPL3 스타카토 코드 + 25% 펄스 아르페지오 + GM 드럼/탐 필
+	// - 구성: A(경쾌한 아케이드 오프닝) -> A'(하모니 업) -> B(열혈 브라스 코러스) -> C(아르페지오 브릿지 & 탐탐 필)
 	// =========================================================================
 	constexpr int32 NumBars = 16;
 	constexpr int32 StepsPerBar = 16;
 	constexpr int32 TotalSteps = NumBars * StepsPerBar; // 256 steps
-	constexpr double StepSec = 60.0 / 128.0 / 4.0;      // 0.1171875s -> 256 * 0.1171875 = 30.0s exact
+	constexpr double StepSec = 60.0 / 128.0 / 4.0;      // 0.1171875s -> 30.0s exact
 	constexpr int32 TotalSamples = static_cast<int32>(30.0 * BGMSampleRate); // 661,500 samples
 
 	TArray<float> MixBuffer;
 	MixBuffer.Init(0.0f, TotalSamples);
 
-	// 16마디 코드 진행 (각 마디 4음: Root, 3rd/4th, 5th, 7th/6th MIDI)
+	// 16마디 코드 진행 (GM / 아케이드 액션 스타일)
 	struct FBarChord
 	{
 		int32 BassMidi;
-		int32 PadNotes[4];
+		int32 ChordNotes[3];
 		int32 ArpNotes[4];
 	};
 
 	const FBarChord Chords[NumBars] = {
-		// Section A (Bars 0-3): Dm7 -> Bbmaj7 -> C6 -> Am7
-		{ 38, { 50, 53, 57, 60 }, { 62, 65, 69, 72 } },
-		{ 34, { 46, 50, 53, 57 }, { 58, 62, 65, 69 } },
-		{ 36, { 48, 52, 55, 57 }, { 60, 64, 67, 69 } },
-		{ 33, { 45, 48, 52, 55 }, { 57, 60, 64, 67 } },
+		// Section A (Bars 0-3): Dm -> Bb -> C -> Am
+		{ 38, { 50, 53, 57 }, { 62, 65, 69, 74 } },
+		{ 34, { 46, 50, 53 }, { 58, 62, 65, 70 } },
+		{ 36, { 48, 52, 55 }, { 60, 64, 67, 72 } },
+		{ 33, { 45, 48, 52 }, { 57, 60, 64, 69 } },
 
-		// Section A' (Bars 4-7): Dm7 -> Fmaj7 -> Gm7 -> A7sus4
-		{ 38, { 50, 53, 57, 60 }, { 62, 65, 69, 74 } },
-		{ 41, { 53, 57, 60, 64 }, { 65, 69, 72, 76 } },
-		{ 43, { 55, 58, 62, 65 }, { 67, 70, 74, 77 } },
-		{ 33, { 45, 50, 52, 55 }, { 57, 62, 64, 69 } },
+		// Section A' (Bars 4-7): Dm -> F -> Gm -> A7
+		{ 38, { 50, 53, 57 }, { 62, 65, 69, 74 } },
+		{ 41, { 53, 57, 60 }, { 65, 69, 72, 77 } },
+		{ 43, { 55, 58, 62 }, { 67, 70, 74, 79 } },
+		{ 33, { 45, 49, 52 }, { 57, 61, 64, 69 } },
 
-		// Section B (Bars 8-11, Heroic Chorus): Bbmaj7 -> C -> Dm7 -> Fmaj7
-		{ 34, { 46, 50, 53, 57 }, { 58, 62, 65, 69 } },
-		{ 36, { 48, 52, 55, 60 }, { 60, 64, 67, 72 } },
-		{ 38, { 50, 53, 57, 60 }, { 62, 65, 69, 72 } },
-		{ 41, { 53, 57, 60, 64 }, { 65, 69, 72, 76 } },
+		// Section B (Bars 8-11, Heroic Retro Chorus): Bb -> C -> Dm -> F
+		{ 34, { 46, 50, 53 }, { 58, 62, 65, 70 } },
+		{ 36, { 48, 52, 55 }, { 60, 64, 67, 72 } },
+		{ 38, { 50, 53, 57 }, { 62, 65, 69, 74 } },
+		{ 41, { 53, 57, 60 }, { 65, 69, 72, 77 } },
 
-		// Section C (Bars 12-15, Spirit Bridge & Turnaround): Gm7 -> Am7 -> Bbmaj7 -> A7sus4
-		{ 43, { 55, 58, 62, 65 }, { 67, 70, 74, 77 } },
-		{ 33, { 45, 48, 52, 55 }, { 57, 60, 64, 67 } },
-		{ 34, { 46, 50, 53, 57 }, { 58, 62, 65, 69 } },
-		{ 33, { 45, 50, 52, 55 }, { 57, 61, 64, 69 } }
+		// Section C (Bars 12-15, Arcade Bridge & Tom Turnaround): Gm -> Am -> Bb -> A7
+		{ 43, { 55, 58, 62 }, { 67, 70, 74, 79 } },
+		{ 33, { 45, 48, 52 }, { 57, 60, 64, 69 } },
+		{ 34, { 46, 50, 53 }, { 58, 62, 65, 70 } },
+		{ 33, { 45, 49, 52 }, { 57, 61, 64, 69 } }
 	};
 
-	// 16마디 리드 멜로디 (스텝 인덱스 0..255, 길이(스텝 수), MIDI 음정)
+	// 16마디 레트로 MIDI 리드 멜로디 (경쾌한 스타카토 + 싱코페이션 + 열혈 코러스)
 	struct FLeadNote
 	{
 		int32 Step;
 		int32 LenSteps;
 		int32 Midi;
 		float Vel;
+		bool bBrassLayer; // 코러스에서 FM 브라스 레이어 추가
 	};
 
 	const FLeadNote LeadNotes[] = {
-		// Section A (Bars 0-3): 단단하고 리드미컬한 도장 테마
-		{   0, 3, 62, 0.85f }, {   3, 3, 65, 0.80f }, {   6, 2, 69, 0.90f }, {   8, 4, 67, 0.82f }, {  12, 4, 65, 0.78f },
-		{  16, 3, 62, 0.85f }, {  19, 3, 65, 0.82f }, {  22, 2, 67, 0.88f }, {  24, 6, 69, 0.90f }, {  30, 2, 67, 0.72f },
-		{  32, 3, 67, 0.85f }, {  35, 3, 69, 0.88f }, {  38, 2, 72, 0.94f }, {  40, 4, 69, 0.84f }, {  44, 4, 67, 0.78f },
-		{  48, 4, 64, 0.80f }, {  52, 2, 67, 0.76f }, {  54, 2, 69, 0.84f }, {  56, 6, 67, 0.78f },
+		// Section A (Bars 0-3): 캐치하고 리드미컬한 90년대 아케이드 메인 리프
+		{   0, 2, 62, 0.90f, false }, {   2, 2, 65, 0.85f, false }, {   4, 2, 69, 0.95f, false }, {   6, 2, 67, 0.86f, false },
+		{   8, 3, 65, 0.88f, false }, {  11, 2, 62, 0.84f, false }, {  13, 3, 65, 0.86f, false },
+		{  16, 2, 62, 0.88f, false }, {  18, 2, 65, 0.86f, false }, {  20, 2, 67, 0.92f, false }, {  22, 2, 69, 0.95f, false },
+		{  24, 5, 70, 0.94f, false }, {  30, 2, 69, 0.82f, false },
+		{  32, 2, 67, 0.90f, false }, {  34, 2, 69, 0.90f, false }, {  36, 2, 72, 0.98f, false }, {  38, 2, 69, 0.88f, false },
+		{  40, 3, 67, 0.88f, false }, {  43, 2, 64, 0.84f, false }, {  45, 3, 67, 0.86f, false },
+		{  48, 3, 64, 0.88f, false }, {  51, 3, 67, 0.90f, false }, {  54, 2, 69, 0.92f, false }, {  56, 6, 67, 0.86f, false },
 
-		// Section A' (Bars 4-7): 옥타브 위로 도약하며 도전의식 고취
-		{  64, 3, 69, 0.90f }, {  67, 3, 72, 0.88f }, {  70, 2, 74, 0.96f }, {  72, 4, 72, 0.86f }, {  76, 4, 69, 0.82f },
-		{  80, 3, 69, 0.88f }, {  83, 3, 72, 0.86f }, {  86, 2, 76, 0.95f }, {  88, 6, 74, 0.90f }, {  94, 2, 72, 0.76f },
-		{  96, 3, 70, 0.86f }, {  99, 3, 74, 0.90f }, { 102, 2, 72, 0.88f }, { 104, 4, 70, 0.84f }, { 108, 4, 69, 0.82f },
-		{ 112, 4, 69, 0.86f }, { 116, 4, 67, 0.82f }, { 120, 6, 69, 0.88f },
+		// Section A' (Bars 4-7): 옥타브 위로 도약하는 MIDI 멜로디
+		{  64, 2, 69, 0.94f, false }, {  66, 2, 72, 0.92f, false }, {  68, 2, 74, 1.00f, false }, {  70, 2, 72, 0.90f, false },
+		{  72, 3, 69, 0.92f, false }, {  75, 2, 67, 0.86f, false }, {  77, 3, 69, 0.90f, false },
+		{  80, 2, 69, 0.92f, false }, {  82, 2, 72, 0.92f, false }, {  84, 2, 76, 0.98f, false }, {  86, 2, 74, 0.94f, false },
+		{  88, 5, 72, 0.94f, false }, {  94, 2, 69, 0.84f, false },
+		{  96, 2, 70, 0.92f, false }, {  98, 2, 74, 0.96f, false }, { 100, 2, 72, 0.92f, false }, { 102, 2, 70, 0.88f, false },
+		{ 104, 3, 69, 0.90f, false }, { 107, 2, 67, 0.86f, false }, { 109, 3, 70, 0.88f, false },
+		{ 112, 4, 69, 0.92f, false }, { 116, 2, 73, 0.94f, false }, { 118, 2, 76, 0.96f, false }, { 120, 6, 73, 0.92f, false },
 
-		// Section B (Bars 8-11): 영웅적 상승 코러스
-		{ 128, 4, 74, 0.96f }, { 132, 2, 72, 0.86f }, { 134, 2, 70, 0.84f }, { 136, 4, 69, 0.90f }, { 140, 4, 65, 0.82f },
-		{ 144, 4, 72, 0.94f }, { 148, 2, 74, 0.92f }, { 150, 2, 76, 0.98f }, { 152, 6, 74, 0.94f }, { 158, 2, 72, 0.80f },
-		{ 160, 3, 74, 0.96f }, { 163, 3, 76, 0.94f }, { 166, 2, 77, 1.00f }, { 168, 4, 76, 0.90f }, { 172, 4, 74, 0.88f },
-		{ 176, 4, 72, 0.92f }, { 180, 2, 69, 0.84f }, { 182, 2, 72, 0.88f }, { 184, 6, 74, 0.92f },
+		// Section B (Bars 8-11): 열혈 FM 브라스 + 리드 코러스!
+		{ 128, 3, 74, 1.00f, true }, { 131, 3, 72, 0.92f, true }, { 134, 2, 70, 0.92f, true }, { 136, 4, 69, 0.94f, true }, { 140, 4, 65, 0.88f, true },
+		{ 144, 3, 72, 0.96f, true }, { 147, 3, 74, 0.96f, true }, { 150, 2, 76, 1.00f, true }, { 152, 6, 74, 0.98f, true }, { 158, 2, 72, 0.86f, true },
+		{ 160, 2, 74, 1.00f, true }, { 162, 2, 76, 0.98f, true }, { 164, 2, 77, 1.00f, true }, { 166, 2, 76, 0.94f, true },
+		{ 168, 4, 74, 0.96f, true }, { 172, 4, 69, 0.90f, true },
+		{ 176, 3, 72, 0.96f, true }, { 179, 3, 69, 0.90f, true }, { 182, 2, 72, 0.94f, true }, { 184, 6, 74, 0.98f, true },
 
-		// Section C (Bars 12-15): 숨 고르기 브릿지 & 루프 복귀 빌드업
-		{ 192, 6, 70, 0.80f }, { 198, 2, 69, 0.76f }, { 200, 4, 67, 0.78f }, { 204, 4, 65, 0.74f },
-		{ 208, 6, 69, 0.82f }, { 214, 2, 67, 0.76f }, { 216, 6, 64, 0.78f },
-		{ 224, 3, 65, 0.84f }, { 227, 3, 69, 0.86f }, { 230, 2, 70, 0.90f }, { 232, 4, 72, 0.92f }, { 236, 4, 74, 0.94f },
-		{ 240, 4, 72, 0.88f }, { 244, 4, 69, 0.86f }, { 248, 4, 67, 0.84f }, { 252, 3, 64, 0.80f }
+		// Section C (Bars 12-15): 90년대 게임 브릿지 & 루프 복귀 리프
+		{ 192, 4, 70, 0.88f, false }, { 196, 2, 69, 0.84f, false }, { 198, 2, 67, 0.86f, false }, { 200, 4, 65, 0.86f, false }, { 204, 4, 67, 0.86f, false },
+		{ 208, 4, 69, 0.90f, false }, { 212, 2, 67, 0.84f, false }, { 214, 2, 64, 0.86f, false }, { 216, 6, 67, 0.88f, false },
+		{ 224, 2, 65, 0.90f, true  }, { 226, 2, 69, 0.92f, true  }, { 228, 2, 70, 0.94f, true  }, { 230, 2, 72, 0.96f, true  },
+		{ 232, 4, 74, 0.98f, true  }, { 236, 4, 72, 0.94f, true  },
+		{ 240, 3, 73, 0.96f, true  }, { 243, 3, 76, 0.98f, true  }, { 246, 2, 73, 0.92f, true  }, { 248, 4, 69, 0.92f, true  }
 	};
 
 	uint32 NoiseRng = 0x51A7F329u;
@@ -359,97 +382,79 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 		return (static_cast<float>(NoiseRng & 0xFFFFu) / 32768.0f) - 1.0f;
 	};
 
-	// 1) 따뜻한 로즈 스타일 일렉트릭 피아노 패드 (마디 단위)
-	for (int32 Bar = 0; Bar < NumBars; ++Bar)
-	{
-		const int32 BarStart = FMath::RoundToInt(Bar * StepsPerBar * StepSec * BGMSampleRate);
-		const int32 BarEnd = FMath::Min(TotalSamples, FMath::RoundToInt((Bar + 1) * StepsPerBar * StepSec * BGMSampleRate));
-		const int32 BarLen = BarEnd - BarStart;
-		const float SectionPadGain = (Bar >= 8 && Bar < 12) ? 0.145f : ((Bar >= 12) ? 0.130f : 0.115f);
-
-		float Phases[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		float Freqs[4];
-		for (int32 n = 0; n < 4; ++n)
-		{
-			Freqs[n] = MidiToFreq(Chords[Bar].PadNotes[n]);
-		}
-
-		for (int32 i = 0; i < BarLen; ++i)
-		{
-			const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
-			const float BarDur = static_cast<float>(BarLen) / static_cast<float>(BGMSampleRate);
-			const float Attack = FMath::Clamp(T / 0.035f, 0.0f, 1.0f);
-			const float Release = FMath::Clamp((BarDur - T) / 0.11f, 0.0f, 1.0f);
-			const float Decay = 0.55f + 0.45f * FMath::Exp(-T * 1.65f);
-			const float Env = Attack * Release * Decay;
-
-			float ChordSample = 0.0f;
-			for (int32 n = 0; n < 4; ++n)
-			{
-				Phases[n] += (Freqs[n] * 2.0f * PI) / static_cast<float>(BGMSampleRate);
-				// 기본 사인파 + 은은한 2배음 벨(초반 감쇠)
-				const float Bell = 0.20f * FMath::Exp(-T * 5.5f) * FMath::Sin(Phases[n] * 2.0f);
-				ChordSample += (FMath::Sin(Phases[n]) + Bell);
-			}
-			MixBuffer[BarStart + i] += (ChordSample * 0.25f) * Env * SectionPadGain;
-		}
-	}
-
-	// 2) 스텝 기반 드럼(킥/스네어/소프트 하이햇) + 드라이빙 베이스 + 반짝이는 아르페지오
+	// 1) 스텝 기반 레트로 MIDI 드럼(킥/스네어/하이햇/탐 필) + FM 슬랩 베이스 + FM 스타카토 코드 + 25% 펄스 아르페지오
 	for (int32 Step = 0; Step < TotalSteps; ++Step)
 	{
 		const int32 Bar = Step / StepsPerBar;
 		const int32 LocalStep = Step % StepsPerBar;
 		const int32 StartSample = FMath::RoundToInt(Step * StepSec * BGMSampleRate);
-		const bool bIsBridge = (Bar >= 12);
 		const bool bIsChorus = (Bar >= 8 && Bar < 12);
-		const bool bIsTurnaroundFill = (Bar == 15 && LocalStep >= 12);
+		const bool bIsBridge = (Bar >= 12);
+		const bool bIsTomFill = (Bar == 15 && LocalStep >= 10);
 
-		// 2a) Kick Drum (Four-on-the-floor + syncopated martial push)
+		// 1a) Retro GM Kick Drum (펀치감 있는 90년대 아케이드 킥)
 		const bool bKickHit = (LocalStep == 0 || LocalStep == 6 || LocalStep == 8 || LocalStep == 14)
-			|| (bIsChorus && LocalStep == 4);
-		if (bKickHit && !bIsTurnaroundFill)
+			|| (bIsChorus && LocalStep == 10);
+		if (bKickHit && !bIsTomFill)
 		{
-			const float KickVel = (LocalStep == 0 || LocalStep == 8) ? 0.34f : 0.23f;
-			const int32 KickSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.155f * BGMSampleRate));
+			const float KickVel = (LocalStep == 0 || LocalStep == 8) ? 0.34f : 0.24f;
+			const int32 KickSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.135f * BGMSampleRate));
 			float KickPhase = 0.0f;
 			for (int32 i = 0; i < KickSamples; ++i)
 			{
 				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
-				const float Freq = 46.0f + 98.0f * FMath::Exp(-T * 34.0f);
+				const float Freq = 44.0f + 125.0f * FMath::Exp(-T * 42.0f);
 				KickPhase += (Freq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
-				const float Env = FMath::Exp(-T * 19.0f);
-				MixBuffer[StartSample + i] += FMath::Sin(KickPhase) * Env * KickVel;
+				const float Click = (T < 0.004f) ? (NextNoise() * 0.25f * (1.0f - T / 0.004f)) : 0.0f;
+				const float Env = FMath::Exp(-T * 22.0f);
+				MixBuffer[StartSample + i] += (FMath::Sin(KickPhase) * Env + Click) * KickVel;
 			}
 		}
 
-		// 2b) Snare Drum (Beats 2 & 4 + Bar 15 turnaround fill)
-		const bool bSnareHit = (LocalStep == 4 || LocalStep == 12) || (bIsTurnaroundFill && (LocalStep == 13 || LocalStep == 14 || LocalStep == 15));
-		if (bSnareHit)
+		// 1b) Retro GM Snare Drum (Beats 2 & 4)
+		if ((LocalStep == 4 || LocalStep == 12) && !bIsTomFill)
 		{
-			const float SnareVel = bIsTurnaroundFill ? (0.14f + 0.04f * (LocalStep - 12)) : 0.21f;
-			const int32 SnareSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.13f * BGMSampleRate));
+			const float SnareVel = bIsChorus ? 0.25f : 0.21f;
+			const int32 SnareSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.125f * BGMSampleRate));
 			float BodyPhase = 0.0f;
-			float PrevNoise = 0.0f;
+			float PrevN = 0.0f;
 			for (int32 i = 0; i < SnareSamples; ++i)
 			{
 				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
-				BodyPhase += (192.0f * 2.0f * PI) / static_cast<float>(BGMSampleRate);
-				const float Body = FMath::Sin(BodyPhase) * FMath::Exp(-T * 32.0f) * 0.55f;
-				const float RawN = NextNoise();
-				const float ShapedN = (RawN - PrevNoise * 0.45f) * FMath::Exp(-T * 24.0f) * 0.45f;
-				PrevNoise = RawN;
-				MixBuffer[StartSample + i] += (Body + ShapedN) * SnareVel;
+				const float BodyFreq = 185.0f + 65.0f * FMath::Exp(-T * 45.0f);
+				BodyPhase += (BodyFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
+				const float Body = FMath::Sin(BodyPhase) * FMath::Exp(-T * 30.0f) * 0.45f;
+				const float N = NextNoise();
+				const float CrispNoise = (N - PrevN * 0.30f) * FMath::Exp(-T * 22.0f) * 0.55f;
+				PrevN = N;
+				MixBuffer[StartSample + i] += (Body + CrispNoise) * SnareVel;
 			}
 		}
 
-		// 2c) Soft Hi-Hat (귀에 거슬리지 않게 매우 절제된 레벨)
-		const bool bHatHit = bIsChorus ? true : ((LocalStep % 2) == 0);
-		if (bHatHit)
+		// 1c) Classic 90s MIDI Tom-Tom Turnaround Fill (Bar 15 steps 10..15)
+		if (bIsTomFill && (LocalStep == 10 || LocalStep == 12 || LocalStep == 13 || LocalStep == 14 || LocalStep == 15))
 		{
-			const bool bOffBeat = (LocalStep % 4) == 2;
-			const float HatVel = bOffBeat ? 0.055f : 0.028f;
-			const int32 HatSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.032f * BGMSampleRate));
+			const float TomBaseFreq = (LocalStep == 10) ? 240.0f : ((LocalStep <= 13) ? 175.0f : 120.0f);
+			const int32 TomSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.14f * BGMSampleRate));
+			float TomPhase = 0.0f;
+			for (int32 i = 0; i < TomSamples; ++i)
+			{
+				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
+				const float Freq = TomBaseFreq * (0.68f + 0.52f * FMath::Exp(-T * 26.0f));
+				TomPhase += (Freq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
+				const float Env = FMath::Exp(-T * 18.0f);
+				MixBuffer[StartSample + i] += FMath::Sin(TomPhase) * Env * 0.27f;
+			}
+		}
+
+		// 1d) Crisp Retro Closed / Open Hi-Hat
+		const bool bHatHit = ((LocalStep % 2) == 0) || (bIsChorus && (LocalStep % 4 == 3));
+		if (bHatHit && !bIsTomFill)
+		{
+			const bool bOpenHat = (LocalStep == 14);
+			const float HatVel = bOpenHat ? 0.075f : ((LocalStep % 4 == 2) ? 0.060f : 0.035f);
+			const float HatDecay = bOpenHat ? 32.0f : 125.0f;
+			const int32 HatSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>((bOpenHat ? 0.085f : 0.028f) * BGMSampleRate));
 			float PrevN = 0.0f;
 			for (int32 i = 0; i < HatSamples; ++i)
 			{
@@ -457,93 +462,135 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 				const float N = NextNoise();
 				const float HP = N - PrevN;
 				PrevN = N;
-				MixBuffer[StartSample + i] += HP * FMath::Exp(-T * 115.0f) * HatVel;
+				MixBuffer[StartSample + i] += HP * FMath::Exp(-T * HatDecay) * HatVel;
 			}
 		}
 
-		// 2d) Driving Synth Bass (옥타브 펌핑 리듬)
+		// 1e) 90s FM Slap / Synth Bass (GM #37/#39 특유의 탄력 있는 FM 슬랩 어택!)
 		const bool bBassHit = (LocalStep % 2 == 0) || (LocalStep == 15);
 		if (bBassHit)
 		{
 			const bool bOctaveUp = (LocalStep == 2 || LocalStep == 6 || LocalStep == 10 || LocalStep == 14 || LocalStep == 15);
 			const int32 BassMidi = Chords[Bar].BassMidi + (bOctaveUp ? 12 : 0);
 			const float BassFreq = MidiToFreq(BassMidi);
-			const float BassVel = (LocalStep % 4 == 0) ? 0.25f : 0.17f;
-			const float NoteDur = (LocalStep == 15) ? static_cast<float>(StepSec * 0.85) : static_cast<float>(StepSec * 1.65);
+			const float BassVel = (LocalStep % 4 == 0) ? 0.26f : 0.19f;
+			const float NoteDur = (LocalStep == 15) ? static_cast<float>(StepSec * 0.85) : static_cast<float>(StepSec * 1.45);
 			const int32 BassSamples = FMath::Min(TotalSamples - StartSample, FMath::RoundToInt(NoteDur * BGMSampleRate));
 
-			float BassPhase = 0.0f;
+			float CPhase = 0.0f;
+			float MPhase = 0.0f;
 			for (int32 i = 0; i < BassSamples; ++i)
 			{
 				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
-				BassPhase += (BassFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
-				const float Attack = FMath::Clamp(T / 0.008f, 0.0f, 1.0f);
-				const float Release = FMath::Clamp((NoteDur - T) / 0.022f, 0.0f, 1.0f);
-				const float Pluck = 0.55f + 0.45f * FMath::Exp(-T * 11.0f);
-				const float Wave = 0.68f * SoftTriangle(BassPhase) + 0.32f * FMath::Sin(BassPhase);
-				MixBuffer[StartSample + i] += Wave * Attack * Release * Pluck * BassVel;
+				CPhase += (BassFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
+				MPhase += (BassFreq * 2.0f * 2.0f * PI) / static_cast<float>(BGMSampleRate); // Ratio 2:1
+				const float Attack = FMath::Clamp(T / 0.004f, 0.0f, 1.0f);
+				const float Release = FMath::Clamp((NoteDur - T) / 0.018f, 0.0f, 1.0f);
+				const float SlapIndex = 0.65f + 2.45f * FMath::Exp(-T * 26.0f);
+				const float FM = SynthFM2Op(CPhase, MPhase, SlapIndex);
+				MixBuffer[StartSample + i] += FM * Attack * Release * BassVel;
 			}
 		}
 
-		// 2e) Sparkle Pentatonic Arpeggio (A', B, C 구간에서 배경에 생동감 부여)
-		if (Bar >= 4 && ((LocalStep % 2) == 0 || bIsBridge))
+		// 1f) FM Electric Piano / Brass Staccato Chords (싱코페이션 리듬 코드 스탭!)
+		const bool bChordStab = (LocalStep == 0 || LocalStep == 3 || LocalStep == 6 || LocalStep == 10 || LocalStep == 12);
+		if (bChordStab && !bIsTomFill)
+		{
+			const float ChordDur = (LocalStep == 0 || LocalStep == 12) ? static_cast<float>(StepSec * 2.4) : static_cast<float>(StepSec * 1.4);
+			const int32 ChordSamples = FMath::Min(TotalSamples - StartSample, FMath::RoundToInt(ChordDur * BGMSampleRate));
+			const float ChordVel = bIsChorus ? 0.115f : 0.095f;
+
+			float CPhases[3] = { 0.0f, 0.0f, 0.0f };
+			float MPhases[3] = { 0.0f, 0.0f, 0.0f };
+			float Freqs[3];
+			for (int32 n = 0; n < 3; ++n)
+			{
+				Freqs[n] = MidiToFreq(Chords[Bar].ChordNotes[n]);
+			}
+
+			for (int32 i = 0; i < ChordSamples; ++i)
+			{
+				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
+				const float Attack = FMath::Clamp(T / 0.006f, 0.0f, 1.0f);
+				const float Release = FMath::Clamp((ChordDur - T) / 0.035f, 0.0f, 1.0f);
+				const float TineIdx = 0.35f + 1.55f * FMath::Exp(-T * 14.0f); // DX7 / OPL3 벨 타인 감쇠
+
+				float Sum = 0.0f;
+				for (int32 n = 0; n < 3; ++n)
+				{
+					CPhases[n] += (Freqs[n] * 2.0f * PI) / static_cast<float>(BGMSampleRate);
+					MPhases[n] += (Freqs[n] * 3.0f * 2.0f * PI) / static_cast<float>(BGMSampleRate);
+					Sum += SynthFM2Op(CPhases[n], MPhases[n], TineIdx);
+				}
+				MixBuffer[StartSample + i] += (Sum * 0.33f) * Attack * Release * ChordVel;
+			}
+		}
+
+		// 1g) 16-bit Retro 25% Pulse Arpeggio (빠르게 굴러가는 레트로 칩튠 아르페지오)
+		if ((Bar >= 2 || bIsBridge) && !bIsTomFill)
 		{
 			const int32 ArpIdx = (LocalStep + Bar) % 4;
 			const float ArpFreq = MidiToFreq(Chords[Bar].ArpNotes[ArpIdx]);
-			const float ArpVel = bIsBridge ? 0.095f : 0.068f;
-			const float ArpDur = static_cast<float>(StepSec * 1.4);
+			const float ArpVel = bIsBridge ? 0.068f : (bIsChorus ? 0.055f : 0.042f);
+			const float ArpDur = static_cast<float>(StepSec * 0.82);
 			const int32 ArpSamples = FMath::Min(TotalSamples - StartSample, FMath::RoundToInt(ArpDur * BGMSampleRate));
+
 			float ArpPhase = 0.0f;
 			for (int32 i = 0; i < ArpSamples; ++i)
 			{
 				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
 				ArpPhase += (ArpFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
-				const float Attack = FMath::Clamp(T / 0.006f, 0.0f, 1.0f);
-				const float Decay = FMath::Exp(-T * 10.5f);
-				const float Tone = 0.80f * FMath::Sin(ArpPhase) + 0.20f * SoftTriangle(ArpPhase * 2.0f);
-				MixBuffer[StartSample + i] += Tone * Attack * Decay * ArpVel;
+				const float Env = FMath::Exp(-T * 16.0f);
+				const float Wave = 0.65f * RetroPulse(ArpPhase, 0.25f) + 0.35f * SoftTriangle(ArpPhase);
+				MixBuffer[StartSample + i] += Wave * Env * ArpVel;
 			}
 		}
 	}
 
-	// 3) 영웅적 멜로디 리드 (부드러운 삼각파+사인파+비브라토로 귀 피로 없이 중독성 확보)
+	// 2) 레트로 MIDI FM 리드 & 코러스 FM 브라스 멜로디 (90년대 아케이드 사운드트랙 핵심 멜로디)
 	for (const FLeadNote& Note : LeadNotes)
 	{
 		const int32 StartSample = FMath::RoundToInt(Note.Step * StepSec * BGMSampleRate);
-		const float NoteDur = static_cast<float>(Note.LenSteps * StepSec * 0.94);
+		const float NoteDur = static_cast<float>(Note.LenSteps * StepSec * 0.90);
 		const int32 NoteSamples = FMath::Min(TotalSamples - StartSample, FMath::RoundToInt(NoteDur * BGMSampleRate));
 		const float BaseFreq = MidiToFreq(Note.Midi);
 
-		float LeadPhase = 0.0f;
+		float LeadCPhase = 0.0f;
+		float LeadMPhase = 0.0f;
+		float PulsePhase = 0.0f;
 		for (int32 i = 0; i < NoteSamples; ++i)
 		{
 			const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
-			const float VibratoAmt = FMath::Clamp((T - 0.08f) / 0.14f, 0.0f, 1.0f) * 0.0045f;
-			const float CurFreq = BaseFreq * (1.0f + VibratoAmt * FMath::Sin(2.0f * PI * 5.5f * T));
-			LeadPhase += (CurFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
+			// 클래식 MIDI 비브라토 (6 Hz)
+			const float VibAmt = FMath::Clamp((T - 0.06f) / 0.12f, 0.0f, 1.0f) * 0.0055f;
+			const float CurFreq = BaseFreq * (1.0f + VibAmt * FMath::Sin(2.0f * PI * 6.0f * T));
 
-			const float Attack = FMath::Clamp(T / 0.016f, 0.0f, 1.0f);
-			const float Release = FMath::Clamp((NoteDur - T) / 0.045f, 0.0f, 1.0f);
-			const float Sustain = 0.72f + 0.28f * FMath::Exp(-T * 4.5f);
+			LeadCPhase += (CurFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
+			LeadMPhase += (CurFreq * 2.0f * 2.0f * PI) / static_cast<float>(BGMSampleRate);
+			PulsePhase += (CurFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
 
-			const float Wave = 0.56f * SoftTriangle(LeadPhase)
-				+ 0.34f * FMath::Sin(LeadPhase)
-				+ 0.10f * FMath::Sin(LeadPhase * 2.0f);
+			const float Attack = FMath::Clamp(T / 0.010f, 0.0f, 1.0f);
+			const float Release = FMath::Clamp((NoteDur - T) / 0.030f, 0.0f, 1.0f);
+			const float ModIdx = Note.bBrassLayer
+				? (1.10f + 1.45f * FMath::Exp(-T * 10.0f)) // 열혈 FM 브라스 어택
+				: (0.75f + 0.95f * FMath::Exp(-T * 14.0f)); // 선명한 GM 스퀘어/FM 리드
 
-			MixBuffer[StartSample + i] += Wave * Attack * Release * Sustain * Note.Vel * 0.22f;
+			const float FMLead = SynthFM2Op(LeadCPhase, LeadMPhase, ModIdx);
+			const float PulseBlend = 0.72f * FMLead + 0.28f * RetroPulse(PulsePhase, 0.35f);
+			MixBuffer[StartSample + i] += PulseBlend * Attack * Release * Note.Vel * (Note.bBrassLayer ? 0.21f : 0.18f);
 		}
 	}
 
-	// 4) 마스터 컨디셔닝: 1-Pole 로우패스 스무딩 + 심리스 루프 경계 마이크로 페이드 + 소프트 리미터(tanh)
+	// 3) 레트로 16-bit DAC 마스터링: 선명한 SoundBlaster 톤(~6.2kHz 로우패스) + 소프트 리미터 + 심리스 제로크로싱
 	CachedBGMPcm.SetNumUninitialized(TotalSamples);
 	float LPState = 0.0f;
-	constexpr float LPAlpha = 0.54f; // ~3.5kHz 따뜻한 롤오프
+	constexpr float LPAlpha = 0.78f; // 레트로 MIDI / FM 칩셋의 선명한 고음 질감을 살리면서 치찰음만 억제
 	constexpr int32 EdgeFadeSamples = 64;
 
 	for (int32 i = 0; i < TotalSamples; ++i)
 	{
 		LPState += LPAlpha * (MixBuffer[i] - LPState);
-		float Sample = static_cast<float>(std::tanh(static_cast<double>(LPState) * 1.18)) * 0.74f;
+		float Sample = static_cast<float>(std::tanh(static_cast<double>(LPState) * 1.15)) * 0.72f;
 
 		if (i < EdgeFadeSamples)
 		{
