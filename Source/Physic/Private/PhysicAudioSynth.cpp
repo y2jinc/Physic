@@ -294,16 +294,15 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 	}
 
 	// =========================================================================
-	// "Retro Dash 8-Bit" — 144 BPM, 16마디(26.67초 / 588,000 샘플) 정통 레트로 8-bit 아케이드 BGM
-	// - FM/MIDI의 복잡한 배음을 완전히 빼고, 정통 NES/패미컴 4채널(스퀘어 리드 + 25% 펄스 하모니 + 삼각파 베이스 + 레트로 드럼)로 구성
-	// - 대역제한 푸리에 펄스파(SmoothRetroSquare/Pulse25)를 사용해 8-bit 특유의 통통 튀는 레트로 감성과 장시간 청취 편안함을 동시 확보
-	// - 화성: 누구에게나 친숙하고 신나는 A Minor / C Major 레트로 액션 진행 (Am -> F -> C -> G / Chorus F -> G -> C -> Am)
+	// "Retro Dash 8-Bit" — 128 BPM, 16마디(30.0초 / 661,500 샘플) 안정된 4/4 정박 레트로 아케이드 BGM
+	// - 엇박(3-3-2 싱코페이션)을 완전히 빼고, 1·3박 킥 / 2·4박 스네어 / 정박 4·8분음표 멜로디로 흔들림 없는 리듬감 구축
+	// - 정통 NES 4채널(대역제한 스퀘어 리드 + 25% 펄스 뒷박 하모니 + 삼각파 베이스 + 8-bit 드럼)로 경쾌하고 오래 듣기 편함
 	// =========================================================================
 	constexpr int32 NumBars = 16;
 	constexpr int32 StepsPerBar = 16;
 	constexpr int32 TotalSteps = NumBars * StepsPerBar; // 256 steps
-	constexpr double StepSec = 60.0 / 144.0 / 4.0;      // 0.10416667s -> 256 steps = 26.666667s exact
-	constexpr int32 TotalSamples = 588000;              // 26.6666667 * 22050 = 588,000 samples exact
+	constexpr double StepSec = 60.0 / 128.0 / 4.0;      // 0.1171875s -> 256 steps = 30.0s exact
+	constexpr int32 TotalSamples = 661500;              // 30.0 * 22050 = 661,500 samples exact
 
 	TArray<float> MixBuffer;
 	MixBuffer.Init(0.0f, TotalSamples);
@@ -341,7 +340,7 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 		{ 43, { 55, 59, 62 } }
 	};
 
-	// 모든 강박이 현재 코드 구성음(1-3-5도)에 정확히 안착하고, A/A'/B/B' 전체가 하나의 통일된 리듬 모티프를 공유하는 자연스러운 멜로디
+	// 모든 음이 정박(4분음표 0,4,8,12 / 깔끔한 8분음표 2,6,10,14)에만 놓이고, 강박은 100% 코드 구성음에 안착하는 안정된 멜로디
 	struct FRetroNote
 	{
 		int32 Step;
@@ -351,29 +350,29 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 	};
 
 	const FRetroNote Melody[] = {
-		// Section A (Bars 0-3): Am -> F -> C -> G
-		{   0, 3, 76, 0.94f }, {   3, 3, 72, 0.88f }, {   6, 2, 76, 0.92f }, {   8, 4, 79, 0.96f }, {  12, 4, 76, 0.88f },
-		{  16, 3, 77, 0.92f }, {  19, 3, 72, 0.88f }, {  22, 2, 69, 0.86f }, {  24, 6, 72, 0.92f }, {  30, 2, 74, 0.84f },
-		{  32, 3, 79, 0.96f }, {  35, 3, 76, 0.90f }, {  38, 2, 72, 0.88f }, {  40, 4, 76, 0.92f }, {  44, 4, 72, 0.88f },
-		{  48, 3, 74, 0.92f }, {  51, 3, 71, 0.88f }, {  54, 2, 67, 0.86f }, {  56, 6, 71, 0.90f },
+		// Section A (Bars 0-3): Am -> F -> C -> G (안정된 정박 4/4 멜로디)
+		{   0, 4, 76, 0.92f }, {   4, 2, 72, 0.86f }, {   6, 2, 76, 0.88f }, {   8, 4, 79, 0.94f }, {  12, 4, 76, 0.86f },
+		{  16, 4, 77, 0.90f }, {  20, 2, 72, 0.86f }, {  22, 2, 69, 0.84f }, {  24, 6, 72, 0.90f }, {  30, 2, 74, 0.82f },
+		{  32, 4, 79, 0.94f }, {  36, 2, 76, 0.88f }, {  38, 2, 72, 0.86f }, {  40, 4, 76, 0.90f }, {  44, 4, 72, 0.86f },
+		{  48, 4, 74, 0.90f }, {  52, 4, 71, 0.86f }, {  56, 6, 74, 0.88f },
 
-		// Section A' (Bars 4-7): Am -> F -> C -> G (동일 리듬 모티프 + 상행 응답)
-		{  64, 3, 76, 0.94f }, {  67, 3, 72, 0.88f }, {  70, 2, 76, 0.92f }, {  72, 4, 79, 0.96f }, {  76, 4, 76, 0.88f },
-		{  80, 3, 77, 0.92f }, {  83, 3, 72, 0.88f }, {  86, 2, 69, 0.86f }, {  88, 6, 72, 0.92f }, {  94, 2, 74, 0.84f },
-		{  96, 3, 79, 0.96f }, {  99, 3, 76, 0.90f }, { 102, 2, 79, 0.94f }, { 104, 4, 81, 0.98f }, { 108, 4, 79, 0.92f },
-		{ 112, 6, 79, 0.96f }, { 118, 2, 76, 0.88f }, { 120, 6, 74, 0.90f },
+		// Section A' (Bars 4-7): Am -> F -> C -> G (동일한 정박 호흡 + 자연스러운 상행 응답)
+		{  64, 4, 76, 0.92f }, {  68, 2, 72, 0.86f }, {  70, 2, 76, 0.88f }, {  72, 4, 79, 0.94f }, {  76, 4, 76, 0.86f },
+		{  80, 4, 77, 0.90f }, {  84, 2, 72, 0.86f }, {  86, 2, 69, 0.84f }, {  88, 6, 72, 0.90f }, {  94, 2, 74, 0.82f },
+		{  96, 4, 79, 0.94f }, { 100, 2, 76, 0.88f }, { 102, 2, 79, 0.92f }, { 104, 4, 81, 0.96f }, { 108, 4, 79, 0.90f },
+		{ 112, 6, 79, 0.94f }, { 118, 2, 76, 0.86f }, { 120, 6, 74, 0.88f },
 
-		// Section B (Bars 8-11): F -> G -> C -> Am (같은 리듬 호흡으로 매끄럽게 고조)
-		{ 128, 3, 81, 0.98f }, { 131, 3, 77, 0.92f }, { 134, 2, 72, 0.88f }, { 136, 4, 77, 0.94f }, { 140, 4, 72, 0.88f },
-		{ 144, 3, 79, 0.96f }, { 147, 3, 74, 0.90f }, { 150, 2, 71, 0.86f }, { 152, 6, 74, 0.92f }, { 158, 2, 76, 0.86f },
-		{ 160, 3, 76, 0.94f }, { 163, 3, 79, 0.96f }, { 166, 2, 84, 1.00f }, { 168, 4, 79, 0.94f }, { 172, 4, 76, 0.90f },
-		{ 176, 6, 76, 0.94f }, { 182, 2, 72, 0.88f }, { 184, 6, 69, 0.90f },
+		// Section B (Bars 8-11): F -> G -> C -> Am (똑같은 정박 4/4 리듬으로 편안하게 고조)
+		{ 128, 4, 81, 0.96f }, { 132, 2, 77, 0.90f }, { 134, 2, 72, 0.86f }, { 136, 4, 77, 0.92f }, { 140, 4, 72, 0.86f },
+		{ 144, 4, 79, 0.94f }, { 148, 2, 74, 0.88f }, { 150, 2, 71, 0.84f }, { 152, 6, 74, 0.90f }, { 158, 2, 76, 0.84f },
+		{ 160, 4, 76, 0.92f }, { 164, 2, 79, 0.94f }, { 166, 2, 84, 0.98f }, { 168, 4, 79, 0.92f }, { 172, 4, 76, 0.88f },
+		{ 176, 6, 76, 0.92f }, { 182, 2, 72, 0.86f }, { 184, 6, 69, 0.88f },
 
-		// Section B' (Bars 12-15): F -> G -> C -> G (자연스럽게 1마디 E5로 회귀)
-		{ 192, 3, 77, 0.94f }, { 195, 3, 81, 0.96f }, { 198, 2, 77, 0.92f }, { 200, 4, 72, 0.90f }, { 204, 4, 77, 0.92f },
-		{ 208, 3, 74, 0.92f }, { 211, 3, 79, 0.96f }, { 214, 2, 74, 0.90f }, { 216, 6, 71, 0.90f }, { 222, 2, 72, 0.86f },
-		{ 224, 3, 72, 0.92f }, { 227, 3, 76, 0.94f }, { 230, 2, 79, 0.96f }, { 232, 4, 76, 0.92f }, { 236, 4, 72, 0.88f },
-		{ 240, 6, 74, 0.94f }, { 246, 2, 71, 0.88f }, { 248, 4, 74, 0.90f }
+		// Section B' (Bars 12-15): F -> G -> C -> G (안정적으로 1마디 Am으로 회귀)
+		{ 192, 4, 77, 0.92f }, { 196, 2, 81, 0.94f }, { 198, 2, 77, 0.90f }, { 200, 4, 72, 0.88f }, { 204, 4, 77, 0.90f },
+		{ 208, 4, 74, 0.90f }, { 212, 2, 79, 0.94f }, { 214, 2, 74, 0.88f }, { 216, 6, 71, 0.88f }, { 222, 2, 72, 0.84f },
+		{ 224, 4, 72, 0.90f }, { 228, 2, 76, 0.92f }, { 230, 2, 79, 0.94f }, { 232, 4, 76, 0.90f }, { 236, 4, 72, 0.86f },
+		{ 240, 6, 74, 0.92f }, { 246, 2, 71, 0.86f }, { 248, 6, 74, 0.88f }
 	};
 
 	uint32 NoiseRng = 0x51A7F329u;
@@ -390,33 +389,30 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 		const int32 LocalStep = Step % StepsPerBar;
 		const int32 StartSample = FMath::RoundToInt(Step * StepSec * BGMSampleRate);
 		const bool bIsChorus = (Bar >= 8 && Bar < 12);
-		const bool bIsEndFill = (Bar == 15 && LocalStep >= 12);
 
-		// Channel 4a: 8-bit Triangle Pitch-Drop Kick (1박, 2.5박, 3박)
-		const bool bKick = (LocalStep == 0 || LocalStep == 6 || LocalStep == 8);
-		if (bKick && !bIsEndFill)
+		// Channel 4a: 안정된 정박 4/4 킥 (오직 1박, 3박에만 묵직하게 — 엇박 제거)
+		const bool bKick = (LocalStep == 0 || LocalStep == 8);
+		if (bKick)
 		{
-			const float Vel = (LocalStep == 0 || LocalStep == 8) ? 0.30f : 0.22f;
-			const int32 KickSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.10f * BGMSampleRate));
+			const float Vel = 0.30f;
+			const int32 KickSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.105f * BGMSampleRate));
 			float Phase = 0.0f;
 			for (int32 i = 0; i < KickSamples; ++i)
 			{
 				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
-				const float Freq = 52.0f + 110.0f * FMath::Exp(-T * 46.0f);
+				const float Freq = 52.0f + 105.0f * FMath::Exp(-T * 44.0f);
 				Phase += (Freq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
-				MixBuffer[StartSample + i] += SoftTriangle(Phase) * FMath::Exp(-T * 26.0f) * Vel;
+				MixBuffer[StartSample + i] += SoftTriangle(Phase) * FMath::Exp(-T * 24.0f) * Vel;
 			}
 		}
 
-		// Channel 4b: Crisp 8-bit Retro Noise Snare (2박, 4박 + 마지막 마디 간단한 3타 필)
-		const bool bSnare = (!bIsEndFill && (LocalStep == 4 || LocalStep == 12))
-			|| (bIsEndFill && (LocalStep == 12 || LocalStep == 14 || LocalStep == 15));
+		// Channel 4b: 안정된 2·4박 8-bit 스네어 (+ 마지막 마디 4.5박에 은은한 전환 1타)
+		const bool bSnare = (LocalStep == 4 || LocalStep == 12) || (Bar == 15 && LocalStep == 14);
 		if (bSnare)
 		{
-			const float Vel = bIsEndFill ? 0.17f : (bIsChorus ? 0.20f : 0.17f);
+			const float Vel = (Bar == 15 && LocalStep == 14) ? 0.13f : (bIsChorus ? 0.19f : 0.16f);
 			const int32 SnareSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.085f * BGMSampleRate));
 			float BodyPhase = 0.0f;
-			// 레트로 8-bit 계단형 노이즈(4샘플 홀드)로 정통 게임기 스네어 질감 재현
 			float HeldNoise = 0.0f;
 			for (int32 i = 0; i < SnareSamples; ++i)
 			{
@@ -432,10 +428,10 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 			}
 		}
 
-		// Channel 4c: Tiny Retro Hi-Hat Tick (8분음표 경쾌한 틱)
-		if ((LocalStep % 2) == 0 && !bIsEndFill)
+		// Channel 4c: 일정한 8분음표 레트로 하이햇 틱 (16마디 끝까지 흔들림 없이 유지)
+		if ((LocalStep % 2) == 0)
 		{
-			const float Vel = (LocalStep % 4 == 2) ? 0.042f : 0.022f;
+			const float Vel = (LocalStep % 4 == 2) ? 0.036f : 0.020f;
 			const int32 HatSamples = FMath::Min(TotalSamples - StartSample, static_cast<int32>(0.018f * BGMSampleRate));
 			float PrevN = 0.0f;
 			for (int32 i = 0; i < HatSamples; ++i)
@@ -448,14 +444,14 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 			}
 		}
 
-		// Channel 3: NES Pure Triangle Bass (통통 튀는 8분음표 옥타브 레트로 베이스!)
+		// Channel 3: 흔들림 없는 8분음표 NES 삼각파 베이스 (정박 루트 강조 + 8분 옥타브 소프트 바운스)
 		if ((LocalStep % 2) == 0)
 		{
 			const bool bOctaveUp = (LocalStep == 2 || LocalStep == 6 || LocalStep == 10 || LocalStep == 14);
 			const int32 BassMidi = Bars[Bar].BassMidi + (bOctaveUp ? 12 : 0);
 			const float BassFreq = MidiToFreq(BassMidi);
-			const float BassVel = bOctaveUp ? 0.21f : 0.28f;
-			const float NoteDur = static_cast<float>(StepSec * 1.55);
+			const float BassVel = bOctaveUp ? 0.16f : 0.28f;
+			const float NoteDur = static_cast<float>(StepSec * 1.70);
 			const int32 BassSamples = FMath::Min(TotalSamples - StartSample, FMath::RoundToInt(NoteDur * BGMSampleRate));
 
 			float Phase = 0.0f;
@@ -463,18 +459,18 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 			{
 				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
 				Phase += (BassFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
-				const float Attack = FMath::Clamp(T / 0.005f, 0.0f, 1.0f);
-				const float Release = FMath::Clamp((NoteDur - T) / 0.020f, 0.0f, 1.0f);
+				const float Attack = FMath::Clamp(T / 0.006f, 0.0f, 1.0f);
+				const float Release = FMath::Clamp((NoteDur - T) / 0.022f, 0.0f, 1.0f);
 				MixBuffer[StartSample + i] += SoftTriangle(Phase) * Attack * Release * BassVel;
 			}
 		}
 
-		// Channel 2: 25% Pulse Offbeat Pluck Harmony (뒷박 2, 6, 10, 14에 가볍게 튕겨주는 경쾌한 레트로 반주)
-		if ((LocalStep % 4) == 2 && !bIsEndFill)
+		// Channel 2: 안정된 2·4박 부드러운 25% 펄스 화성 반주
+		if (LocalStep == 4 || LocalStep == 12)
 		{
-			const float PluckDur = static_cast<float>(StepSec * 1.35);
+			const float PluckDur = static_cast<float>(StepSec * 2.2);
 			const int32 PluckSamples = FMath::Min(TotalSamples - StartSample, FMath::RoundToInt(PluckDur * BGMSampleRate));
-			const float PluckVel = bIsChorus ? 0.090f : 0.070f;
+			const float PluckVel = bIsChorus ? 0.082f : 0.065f;
 
 			float Phases[3] = { 0.0f, 0.0f, 0.0f };
 			float Freqs[3];

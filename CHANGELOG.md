@@ -17,6 +17,9 @@
   - `QueueAudio`(내부 SPSC 큐)를 게임 스레드와 오디오 스레드에서 동시 호출하며 발생하던 간헐적 끊김을 제거하고, `USoundWaveProcedural` 전용 서브클래스 `UPhysicLoopingBGMWave::OnGeneratePCMAudio`가 오디오 렌더 스레드에서 직접 PCM을 순환 공급하도록 전면 교체 (`bLooping = true`, `bCanProcessAsync = true`, `Priority = 100.0f`, `TStrongObjectPtr`)
 
 ### Changed
+- **8-bit 레트로 BGM 리듬 안정화 (128 BPM 정박 4/4 그루브 전환, `PhysicAudioSynth.cpp`, `PhysicAutomationTests.cpp`)**:
+  - 엇박(3-3-2 싱코페이션·2.5박 킥·뒷박 코드)을 모두 제거하고, `128 BPM`(16마디 `30.0초 / 661,500` 샘플) 기준 **1·3박 킥 / 2·4박 스네어·코드 / 정박 4·8분음표 멜로디**로 흔들림 없이 안정적인 리듬감 구현
+
 - **순수 8-bit 레트로 칩튠(NES/패미컴 4채널) 144 BPM BGM ("Retro Dash 8-Bit")으로 전면 교체 (`PhysicAudioSynth.cpp`, `PhysicHUDWidget.cpp`)**:
   - 복잡하고 금속성 배음이 강하던 FM/MIDI 방식을 완전히 빼고, 대역제한 푸리에 펄스파(`SmoothRetroSquare` / `SmoothRetroPulse25`) + 순수 NES 삼각파 옥타브 베이스 + 레트로 4샘플 홀드 노이즈 스네어 + 은은한 2스텝 칩튠 에코로 구성된 경쾌하고 중독성 있는 144 BPM(`588,000` 샘플) 레트로 아케이드 테마 완성
 
