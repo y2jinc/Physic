@@ -316,32 +316,32 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 	};
 
 	const FRetroBar Bars[NumBars] = {
-		// Section A (Bars 0-3): Am -> F -> C -> G
+		// Section A (Bars 0-3): Am -> F -> C -> G (안정적이고 중독성 있는 기본 4마디 순환)
 		{ 45, { 57, 60, 64 } },
 		{ 41, { 53, 57, 60 } },
 		{ 48, { 60, 64, 67 } },
 		{ 43, { 55, 59, 62 } },
 
-		// Section A' (Bars 4-7): Am -> F -> G -> G
+		// Section A' (Bars 4-7): Am -> F -> C -> G (동일 화성으로 자연스럽게 이어지는 응답구)
 		{ 45, { 57, 60, 64 } },
 		{ 41, { 53, 57, 60 } },
-		{ 43, { 55, 59, 62 } },
+		{ 48, { 60, 64, 67 } },
 		{ 43, { 55, 59, 62 } },
 
-		// Section B (Bars 8-11, Upbeat Retro Chorus): F -> G -> C -> Am
+		// Section B (Bars 8-11): F -> G -> C -> Am (같은 리듬 모티프를 유지한 자연스러운 후렴 도약)
 		{ 41, { 53, 57, 60 } },
 		{ 43, { 55, 59, 62 } },
 		{ 48, { 60, 64, 67 } },
 		{ 45, { 57, 60, 64 } },
 
-		// Section C (Bars 12-15, Catchy Turnaround): F -> G -> Am -> G (자연스럽게 1마디 Am으로 복귀)
+		// Section B' (Bars 12-15): F -> G -> C -> G (자연스럽게 1마디 Am으로 회귀하는 종지)
 		{ 41, { 53, 57, 60 } },
 		{ 43, { 55, 59, 62 } },
-		{ 45, { 57, 60, 64 } },
+		{ 48, { 60, 64, 67 } },
 		{ 43, { 55, 59, 62 } }
 	};
 
-	// 한 번만 들어도 흥얼거릴 수 있는 단순·경쾌한 8-bit 레트로 메인 멜로디
+	// 모든 강박이 현재 코드 구성음(1-3-5도)에 정확히 안착하고, A/A'/B/B' 전체가 하나의 통일된 리듬 모티프를 공유하는 자연스러운 멜로디
 	struct FRetroNote
 	{
 		int32 Step;
@@ -351,29 +351,29 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 	};
 
 	const FRetroNote Melody[] = {
-		// Section A (Bars 0-3): 경쾌하게 통통 튀는 레트로 메인 테마
-		{   0, 2, 69, 0.90f }, {   2, 2, 72, 0.88f }, {   4, 4, 76, 0.96f }, {   8, 2, 74, 0.86f }, {  10, 2, 72, 0.86f }, {  12, 4, 69, 0.88f },
-		{  16, 2, 69, 0.88f }, {  18, 2, 72, 0.88f }, {  20, 4, 74, 0.92f }, {  24, 6, 72, 0.90f }, {  30, 2, 69, 0.80f },
-		{  32, 2, 72, 0.90f }, {  34, 2, 76, 0.92f }, {  36, 4, 79, 0.98f }, {  40, 2, 76, 0.88f }, {  42, 2, 74, 0.86f }, {  44, 4, 72, 0.88f },
-		{  48, 4, 74, 0.92f }, {  52, 4, 71, 0.86f }, {  56, 6, 74, 0.90f },
+		// Section A (Bars 0-3): Am -> F -> C -> G
+		{   0, 3, 76, 0.94f }, {   3, 3, 72, 0.88f }, {   6, 2, 76, 0.92f }, {   8, 4, 79, 0.96f }, {  12, 4, 76, 0.88f },
+		{  16, 3, 77, 0.92f }, {  19, 3, 72, 0.88f }, {  22, 2, 69, 0.86f }, {  24, 6, 72, 0.92f }, {  30, 2, 74, 0.84f },
+		{  32, 3, 79, 0.96f }, {  35, 3, 76, 0.90f }, {  38, 2, 72, 0.88f }, {  40, 4, 76, 0.92f }, {  44, 4, 72, 0.88f },
+		{  48, 3, 74, 0.92f }, {  51, 3, 71, 0.88f }, {  54, 2, 67, 0.86f }, {  56, 6, 71, 0.90f },
 
-		// Section A' (Bars 4-7): 신나게 한 번 더 받고 코러스로 점프!
-		{  64, 2, 69, 0.90f }, {  66, 2, 72, 0.90f }, {  68, 4, 76, 0.96f }, {  72, 2, 79, 0.96f }, {  74, 2, 76, 0.88f }, {  76, 4, 72, 0.88f },
-		{  80, 2, 69, 0.88f }, {  82, 2, 72, 0.90f }, {  84, 4, 74, 0.94f }, {  88, 6, 72, 0.90f }, {  94, 2, 71, 0.82f },
-		{  96, 4, 71, 0.88f }, { 100, 4, 74, 0.92f }, { 104, 4, 76, 0.94f }, { 108, 4, 74, 0.90f },
-		{ 112, 8, 79, 0.96f }, { 120, 4, 76, 0.88f }, { 124, 4, 74, 0.88f },
+		// Section A' (Bars 4-7): Am -> F -> C -> G (동일 리듬 모티프 + 상행 응답)
+		{  64, 3, 76, 0.94f }, {  67, 3, 72, 0.88f }, {  70, 2, 76, 0.92f }, {  72, 4, 79, 0.96f }, {  76, 4, 76, 0.88f },
+		{  80, 3, 77, 0.92f }, {  83, 3, 72, 0.88f }, {  86, 2, 69, 0.86f }, {  88, 6, 72, 0.92f }, {  94, 2, 74, 0.84f },
+		{  96, 3, 79, 0.96f }, {  99, 3, 76, 0.90f }, { 102, 2, 79, 0.94f }, { 104, 4, 81, 0.98f }, { 108, 4, 79, 0.92f },
+		{ 112, 6, 79, 0.96f }, { 118, 2, 76, 0.88f }, { 120, 6, 74, 0.90f },
 
-		// Section B (Bars 8-11, Upbeat Chorus): 밝고 시원하게 뻗는 레트로 후렴
-		{ 128, 4, 77, 0.96f }, { 132, 2, 76, 0.88f }, { 134, 2, 74, 0.88f }, { 136, 4, 72, 0.92f }, { 140, 4, 69, 0.86f },
-		{ 144, 4, 74, 0.94f }, { 148, 2, 76, 0.92f }, { 150, 2, 77, 0.96f }, { 152, 8, 79, 1.00f },
-		{ 160, 4, 81, 0.98f }, { 164, 2, 79, 0.92f }, { 166, 2, 76, 0.90f }, { 168, 4, 72, 0.92f }, { 172, 4, 76, 0.92f },
-		{ 176, 8, 76, 0.94f }, { 184, 4, 74, 0.88f }, { 188, 4, 72, 0.88f },
+		// Section B (Bars 8-11): F -> G -> C -> Am (같은 리듬 호흡으로 매끄럽게 고조)
+		{ 128, 3, 81, 0.98f }, { 131, 3, 77, 0.92f }, { 134, 2, 72, 0.88f }, { 136, 4, 77, 0.94f }, { 140, 4, 72, 0.88f },
+		{ 144, 3, 79, 0.96f }, { 147, 3, 74, 0.90f }, { 150, 2, 71, 0.86f }, { 152, 6, 74, 0.92f }, { 158, 2, 76, 0.86f },
+		{ 160, 3, 76, 0.94f }, { 163, 3, 79, 0.96f }, { 166, 2, 84, 1.00f }, { 168, 4, 79, 0.94f }, { 172, 4, 76, 0.90f },
+		{ 176, 6, 76, 0.94f }, { 182, 2, 72, 0.88f }, { 184, 6, 69, 0.90f },
 
-		// Section C (Bars 12-15, Bouncy Turnaround): 경쾌하게 감아올려 1마디로 완벽 루프
-		{ 192, 4, 69, 0.90f }, { 196, 4, 72, 0.92f }, { 200, 4, 74, 0.94f }, { 204, 4, 72, 0.88f },
-		{ 208, 4, 71, 0.90f }, { 212, 4, 74, 0.94f }, { 216, 6, 79, 0.96f }, { 222, 2, 76, 0.86f },
-		{ 224, 4, 76, 0.94f }, { 228, 4, 72, 0.90f }, { 232, 4, 69, 0.90f }, { 236, 4, 72, 0.90f },
-		{ 240, 6, 74, 0.94f }, { 246, 2, 72, 0.86f }, { 248, 4, 71, 0.88f }, { 252, 4, 67, 0.84f }
+		// Section B' (Bars 12-15): F -> G -> C -> G (자연스럽게 1마디 E5로 회귀)
+		{ 192, 3, 77, 0.94f }, { 195, 3, 81, 0.96f }, { 198, 2, 77, 0.92f }, { 200, 4, 72, 0.90f }, { 204, 4, 77, 0.92f },
+		{ 208, 3, 74, 0.92f }, { 211, 3, 79, 0.96f }, { 214, 2, 74, 0.90f }, { 216, 6, 71, 0.90f }, { 222, 2, 72, 0.86f },
+		{ 224, 3, 72, 0.92f }, { 227, 3, 76, 0.94f }, { 230, 2, 79, 0.96f }, { 232, 4, 76, 0.92f }, { 236, 4, 72, 0.88f },
+		{ 240, 6, 74, 0.94f }, { 246, 2, 71, 0.88f }, { 248, 4, 74, 0.90f }
 	};
 
 	uint32 NoiseRng = 0x51A7F329u;
@@ -499,7 +499,7 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 		}
 	}
 
-	// Channel 1: Smooth 8-Bit Square Main Melody + 은은한 1스텝 레트로 에코 (단순·명쾌·중독성 최고!)
+	// Channel 1: Smooth 8-Bit Square Main Melody (코드 경계 간섭을 유발하던 에코를 제거해 화성 전환을 깔끔하게 정리)
 	for (const FRetroNote& Note : Melody)
 	{
 		const int32 StartSample = FMath::RoundToInt(Note.Step * StepSec * BGMSampleRate);
@@ -507,7 +507,6 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 		const int32 NoteSamples = FMath::Min(TotalSamples - StartSample, FMath::RoundToInt(NoteDur * BGMSampleRate));
 		const float BaseFreq = MidiToFreq(Note.Midi);
 
-		// 메인 리드
 		float Phase = 0.0f;
 		for (int32 i = 0; i < NoteSamples; ++i)
 		{
@@ -518,25 +517,9 @@ const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRat
 
 			const float Attack = FMath::Clamp(T / 0.008f, 0.0f, 1.0f);
 			const float Release = FMath::Clamp((NoteDur - T) / 0.032f, 0.0f, 1.0f);
-			const float Sustain = 0.72f + 0.28f * FMath::Exp(-T * 6.0f);
+			const float Sustain = 0.74f + 0.26f * FMath::Exp(-T * 6.0f);
 
-			MixBuffer[StartSample + i] += SmoothRetroSquare(Phase) * Attack * Release * Sustain * Note.Vel * 0.21f;
-		}
-
-		// 8-bit 게임기 특유의 은은한 딜레이 에코 (2스텝 뒤, 볼륨 25%로 25% 펄스파 재생 -> 공간감 확보)
-		const int32 EchoStart = StartSample + FMath::RoundToInt(2.0 * StepSec * BGMSampleRate);
-		const int32 EchoSamples = FMath::Min(TotalSamples - EchoStart, NoteSamples);
-		if (EchoSamples > 0)
-		{
-			float EchoPhase = 0.0f;
-			for (int32 i = 0; i < EchoSamples; ++i)
-			{
-				const float T = static_cast<float>(i) / static_cast<float>(BGMSampleRate);
-				EchoPhase += (BaseFreq * 2.0f * PI) / static_cast<float>(BGMSampleRate);
-				const float Attack = FMath::Clamp(T / 0.008f, 0.0f, 1.0f);
-				const float Release = FMath::Clamp((NoteDur - T) / 0.032f, 0.0f, 1.0f);
-				MixBuffer[EchoStart + i] += SmoothRetroPulse25(EchoPhase) * Attack * Release * Note.Vel * 0.052f;
-			}
+			MixBuffer[StartSample + i] += SmoothRetroSquare(Phase) * Attack * Release * Sustain * Note.Vel * 0.22f;
 		}
 	}
 

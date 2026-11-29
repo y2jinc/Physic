@@ -10,6 +10,9 @@
   - 오디오 스레드 `OnSoundWaveProceduralUnderflow` 콜백(`FCriticalSection` 동기화) + `bAlwaysPlay = true` + `EVirtualizationMode::PlayWhenSilent` + 4~6초 선행 버퍼링을 결합해 장시간 플레이나 프레임 드랍 중에도 끊김 없이 무한 루프 보장
 
 ### Fixed
+- **8-bit 레트로 BGM 변주 구간 화성 불협·에코 간섭 수정 (`PhysicAudioSynth.cpp`)**:
+  - 코드 전환 경계에서 이전 마디 음이 겹치던 2스텝 딜레이 에코를 제거하고, `A / A'`(`Am-F-C-G`)와 `B / B'`(`F-G-C-Am`, `F-G-C-G`) 전체 구간이 하나의 통일된 리듬 모티프와 100% 코드 구성음 강박 안착을 유지하도록 자연스럽게 재정비
+
 - **BGM 재생 중단 원인 완전 제거 (`UPhysicLoopingBGMWave::OnGeneratePCMAudio` 전환, `PhysicAudioSynth.*`)**:
   - `QueueAudio`(내부 SPSC 큐)를 게임 스레드와 오디오 스레드에서 동시 호출하며 발생하던 간헐적 끊김을 제거하고, `USoundWaveProcedural` 전용 서브클래스 `UPhysicLoopingBGMWave::OnGeneratePCMAudio`가 오디오 렌더 스레드에서 직접 PCM을 순환 공급하도록 전면 교체 (`bLooping = true`, `bCanProcessAsync = true`, `Priority = 100.0f`, `TStrongObjectPtr`)
 
