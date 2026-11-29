@@ -9,7 +9,14 @@
   - `UAudioComponent`와 `USoundWaveProcedural`이 `TWeakObjectPtr`로만 보관되어 UE5의 약 60초 주기 가비지 컬렉션(GC) 시 수거되며 BGM이 멈추던 문제를 `TStrongObjectPtr` + `FWorldDelegates::OnWorldBeginTearDown` 자동 해제 구조로 해결
   - 오디오 스레드 `OnSoundWaveProceduralUnderflow` 콜백(`FCriticalSection` 동기화) + `bAlwaysPlay = true` + `EVirtualizationMode::PlayWhenSilent` + 4~6초 선행 버퍼링을 결합해 장시간 플레이나 프레임 드랍 중에도 끊김 없이 무한 루프 보장
 
+### Fixed
+- **BGM 재생 중단 원인 완전 제거 (`UPhysicLoopingBGMWave::OnGeneratePCMAudio` 전환, `PhysicAudioSynth.*`)**:
+  - `QueueAudio`(내부 SPSC 큐)를 게임 스레드와 오디오 스레드에서 동시 호출하며 발생하던 간헐적 끊김을 제거하고, `USoundWaveProcedural` 전용 서브클래스 `UPhysicLoopingBGMWave::OnGeneratePCMAudio`가 오디오 렌더 스레드에서 직접 PCM을 순환 공급하도록 전면 교체 (`bLooping = true`, `bCanProcessAsync = true`, `Priority = 100.0f`, `TStrongObjectPtr`)
+
 ### Changed
+- **심플하고 오래 듣기 편한 3악기 레트로 BGM ("Simple Dojo Breeze")으로 재작곡 (`PhysicAudioSynth.cpp`)**:
+  - 복잡하던 다중 FM/아르페지오/노이즈 스네어 레이어를 덜어내고, 여백이 살아 있는 단순·명쾌한 **펜타토닉 멜로디 + 따뜻한 2박자 베이스 + 은은한 코드 패드 + 절제된 킥/림 펄스** 구성과 부드러운 2.6kHz 로우패스 마스터링으로 장시간 플레이에도 귀가 편안하도록 개편
+
 - **프로시저럴 BGM을 90년대 레트로 MIDI / FM 음원(SoundBlaster OPL3 / 아케이드) 스타일로 전면 개편 (`PhysicAudioSynth.cpp`, `PhysicHUDWidget.cpp`)**:
   - 2-Operator FM 합성(`SynthFM2Op`)과 레트로 펄스파(`RetroPulse`)를 도입해 **90년대 FM 슬랩 베이스(GM #37), DX/OPL3 타인 스타카토 코드, 25% 펄스 칩튠 아르페지오, 열혈 FM 브라스 리드, 클래식 MIDI 탐탐(Tom-Tom) 턴어라운드 필**로 전면 재작곡 (`Dojo Spirit 1994`, 128 BPM / 16마디 30.0초 무한 루프)
   - 16-bit DAC 감성의 선명한 고음 질감(`LPAlpha = 0.78`)과 소프트 리미터를 적용해 레트로 MIDI 특유의 경쾌한 타격감을 살리면서 귀 피로를 방지

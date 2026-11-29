@@ -2,7 +2,26 @@
 
 #include "CoreMinimal.h"
 #include "UObject/NoExportTypes.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "PhysicAudioSynth.generated.h"
+
+/**
+ * 오디오 렌더 스레드에서 직접 순환 PCM을 공급하는 무한 루프 전용 BGM 사운드 웨이브.
+ * QueueAudio(SPSC) 경합이나 프레임 드랍 언더플로우 없이 영구적으로 끊김 없는 루프를 보장합니다.
+ */
+UCLASS()
+class PHYSIC_API UPhysicLoopingBGMWave : public USoundWaveProcedural
+{
+	GENERATED_BODY()
+
+public:
+	UPhysicLoopingBGMWave(const FObjectInitializer& ObjectInitializer);
+
+	virtual int32 OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSamples) override;
+
+private:
+	int32 ReadSampleCursor = 0;
+};
 
 UENUM(BlueprintType)
 enum class EPhysicSoundType : uint8
