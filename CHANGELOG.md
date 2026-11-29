@@ -14,6 +14,9 @@
   - `QueueAudio`(내부 SPSC 큐)를 게임 스레드와 오디오 스레드에서 동시 호출하며 발생하던 간헐적 끊김을 제거하고, `USoundWaveProcedural` 전용 서브클래스 `UPhysicLoopingBGMWave::OnGeneratePCMAudio`가 오디오 렌더 스레드에서 직접 PCM을 순환 공급하도록 전면 교체 (`bLooping = true`, `bCanProcessAsync = true`, `Priority = 100.0f`, `TStrongObjectPtr`)
 
 ### Changed
+- **순수 8-bit 레트로 칩튠(NES/패미컴 4채널) 144 BPM BGM ("Retro Dash 8-Bit")으로 전면 교체 (`PhysicAudioSynth.cpp`, `PhysicHUDWidget.cpp`)**:
+  - 복잡하고 금속성 배음이 강하던 FM/MIDI 방식을 완전히 빼고, 대역제한 푸리에 펄스파(`SmoothRetroSquare` / `SmoothRetroPulse25`) + 순수 NES 삼각파 옥타브 베이스 + 레트로 4샘플 홀드 노이즈 스네어 + 은은한 2스텝 칩튠 에코로 구성된 경쾌하고 중독성 있는 144 BPM(`588,000` 샘플) 레트로 아케이드 테마 완성
+
 - **스트리트 파이터 감성의 144 BPM 아케이드 격투 BGM ("Street Fighter Dojo")으로 재작곡 (`PhysicAudioSynth.cpp`, `PhysicAutomationTests.cpp`)**:
   - 144 BPM / 16마디(`588,000` 샘플, `26.67초` 심리스 무한 루프) 템포로 속도와 박진감을 살리되, 복잡한 잡음을 빼고 **히로익 FM 브라스·리드 + 8분음표 드라이빙 베이스 + 핵심 박자 파워코드 스탭 + 아케이드 록 드럼**의 명쾌한 4트랙 편성으로 반복 청취 시 질리지 않는 격투 게임 테마 완성
   - `LPAlpha = 0.65`(~4.8kHz) 밸런스 마스터링으로 아케이드 캐비닛 특유의 펀치감과 장시간 청취 편안함을 양립
