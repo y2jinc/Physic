@@ -17,6 +17,9 @@
   - `QueueAudio`(내부 SPSC 큐)를 게임 스레드와 오디오 스레드에서 동시 호출하며 발생하던 간헐적 끊김을 제거하고, `USoundWaveProcedural` 전용 서브클래스 `UPhysicLoopingBGMWave::OnGeneratePCMAudio`가 오디오 렌더 스레드에서 직접 PCM을 순환 공급하도록 전면 교체 (`bLooping = true`, `bCanProcessAsync = true`, `Priority = 100.0f`, `TStrongObjectPtr`)
 
 ### Changed
+- **스트리트 파이터 II(류 테마) 감성의 132 BPM 32마디 오리지널 격투 아케이드 BGM ("Warrior's Stride") 작곡 (`PhysicAudioSynth.cpp`, `PhysicAutomationTests.cpp`)**:
+  - `132 BPM` / 32마디(`1,282,909` 샘플, `58.18초` 심리스 루프) 구성으로, 대역제한 아케이드 브라스 리드(`SmoothArcadeBrass`) + 쉼표와 옥타브 팝이 살아 있는 펑키 베이스 + 콜앤리스폰스 브라스 히트 + 섹션 시작 크래시 심벌·8마디 탐/스네어 필을 조합해 당당하고 웅장한 90년대 캡콤 격투 게임 감성 구현
+
 - **32마디(약 55초) 다이내믹 140 BPM 레트로 아케이드 BGM ("Arcade Runner 32")으로 확장 개편 (`PhysicAudioSynth.cpp`, `PhysicAutomationTests.cpp`)**:
   - 단조로운 16마디 반복을 **32마디(`1,209,600` 샘플, `54.86초` 심리스 루프)**로 2배 확장하고, **[1] 메인 훅(8마디) → [2] 2성부 하모니 코러스(8마디) → [3] 워킹 베이스·아르페지오 브레이크다운 & 빌드업(8마디) → [4] 피날레 코러스(8마디)**의 뚜렷한 강약 전개 구현
   - `E7 → Am` 도미넌트 추진력, 마디 끝 워킹 베이스 연결음, 8마디 전환 드럼 필을 더해 안정된 정박 리듬을 유지하면서도 장시간 들어도 지루하지 않도록 개선
