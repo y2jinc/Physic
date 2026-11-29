@@ -172,7 +172,7 @@ void APhysicPlayerController::PlayerTick(float DeltaTime)
 void APhysicPlayerController::TriggerCameraImpact(float Intensity)
 {
 	CurrentShakeTrauma = FMath::Clamp(CurrentShakeTrauma + Intensity * 0.55f, 0.0f, 1.6f);
-	CurrentZoomPunch = FMath::Clamp(CurrentZoomPunch + Intensity * 36.0f, 0.0f, 85.0f);
+	CurrentZoomPunch = FMath::Clamp(CurrentZoomPunch + Intensity * 46.0f, 0.0f, 110.0f);
 }
 
 void APhysicPlayerController::UpdateCameraEffects(float DeltaTime)

@@ -98,9 +98,9 @@ protected:
 
 private:
 	// 언리얼 좌수 좌표계(Left-Handed)에서 Y = +1100 위치에서 -Y 방향(Yaw = -90)을 바라봄.
-	// 16:9 뷰포트에서 가시 폭 약 1530 UU(X: -645 ~ +885), 가시 높이 약 860 UU로 화면 전체를 꽉 채우도록 프레이밍
-	FVector BaseCameraLocation = FVector(120.0f, 1100.0f, 210.0f);
-	float BaseOrthoWidth = 860.0f;
+	// 16:9 뷰포트에서 가시 폭 약 2027 UU(X: -763 ~ +1263), 가시 높이 약 1140 UU로 예측 플레이에 충분한 비행 시야 확보
+	FVector BaseCameraLocation = FVector(250.0f, 1100.0f, 275.0f);
+	float BaseOrthoWidth = 1140.0f;
 	float CurrentShakeTrauma = 0.0f;
 	float CurrentZoomPunch = 0.0f;
 	bool bPauseMenuOpen = false;

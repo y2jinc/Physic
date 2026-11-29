@@ -3,6 +3,9 @@
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
+#include "UObject/StrongObjectPtr.h"
+#include "HAL/CriticalSection.h"
+#include "Misc/ScopeLock.h"
 #include <cmath>
 
 namespace
@@ -10,8 +13,10 @@ namespace
 	constexpr int32 BGMSampleRate = 22050;
 
 	TWeakObjectPtr<UWorld> GActiveBGMWorld;
-	TWeakObjectPtr<UAudioComponent> GActiveBGMComp;
-	TWeakObjectPtr<USoundWaveProcedural> GActiveBGMWave;
+	TStrongObjectPtr<UAudioComponent> GActiveBGMComp;
+	TStrongObjectPtr<USoundWaveProcedural> GActiveBGMWave;
+	FDelegateHandle GBGMWorldTearDownHandle;
+	FCriticalSection GBGMQueueMutex;
 	int32 GBGMStreamReadSample = 0;
 	float GBGMCurrentVolume = 0.25f;
 	float GBGMCurrentPitch = 1.0f;
@@ -29,16 +34,63 @@ namespace
 		return (Wrapped < 0.5f) ? (4.0f * Wrapped - 1.0f) : (3.0f - 4.0f * Wrapped);
 	}
 
+	void PumpBGMAudio(USoundWaveProcedural* Wave, int32 MinTargetBytes)
+	{
+		if (!Wave)
+		{
+			return;
+		}
+		int32 SampleRate = BGMSampleRate;
+		const TArray<int16>& LoopPCM = UPhysicAudioSynth::GetOrBuildBGMLoopPCM(SampleRate);
+		if (LoopPCM.Num() <= 0)
+		{
+			return;
+		}
+
+		FScopeLock Lock(&GBGMQueueMutex);
+		const int32 ChunkSamples = (SampleRate * 3) / 2; // 1.5s chunk
+		while (Wave->GetAvailableAudioByteCount() < MinTargetBytes)
+		{
+			const int32 RemainingToEnd = LoopPCM.Num() - GBGMStreamReadSample;
+			const int32 Count = FMath::Min(ChunkSamples, RemainingToEnd);
+			if (Count > 0)
+			{
+				Wave->QueueAudio(
+					reinterpret_cast<const uint8*>(LoopPCM.GetData() + GBGMStreamReadSample),
+					Count * static_cast<int32>(sizeof(int16)));
+				GBGMStreamReadSample = (GBGMStreamReadSample + Count) % LoopPCM.Num();
+			}
+			else
+			{
+				GBGMStreamReadSample = 0;
+			}
+		}
+	}
+
 	void ResetBGMHandles()
 	{
+		if (GBGMWorldTearDownHandle.IsValid())
+		{
+			FWorldDelegates::OnWorldBeginTearDown.Remove(GBGMWorldTearDownHandle);
+			GBGMWorldTearDownHandle.Reset();
+		}
+		if (USoundWaveProcedural* Wave = GActiveBGMWave.Get())
+		{
+			Wave->OnSoundWaveProceduralUnderflow.Unbind();
+		}
 		if (UAudioComponent* Comp = GActiveBGMComp.Get())
 		{
-			Comp->Stop();
-			Comp->DestroyComponent();
+			if (IsValid(Comp))
+			{
+				Comp->Stop();
+				Comp->DestroyComponent();
+			}
 		}
 		GActiveBGMComp.Reset();
 		GActiveBGMWave.Reset();
 		GActiveBGMWorld.Reset();
+
+		FScopeLock Lock(&GBGMQueueMutex);
 		GBGMStreamReadSample = 0;
 	}
 }
@@ -540,8 +592,10 @@ void UPhysicAudioSynth::TickBGM(UWorld* World, bool bBGMEnabled, bool bFeverActi
 	UAudioComponent* AudioComp = GActiveBGMComp.Get();
 	USoundWaveProcedural* BGMWave = GActiveBGMWave.Get();
 
-	if (!AudioComp || !BGMWave)
+	if (!AudioComp || !IsValid(AudioComp) || !BGMWave || !IsValid(BGMWave))
 	{
+		ResetBGMHandles();
+
 		BGMWave = NewObject<USoundWaveProcedural>(GetTransientPackage());
 		if (!BGMWave)
 		{
@@ -551,8 +605,18 @@ void UPhysicAudioSynth::TickBGM(UWorld* World, bool bBGMEnabled, bool bFeverActi
 		BGMWave->NumChannels = 1;
 		BGMWave->Duration = INDEFINITELY_LOOPING_DURATION;
 		BGMWave->SoundGroup = SOUNDGROUP_Music;
+		BGMWave->VirtualizationMode = EVirtualizationMode::PlayWhenSilent;
 		BGMWave->bLooping = false;
 		BGMWave->bProcedural = true;
+
+		// 오디오 스레드 언더플로우 콜백 바인딩: 프레임 드랍/일시정지 중에도 절대 끊기지 않고 즉시 순환 공급
+		BGMWave->OnSoundWaveProceduralUnderflow.BindLambda([](USoundWaveProcedural* InWave, int32 SamplesNeeded)
+		{
+			const int32 NeededBytes = FMath::Max(
+				SamplesNeeded * static_cast<int32>(sizeof(int16)),
+				BGMSampleRate * 2 * static_cast<int32>(sizeof(int16)));
+			PumpBGMAudio(InWave, NeededBytes);
+		});
 
 		AudioComp = UGameplayStatics::CreateSound2D(World, BGMWave, 0.25f, 1.0f, 0.0f, nullptr, false, false);
 		if (!AudioComp)
@@ -560,37 +624,34 @@ void UPhysicAudioSynth::TickBGM(UWorld* World, bool bBGMEnabled, bool bFeverActi
 			return;
 		}
 		AudioComp->bAutoDestroy = false;
-		AudioComp->bIsUISound = true; // 일시정지 중에도 부드럽게 감쇠된 배경음 유지
+		AudioComp->bIsUISound = true;  // 일시정지 중에도 부드럽게 감쇠된 배경음 유지
+		AudioComp->bAlwaysPlay = true; // 볼륨 덕킹/가상화 시에도 절대 정지하지 않음
 
+		// TStrongObjectPtr로 60초 주기 GC에 의한 컴포넌트·사운드웨이브 강제 수거 원천 차단
 		GActiveBGMWorld = World;
-		GActiveBGMComp = AudioComp;
-		GActiveBGMWave = BGMWave;
-		GBGMStreamReadSample = 0;
+		GActiveBGMComp.Reset(AudioComp);
+		GActiveBGMWave.Reset(BGMWave);
 		GBGMCurrentVolume = bDuckVolume ? 0.10f : 0.25f;
 		GBGMCurrentPitch = bFeverActive ? 1.045f : 1.0f;
+
+		// 월드 종료/맵 전환 시 강한 참조 자동 해제
+		GBGMWorldTearDownHandle = FWorldDelegates::OnWorldBeginTearDown.AddLambda([](UWorld* TearingDownWorld)
+		{
+			if (TearingDownWorld == GActiveBGMWorld.Get())
+			{
+				ResetBGMHandles();
+			}
+		});
+
+		// 재생 시작 전 6.0초 분량 선행 버퍼링
+		PumpBGMAudio(BGMWave, SampleRate * 6 * static_cast<int32>(sizeof(int16)));
+		AudioComp->Play(0.0f);
 	}
 
-	// 버퍼가 2.2초 미만으로 내려가면 1.5초 청크씩 심리스 순환 공급 (끊김/클릭 0)
-	const int32 MinQueuedBytes = SampleRate * 2 * static_cast<int32>(sizeof(int16));
-	const int32 ChunkSamples = (SampleRate * 3) / 2; // 1.5s
-	while (BGMWave->GetAvailableAudioByteCount() < MinQueuedBytes)
-	{
-		const int32 RemainingToEnd = LoopPCM.Num() - GBGMStreamReadSample;
-		const int32 Count = FMath::Min(ChunkSamples, RemainingToEnd);
-		if (Count > 0)
-		{
-			BGMWave->QueueAudio(
-				reinterpret_cast<const uint8*>(LoopPCM.GetData() + GBGMStreamReadSample),
-				Count * static_cast<int32>(sizeof(int16)));
-			GBGMStreamReadSample = (GBGMStreamReadSample + Count) % LoopPCM.Num();
-		}
-		else
-		{
-			GBGMStreamReadSample = 0;
-		}
-	}
+	// 매 틱 최소 4.0초 이상 버퍼 상시 유지 (심리스 무한 루프)
+	PumpBGMAudio(BGMWave, SampleRate * 4 * static_cast<int32>(sizeof(int16)));
 
-	if (!AudioComp->IsPlaying())
+	if (AudioComp->GetPlayState() != EAudioComponentPlayState::Playing)
 	{
 		AudioComp->Play(0.0f);
 	}

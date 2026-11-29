@@ -4,6 +4,17 @@
 
 ## [2026-11-29]
 
+### Fixed
+- **프로시저럴 BGM이 약 1분 뒤 끊기던 GC 수거·언더플로우 버그 근본 수정 (`PhysicAudioSynth.cpp`)**:
+  - `UAudioComponent`와 `USoundWaveProcedural`이 `TWeakObjectPtr`로만 보관되어 UE5의 약 60초 주기 가비지 컬렉션(GC) 시 수거되며 BGM이 멈추던 문제를 `TStrongObjectPtr` + `FWorldDelegates::OnWorldBeginTearDown` 자동 해제 구조로 해결
+  - 오디오 스레드 `OnSoundWaveProceduralUnderflow` 콜백(`FCriticalSection` 동기화) + `bAlwaysPlay = true` + `EVirtualizationMode::PlayWhenSilent` + 4~6초 선행 버퍼링을 결합해 장시간 플레이나 프레임 드랍 중에도 끊김 없이 무한 루프 보장
+
+### Changed
+- **예측 플레이용 비행 시야·접근 공간 대폭 확장 (`PhysicPlayerController.*`, `PhysicTypes.h`, `PhysicStageScenery.cpp`)**:
+  - 카메라 줌과 중심을 `BaseOrthoWidth = 860 → 1140`, `BaseCameraLocation = (120, 1100, 210) → (250, 1100, 275)`(16:9 가시 폭 `~1530 → ~2027 UU`, `X: -763 ~ +1263`)로 확장
+  - 플레이어를 좌측 가장자리(`PlayerRunnerX = -510 → -620`)로, 스포너를 우측 경계 바깥(`SpawnerStartX = +945 → +1320`)으로 확장해 가시 접근 거리를 `1280 UU → 1768 UU`(**+38% 확장**, 후반 최고 배속에서도 약 1초, 초·중반 1.8~3.0초의 넉넉한 예측 시야 확보)
+  - 확장된 시야에 맞춰 바닥 타일(`16 → 20장`), 원경 빌딩(`10 → 12채`), 고도 가이드 라인(`ScaleX 34 → 48`), 지반·접촉 라인 폭을 동기화해 좌우 빈 여백 제거
+
 ### Added
 - **스코어 HUD 및 요약 패널 플레이 타임(`MM:SS`) 실시간 표시 추가 (`PhysicGameState.*`, `PhysicHUDWidget.*`, `PhysicAutomationTests.cpp`)**:
   - `APhysicGameState::FormatPlayTime(float Seconds)` 추가(`00:00`, `01:05`, 1시간 이상 `1:01:01`)
