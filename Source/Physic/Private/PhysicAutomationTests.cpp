@@ -177,6 +177,12 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	Test->TestEqual(TEXT("Score 2350000 formats as 2.35M"), APhysicGameState::FormatCompactScore(2350000), FString(TEXT("2.35M")));
 	Test->TestEqual(TEXT("Score 12400000 formats as 12.4M"), APhysicGameState::FormatCompactScore(12400000), FString(TEXT("12.4M")));
 
+	// 10. 플레이 타임 포맷터 검증
+	Test->TestEqual(TEXT("PlayTime 0s formats as 00:00"), APhysicGameState::FormatPlayTime(0.0f), FString(TEXT("00:00")));
+	Test->TestEqual(TEXT("PlayTime 5.9s formats as 00:05"), APhysicGameState::FormatPlayTime(5.9f), FString(TEXT("00:05")));
+	Test->TestEqual(TEXT("PlayTime 65s formats as 01:05"), APhysicGameState::FormatPlayTime(65.0f), FString(TEXT("01:05")));
+	Test->TestEqual(TEXT("PlayTime 3661s formats as 1:01:01"), APhysicGameState::FormatPlayTime(3661.0f), FString(TEXT("1:01:01")));
+
 	return true;
 }
 

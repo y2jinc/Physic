@@ -4,6 +4,12 @@
 
 ## [2026-11-29]
 
+### Added
+- **스코어 HUD 및 요약 패널 플레이 타임(`MM:SS`) 실시간 표시 추가 (`PhysicGameState.*`, `PhysicHUDWidget.*`, `PhysicAutomationTests.cpp`)**:
+  - `APhysicGameState::FormatPlayTime(float Seconds)` 추가(`00:00`, `01:05`, 1시간 이상 `1:01:01`)
+  - 우측 상단 스코어 카드에 실시간 `TIME MM:SS` 표시를 추가하고, `[ESC]` 일시정지 메뉴 및 게임오버 요약에도 누적 플레이 타임을 함께 노출
+  - `Physic.UI.PauseMenuFlow` 자동화 테스트에 `FormatPlayTime` 경계값 검증 4건 추가
+
 ### Changed
 - **점수 K/M/B 축약 포맷 및 아케이드 HUD 카드 리디자인·텍스트 넘침(Overflow) 근본 해결 (`PhysicGameState.*`, `PhysicHUDWidget.*`, `PhysicAutomationTests.cpp`)**:
   - **직관적 점수 축약 표시 (`APhysicGameState::FormatCompactScore`)**: `1,000 → 1K`, `1,500 → 1.5K`, `12,340 → 12.3K`, `2,350,000 → 2.35M`, `12,400,000 → 12.4M` 형태로 HUD 스코어·최고점수·타격/연쇄 보너스·일시정지·게임오버 요약 전체에 통일 적용

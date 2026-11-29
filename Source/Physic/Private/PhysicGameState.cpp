@@ -565,3 +565,17 @@ FString APhysicGameState::FormatCompactScore(int32 Score)
 	const FString Raw = FString::Printf(TEXT("%.1f"), Thousands);
 	return FString::Printf(TEXT("%s%sK"), *Sign, *TrimTrailingZeros(Raw));
 }
+
+FString APhysicGameState::FormatPlayTime(float Seconds)
+{
+	const int32 TotalSeconds = FMath::Max(0, FMath::FloorToInt(Seconds));
+	const int32 Hours = TotalSeconds / 3600;
+	const int32 Minutes = (TotalSeconds % 3600) / 60;
+	const int32 RemSeconds = TotalSeconds % 60;
+
+	if (Hours > 0)
+	{
+		return FString::Printf(TEXT("%d:%02d:%02d"), Hours, Minutes, RemSeconds);
+	}
+	return FString::Printf(TEXT("%02d:%02d"), Minutes, RemSeconds);
+}

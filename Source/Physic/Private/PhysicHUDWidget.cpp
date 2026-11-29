@@ -197,6 +197,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 
 	ComboText = CreateStyledText(RightVBox, TEXT("ComboText"), FText::FromString(TEXT("COMBO 0 HIT (MAX 0)")), 17, FLinearColor(0.32f, 1.0f, 0.66f, 1.0f));
 	ChainRecordText = CreateStyledText(RightVBox, TEXT("ChainRecordText"), FText::FromString(TEXT("MAX CHAIN 0  •  SMASHED 0")), 13, FLinearColor(0.38f, 0.84f, 1.0f, 1.0f));
+	PlayTimeText = CreateStyledText(RightVBox, TEXT("PlayTimeText"), FText::FromString(TEXT("TIME 00:00")), 14, FLinearColor(0.92f, 0.94f, 1.0f, 1.0f));
 
 	// =========================================================================
 	// 3. 상단 중앙: 실시간 타격 판정 & 연쇄 폭파 피드백 배너 (AutoSize + AutoWrap)
@@ -872,6 +873,14 @@ void UPhysicHUDWidget::RefreshHUD()
 		)));
 	}
 
+	if (PlayTimeText)
+	{
+		PlayTimeText->SetText(FText::FromString(FString::Printf(
+			TEXT("TIME %s"),
+			*APhysicGameState::FormatPlayTime(GS->GetElapsedSurvivalTime())
+		)));
+	}
+
 	if (FeverLabelText && FeverBar)
 	{
 		if (GS->IsFeverActive())
@@ -958,12 +967,13 @@ void UPhysicHUDWidget::RefreshHUD()
 			if (GameOverSummaryText)
 			{
 				GameOverSummaryText->SetText(FText::FromString(FString::Printf(
-					TEXT("Final Score: %s  (Saved Best: %s)\nMax Combo: %d HIT  |  Max Bowling Chain: %d\nReached Wave: %d  |  Career Smashed: %d"),
+					TEXT("Final Score: %s  (Saved Best: %s)\nPlay Time: %s  |  Reached Wave: %d\nMax Combo: %d HIT  |  Max Bowling Chain: %d\nCareer Smashed: %d"),
 					*APhysicGameState::FormatCompactScore(GS->GetCurrentScore()),
 					*APhysicGameState::FormatCompactScore(GS->GetHighScore()),
+					*APhysicGameState::FormatPlayTime(GS->GetElapsedSurvivalTime()),
+					GS->GetStageWaveNumber(),
 					GS->GetMaxCombo(),
 					GS->GetMaxChainRecord(),
-					GS->GetStageWaveNumber(),
 					GS->GetTotalObjectsSmashed()
 				)));
 			}
@@ -989,9 +999,10 @@ void UPhysicHUDWidget::RefreshHUD()
 			if (PauseSummaryText)
 			{
 				PauseSummaryText->SetText(FText::FromString(FString::Printf(
-					TEXT("WAVE %d  |  SCORE: %s  |  HP: %d / %d  |  COMBO: %d (MAX %d)\n조작 모드: %s"),
+					TEXT("WAVE %d  |  SCORE: %s  |  TIME: %s\nHP: %d / %d  |  COMBO: %d (MAX %d)  |  %s"),
 					GS->GetStageWaveNumber(),
 					*APhysicGameState::FormatCompactScore(GS->GetCurrentScore()),
+					*APhysicGameState::FormatPlayTime(GS->GetElapsedSurvivalTime()),
 					CurHP,
 					MaxHP,
 					GS->GetCurrentCombo(),

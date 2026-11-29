@@ -108,6 +108,9 @@ private:
 	TObjectPtr<UTextBlock> ChainRecordText;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PlayTimeText;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> FeverLabelText;
 
 	UPROPERTY(Transient)

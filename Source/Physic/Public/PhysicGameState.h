@@ -62,6 +62,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	static FString FormatCompactScore(int32 Score);
 
+	/** 플레이 경과 시간(초)을 MM:SS (1시간 이상 H:MM:SS) 형태로 포맷팅합니다. */
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	static FString FormatPlayTime(float Seconds);
+
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	int32 GetCurrentCombo() const { return CurrentCombo; }
 
