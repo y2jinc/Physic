@@ -58,6 +58,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	int32 GetHighScore() const { return HighScore; }
 
+	/** 점수를 1K / 2.5M / 1.2B 형태로 한눈에 들어오게 축약 포맷팅합니다. */
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	static FString FormatCompactScore(int32 Score);
+
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	int32 GetCurrentCombo() const { return CurrentCombo; }
 

@@ -65,7 +65,12 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 			FootOutlineBottomWorldZ <= 0.5f && FootOutlineBottomWorldZ >= -2.5f);
 	}
 
-	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 평상시 튜토리얼 팝업 미노출 (매번 뜨지 않음)
+	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 평상시 튜토리얼 팝업 미노출 (단독 실행 부팅 중 먼저 발동된 경우 정리 후 검증)
+	if (PC->IsTutorialPopupActive())
+	{
+		PC->DismissTutorialPopup(false);
+	}
+	PC->ResetTutorialHistory();
 	HUD->RefreshHUD();
 	Test->TestFalse(TEXT("Initial pause menu is closed"), PC->IsPauseMenuOpen());
 	Test->TestFalse(TEXT("Initial world is unpaused"), PC->IsPaused());
@@ -162,6 +167,15 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	HUD->SetBGMOptionCheckedForTest(true);
 	Test->TestTrue(TEXT("BGM re-enabled via pause menu checkbox"), GS->IsBGMEnabled());
 	HUD->SetBGMOptionCheckedForTest(bOrigBGMEnabled);
+
+	// 9. 점수 K / M / B 축약 포맷터 검증
+	Test->TestEqual(TEXT("Score < 1000 stays integer"), APhysicGameState::FormatCompactScore(950), FString(TEXT("950")));
+	Test->TestEqual(TEXT("Score 1000 formats as 1K"), APhysicGameState::FormatCompactScore(1000), FString(TEXT("1K")));
+	Test->TestEqual(TEXT("Score 1500 formats as 1.5K"), APhysicGameState::FormatCompactScore(1500), FString(TEXT("1.5K")));
+	Test->TestEqual(TEXT("Score 12340 formats as 12.3K"), APhysicGameState::FormatCompactScore(12340), FString(TEXT("12.3K")));
+	Test->TestEqual(TEXT("Score 999950 promotes to 1M"), APhysicGameState::FormatCompactScore(999950), FString(TEXT("1M")));
+	Test->TestEqual(TEXT("Score 2350000 formats as 2.35M"), APhysicGameState::FormatCompactScore(2350000), FString(TEXT("2.35M")));
+	Test->TestEqual(TEXT("Score 12400000 formats as 12.4M"), APhysicGameState::FormatCompactScore(12400000), FString(TEXT("12.4M")));
 
 	return true;
 }

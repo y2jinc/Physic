@@ -2,6 +2,15 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-11-29]
+
+### Changed
+- **점수 K/M/B 축약 포맷 및 아케이드 HUD 카드 리디자인·텍스트 넘침(Overflow) 근본 해결 (`PhysicGameState.*`, `PhysicHUDWidget.*`, `PhysicAutomationTests.cpp`)**:
+  - **직관적 점수 축약 표시 (`APhysicGameState::FormatCompactScore`)**: `1,000 → 1K`, `1,500 → 1.5K`, `12,340 → 12.3K`, `2,350,000 → 2.35M`, `12,400,000 → 12.4M` 형태로 HUD 스코어·최고점수·타격/연쇄 보너스·일시정지·게임오버 요약 전체에 통일 적용
+  - **아케이드 스타일 카드 UI 업그레이드 (`ApplyArcadeCardStyle`)**: 단순 단색 사각형을 둥근 모서리(`RoundedBox`) + 네온 컬러 외곽선 + 굵은 외곽선·드롭 섀도우 타이포그래피로 전면 개편하고, 우측 상단 스코어를 **`34pt` 대형 강조 숫자**와 상단 `SCORE / BEST` 헤더·구분선으로 배치해 시인성 극대화 (피버 타임 시 하단 카드 황금 네온 발광, 피드백 배너 비어 있을 때 자동 숨김)
+  - **텍스트 패널 넘침 완벽 차단**: 모든 HUD 카드(좌측 체력·우측 스코어·상단 피드백 배너·튜토리얼 팝업·하단 피버 바)를 고정 크기에서 `USizeBox(Min/MaxDesiredWidth)` + `AutoSize` + `SetAutoWrapText(true)` + `ClipToBounds` 구조로 교체해 긴 웨이브·특성·피드백 문구도 패널 밖으로 절대 튀어나오지 않도록 개선
+  - **자동화 테스트 검증 보강**: `Physic.UI.PauseMenuFlow`에 `FormatCompactScore` 경계값(`950`, `1K`, `1.5K`, `12.3K`, `1M`, `2.35M`, `12.4M`) 단언 테스트 7건 추가
+
 ## [2026-11-28]
 
 ### Added

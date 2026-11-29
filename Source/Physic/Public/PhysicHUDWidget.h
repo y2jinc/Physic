@@ -72,6 +72,12 @@ private:
 	TObjectPtr<UBorder> LeftPanelBorder;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UBorder> RightPanelBorder;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> BottomBarBorder;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HPText;
 
 	UPROPERTY(Transient)

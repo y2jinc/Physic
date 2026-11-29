@@ -18,9 +18,36 @@
 #include "Components/CheckBox.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/SizeBox.h"
+#include "Styling/SlateBrush.h"
 #include "Engine/World.h"
 #include "Input/Events.h"
 #include "InputCoreTypes.h"
+
+namespace
+{
+	void ApplyArcadeCardStyle(
+		UBorder* Border,
+		const FLinearColor& FillColor,
+		const FLinearColor& OutlineColor,
+		float CornerRadius = 10.0f,
+		float OutlineWidth = 2.0f)
+	{
+		if (!Border)
+		{
+			return;
+		}
+		FSlateBrush CardBrush;
+		CardBrush.DrawAs = ESlateBrushDrawType::RoundedBox;
+		CardBrush.TintColor = FSlateColor(FillColor);
+		CardBrush.OutlineSettings.CornerRadii = FVector4(CornerRadius, CornerRadius, CornerRadius, CornerRadius);
+		CardBrush.OutlineSettings.Color = FSlateColor(OutlineColor);
+		CardBrush.OutlineSettings.Width = OutlineWidth;
+		CardBrush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+		Border->SetBrush(CardBrush);
+		Border->SetBrushColor(FLinearColor::White);
+	}
+}
 
 void UPhysicHUDWidget::NativeOnInitialized()
 {
@@ -35,112 +62,196 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	WidgetTree->RootWidget = RootCanvas;
 
 	// =========================================================================
-	// 1. 좌측 상단: 체력(HP), 현재 스탠스/고도, GAS 태그, 웨이브 속도 정보 패널
+	// 1. 좌측 상단: 체력(HP), 현재 스탠스/고도, GAS 태그, 웨이브 속도 정보 카드 (AutoSize + ClipToBounds)
 	// =========================================================================
-	LeftPanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LeftPanelBorder"));
-	LeftPanelBorder->SetBrushColor(FLinearColor(0.03f, 0.05f, 0.11f, 0.82f));
-	LeftPanelBorder->SetPadding(FMargin(16.0f, 12.0f));
-	if (UCanvasPanelSlot* LeftSlot = RootCanvas->AddChildToCanvas(LeftPanelBorder))
+	USizeBox* LeftSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("LeftSizeBox"));
+	LeftSizeBox->SetMinDesiredWidth(430.0f);
+	LeftSizeBox->SetMaxDesiredWidth(470.0f);
+	if (UCanvasPanelSlot* LeftSlot = RootCanvas->AddChildToCanvas(LeftSizeBox))
 	{
 		LeftSlot->SetAnchors(FAnchors(0.0f, 0.0f));
 		LeftSlot->SetAlignment(FVector2D(0.0f, 0.0f));
-		LeftSlot->SetPosition(FVector2D(28.0f, 24.0f));
-		LeftSlot->SetSize(FVector2D(430.0f, 180.0f));
+		LeftSlot->SetPosition(FVector2D(24.0f, 20.0f));
+		LeftSlot->SetAutoSize(true);
 	}
+
+	LeftPanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LeftPanelBorder"));
+	ApplyArcadeCardStyle(LeftPanelBorder, FLinearColor(0.04f, 0.06f, 0.14f, 0.88f), FLinearColor(0.95f, 0.30f, 0.42f, 0.80f), 12.0f, 2.0f);
+	LeftPanelBorder->SetPadding(FMargin(16.0f, 12.0f));
+	LeftPanelBorder->SetClipping(EWidgetClipping::ClipToBounds);
+	LeftSizeBox->AddChild(LeftPanelBorder);
 
 	// 하트 회복 순간 좌측 상단 하트 바 옆에 떠오르는 플로팅 "+1 ♥ HP 회복!" 이펙트 배지
 	HPHealBadgeText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("HPHealBadgeText"));
 	HPHealBadgeText->SetText(FText::FromString(TEXT("+1 ♥ HP 회복!")));
 	FSlateFontInfo HealBadgeFont = HPHealBadgeText->GetFont();
 	HealBadgeFont.Size = 22;
+	HealBadgeFont.OutlineSettings.OutlineSize = 2;
+	HealBadgeFont.OutlineSettings.OutlineColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.90f);
 	HPHealBadgeText->SetFont(HealBadgeFont);
 	HPHealBadgeText->SetColorAndOpacity(FSlateColor(FLinearColor(0.35f, 1.0f, 0.62f, 1.0f)));
+	HPHealBadgeText->SetShadowOffset(FVector2D(1.5f, 1.5f));
+	HPHealBadgeText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f));
 	HPHealBadgeText->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* HealSlot = RootCanvas->AddChildToCanvas(HPHealBadgeText))
 	{
 		HealSlot->SetAnchors(FAnchors(0.0f, 0.0f));
 		HealSlot->SetAlignment(FVector2D(0.0f, 0.0f));
-		HealSlot->SetPosition(FVector2D(468.0f, 34.0f));
-		HealSlot->SetSize(FVector2D(240.0f, 40.0f));
+		HealSlot->SetPosition(FVector2D(506.0f, 30.0f));
+		HealSlot->SetAutoSize(true);
 		HealSlot->SetZOrder(20);
 	}
 
 	UVerticalBox* LeftVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LeftVBox"));
 	LeftPanelBorder->SetContent(LeftVBox);
 
-	HPText = CreateStyledText(LeftVBox, TEXT("HPText"), FText::FromString(TEXT("HP: ♥ ♥ ♥ ♥ ♥ (5 / 5)")), 20, FLinearColor(1.0f, 0.35f, 0.42f, 1.0f));
+	HPText = CreateStyledText(LeftVBox, TEXT("HPText"), FText::FromString(TEXT("HP ♥ ♥ ♥ ♥ ♥ ♥  6/6")), 20, FLinearColor(1.0f, 0.38f, 0.46f, 1.0f));
 
-	HPBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("HPBar"));
-	HPBar->SetPercent(1.0f);
-	HPBar->SetFillColorAndOpacity(FLinearColor(0.95f, 0.22f, 0.32f, 1.0f));
-	if (UVerticalBoxSlot* HPBarSlot = LeftVBox->AddChildToVerticalBox(HPBar))
+	USizeBox* HPBarSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HPBarSizeBox"));
+	HPBarSizeBox->SetHeightOverride(12.0f);
+	if (UVerticalBoxSlot* HPBarSlot = LeftVBox->AddChildToVerticalBox(HPBarSizeBox))
 	{
 		HPBarSlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 8.0f));
 	}
+	HPBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("HPBar"));
+	HPBar->SetPercent(1.0f);
+	HPBar->SetFillColorAndOpacity(FLinearColor(0.95f, 0.24f, 0.34f, 1.0f));
+	HPBarSizeBox->AddChild(HPBar);
 
-	StanceText = CreateStyledText(LeftVBox, TEXT("StanceText"), FText::FromString(TEXT("STANCE: STAND (MID LANE)")), 15, FLinearColor(0.45f, 0.92f, 1.0f, 1.0f));
-	GASTagsText = CreateStyledText(LeftVBox, TEXT("GASTagsText"), FText::FromString(TEXT("GAS TAGS: State.Stance.Standing")), 12, FLinearColor(0.65f, 1.0f, 0.78f, 1.0f));
-	WaveAndSpeedText = CreateStyledText(LeftVBox, TEXT("WaveAndSpeedText"), FText::FromString(TEXT("WAVE 1 | SPEED x1.00")), 14, FLinearColor(0.82f, 0.86f, 0.95f, 1.0f));
+	StanceText = CreateStyledText(LeftVBox, TEXT("StanceText"), FText::FromString(TEXT("STANCE: STAND (MID LANE)")), 14, FLinearColor(0.45f, 0.94f, 1.0f, 1.0f));
+	WaveAndSpeedText = CreateStyledText(LeftVBox, TEXT("WaveAndSpeedText"), FText::FromString(TEXT("WAVE 1 | x1.00")), 13, FLinearColor(0.92f, 0.94f, 1.0f, 1.0f));
+	GASTagsText = CreateStyledText(LeftVBox, TEXT("GASTagsText"), FText::FromString(TEXT("GAS: State.Stance.Standing")), 11, FLinearColor(0.62f, 0.96f, 0.78f, 0.92f));
 
 	// =========================================================================
-	// 2. 우측 상단: 스코어, 최고점수, 콤보, 최장 연쇄(Chain) 패널
+	// 2. 우측 상단: 스코어(K/M 축약 대형 표시), 최고점수, 콤보, 최장 연쇄 카드
 	// =========================================================================
-	UBorder* RightPanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RightPanelBorder"));
-	RightPanelBorder->SetBrushColor(FLinearColor(0.03f, 0.05f, 0.11f, 0.82f));
-	RightPanelBorder->SetPadding(FMargin(16.0f, 12.0f));
-	if (UCanvasPanelSlot* RightSlot = RootCanvas->AddChildToCanvas(RightPanelBorder))
+	USizeBox* RightSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RightSizeBox"));
+	RightSizeBox->SetMinDesiredWidth(300.0f);
+	RightSizeBox->SetMaxDesiredWidth(380.0f);
+	if (UCanvasPanelSlot* RightSlot = RootCanvas->AddChildToCanvas(RightSizeBox))
 	{
 		RightSlot->SetAnchors(FAnchors(1.0f, 0.0f));
 		RightSlot->SetAlignment(FVector2D(1.0f, 0.0f));
-		RightSlot->SetPosition(FVector2D(-28.0f, 24.0f));
-		RightSlot->SetSize(FVector2D(390.0f, 165.0f));
+		RightSlot->SetPosition(FVector2D(-24.0f, 20.0f));
+		RightSlot->SetAutoSize(true);
 	}
+
+	RightPanelBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RightPanelBorder"));
+	ApplyArcadeCardStyle(RightPanelBorder, FLinearColor(0.04f, 0.06f, 0.14f, 0.88f), FLinearColor(1.0f, 0.82f, 0.24f, 0.82f), 12.0f, 2.0f);
+	RightPanelBorder->SetPadding(FMargin(18.0f, 12.0f));
+	RightPanelBorder->SetClipping(EWidgetClipping::ClipToBounds);
+	RightSizeBox->AddChild(RightPanelBorder);
 
 	UVerticalBox* RightVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RightVBox"));
 	RightPanelBorder->SetContent(RightVBox);
 
-	ScoreText = CreateStyledText(RightVBox, TEXT("ScoreText"), FText::FromString(TEXT("SCORE: 0")), 22, FLinearColor(1.0f, 0.92f, 0.30f, 1.0f));
-	HighScoreText = CreateStyledText(RightVBox, TEXT("HighScoreText"), FText::FromString(TEXT("BEST: 0")), 14, FLinearColor(0.75f, 0.82f, 0.92f, 1.0f));
-	ComboText = CreateStyledText(RightVBox, TEXT("ComboText"), FText::FromString(TEXT("COMBO: 0 HIT (MAX 0)")), 17, FLinearColor(0.30f, 1.0f, 0.65f, 1.0f));
-	ChainRecordText = CreateStyledText(RightVBox, TEXT("ChainRecordText"), FText::FromString(TEXT("MAX BOWLING CHAIN: 0")), 14, FLinearColor(0.35f, 0.78f, 1.0f, 1.0f));
+	UHorizontalBox* ScoreHeaderRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ScoreHeaderRow"));
+	RightVBox->AddChildToVerticalBox(ScoreHeaderRow);
+
+	UTextBlock* ScoreCaption = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ScoreCaption"));
+	ScoreCaption->SetText(FText::FromString(TEXT("SCORE")));
+	FSlateFontInfo CaptionFont = ScoreCaption->GetFont();
+	CaptionFont.Size = 12;
+	CaptionFont.OutlineSettings.OutlineSize = 1;
+	CaptionFont.OutlineSettings.OutlineColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.85f);
+	ScoreCaption->SetFont(CaptionFont);
+	ScoreCaption->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.35f, 0.88f)));
+	if (UHorizontalBoxSlot* CapSlot = ScoreHeaderRow->AddChildToHorizontalBox(ScoreCaption))
+	{
+		CapSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		CapSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	HighScoreText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("HighScoreText"));
+	HighScoreText->SetText(FText::FromString(TEXT("BEST 0")));
+	FSlateFontInfo BestFont = HighScoreText->GetFont();
+	BestFont.Size = 13;
+	BestFont.OutlineSettings.OutlineSize = 1;
+	BestFont.OutlineSettings.OutlineColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.85f);
+	HighScoreText->SetFont(BestFont);
+	HighScoreText->SetColorAndOpacity(FSlateColor(FLinearColor(0.76f, 0.86f, 0.98f, 1.0f)));
+	if (UHorizontalBoxSlot* BestSlot = ScoreHeaderRow->AddChildToHorizontalBox(HighScoreText))
+	{
+		BestSlot->SetHorizontalAlignment(HAlign_Right);
+		BestSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	ScoreText = CreateStyledText(RightVBox, TEXT("ScoreText"), FText::FromString(TEXT("0")), 34, FLinearColor(1.0f, 0.93f, 0.30f, 1.0f));
+	if (ScoreText)
+	{
+		FSlateFontInfo HeroScoreFont = ScoreText->GetFont();
+		HeroScoreFont.OutlineSettings.OutlineSize = 2;
+		ScoreText->SetFont(HeroScoreFont);
+		ScoreText->SetJustification(ETextJustify::Right);
+	}
+
+	USizeBox* RightDividerBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RightDividerBox"));
+	RightDividerBox->SetHeightOverride(2.0f);
+	if (UVerticalBoxSlot* DivSlot = RightVBox->AddChildToVerticalBox(RightDividerBox))
+	{
+		DivSlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 6.0f));
+	}
+	UBorder* RightDivider = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RightDivider"));
+	RightDivider->SetBrushColor(FLinearColor(1.0f, 0.82f, 0.24f, 0.32f));
+	RightDividerBox->AddChild(RightDivider);
+
+	ComboText = CreateStyledText(RightVBox, TEXT("ComboText"), FText::FromString(TEXT("COMBO 0 HIT (MAX 0)")), 17, FLinearColor(0.32f, 1.0f, 0.66f, 1.0f));
+	ChainRecordText = CreateStyledText(RightVBox, TEXT("ChainRecordText"), FText::FromString(TEXT("MAX CHAIN 0  •  SMASHED 0")), 13, FLinearColor(0.38f, 0.84f, 1.0f, 1.0f));
 
 	// =========================================================================
-	// 3. 상단 중앙: 실시간 타격 판정 & 연쇄 폭파 피드백 배너
+	// 3. 상단 중앙: 실시간 타격 판정 & 연쇄 폭파 피드백 배너 (AutoSize + AutoWrap)
 	// =========================================================================
-	FeedbackBannerBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FeedbackBannerBorder"));
-	FeedbackBannerBorder->SetBrushColor(FLinearColor(0.05f, 0.08f, 0.16f, 0.85f));
-	FeedbackBannerBorder->SetPadding(FMargin(18.0f, 8.0f));
-	if (UCanvasPanelSlot* BannerSlot = RootCanvas->AddChildToCanvas(FeedbackBannerBorder))
+	USizeBox* BannerSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("BannerSizeBox"));
+	BannerSizeBox->SetMinDesiredWidth(320.0f);
+	BannerSizeBox->SetMaxDesiredWidth(740.0f);
+	if (UCanvasPanelSlot* BannerSlot = RootCanvas->AddChildToCanvas(BannerSizeBox))
 	{
 		BannerSlot->SetAnchors(FAnchors(0.5f, 0.0f));
 		BannerSlot->SetAlignment(FVector2D(0.5f, 0.0f));
-		BannerSlot->SetPosition(FVector2D(0.0f, 28.0f));
-		BannerSlot->SetSize(FVector2D(560.0f, 54.0f));
+		BannerSlot->SetPosition(FVector2D(0.0f, 22.0f));
+		BannerSlot->SetAutoSize(true);
 	}
+
+	FeedbackBannerBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FeedbackBannerBorder"));
+	ApplyArcadeCardStyle(FeedbackBannerBorder, FLinearColor(0.04f, 0.07f, 0.16f, 0.90f), FLinearColor(0.45f, 0.88f, 1.0f, 0.78f), 14.0f, 2.0f);
+	FeedbackBannerBorder->SetPadding(FMargin(20.0f, 9.0f));
+	FeedbackBannerBorder->SetClipping(EWidgetClipping::ClipToBounds);
+	BannerSizeBox->AddChild(FeedbackBannerBorder);
 
 	FeedbackBannerText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("FeedbackBannerText"));
 	FeedbackBannerText->SetJustification(ETextJustify::Center);
+	FeedbackBannerText->SetAutoWrapText(true);
 	FSlateFontInfo BannerFont = FeedbackBannerText->GetFont();
-	BannerFont.Size = 20;
+	BannerFont.Size = 17;
+	BannerFont.OutlineSettings.OutlineSize = 1;
+	BannerFont.OutlineSettings.OutlineColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.90f);
 	FeedbackBannerText->SetFont(BannerFont);
+	FeedbackBannerText->SetShadowOffset(FVector2D(1.5f, 1.5f));
+	FeedbackBannerText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f));
 	FeedbackBannerText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
 	FeedbackBannerBorder->SetContent(FeedbackBannerText);
 
 	// =========================================================================
-	// 3b. 화면 중앙 상단: 1회성 인터랙티브 튜토리얼 일시정지 팝업 카드
+	// 3b. 화면 중앙 상단: 1회성 인터랙티브 튜토리얼 일시정지 팝업 카드 (AutoSize + AutoWrap)
 	// =========================================================================
-	TutorialPopupBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialPopupBorder"));
-	TutorialPopupBorder->SetBrushColor(FLinearColor(0.06f, 0.10f, 0.22f, 0.94f));
-	TutorialPopupBorder->SetPadding(FMargin(26.0f, 16.0f));
-	TutorialPopupBorder->SetVisibility(ESlateVisibility::Collapsed);
-	if (UCanvasPanelSlot* TutSlot = RootCanvas->AddChildToCanvas(TutorialPopupBorder))
+	USizeBox* TutSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TutSizeBox"));
+	TutSizeBox->SetMinDesiredWidth(540.0f);
+	TutSizeBox->SetMaxDesiredWidth(780.0f);
+	if (UCanvasPanelSlot* TutSlot = RootCanvas->AddChildToCanvas(TutSizeBox))
 	{
 		TutSlot->SetAnchors(FAnchors(0.5f, 0.5f));
 		TutSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		TutSlot->SetPosition(FVector2D(0.0f, -155.0f));
-		TutSlot->SetSize(FVector2D(700.0f, 108.0f));
+		TutSlot->SetPosition(FVector2D(0.0f, -160.0f));
+		TutSlot->SetAutoSize(true);
 		TutSlot->SetZOrder(25);
 	}
+
+	TutorialPopupBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TutorialPopupBorder"));
+	ApplyArcadeCardStyle(TutorialPopupBorder, FLinearColor(0.06f, 0.10f, 0.22f, 0.95f), FLinearColor(1.0f, 0.88f, 0.30f, 0.92f), 14.0f, 2.5f);
+	TutorialPopupBorder->SetPadding(FMargin(26.0f, 16.0f));
+	TutorialPopupBorder->SetClipping(EWidgetClipping::ClipToBounds);
+	TutorialPopupBorder->SetVisibility(ESlateVisibility::Collapsed);
+	TutSizeBox->AddChild(TutorialPopupBorder);
 
 	UVerticalBox* TutVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TutorialVBox"));
 	TutorialPopupBorder->SetContent(TutVBox);
@@ -149,7 +260,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 		TutVBox,
 		TEXT("TutorialTitleText"),
 		FText::FromString(TEXT("")),
-		18,
+		17,
 		FLinearColor(1.0f, 0.90f, 0.35f, 1.0f));
 	if (TutorialTitleText)
 	{
@@ -160,7 +271,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 		TutVBox,
 		TEXT("TutorialKeyText"),
 		FText::FromString(TEXT("")),
-		20,
+		18,
 		FLinearColor(1.0f, 1.0f, 1.0f, 1.0f));
 	if (TutorialKeyText)
 	{
@@ -168,46 +279,58 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	}
 
 	// =========================================================================
-	// 4. 하단 중앙: 피버 게이지 바 & 조작법 안내
+	// 4. 하단 중앙: 피버 게이지 바 & 조작법 안내 카드 (AutoSize + AutoWrap)
 	// =========================================================================
-	UBorder* BottomBarBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("BottomBarBorder"));
-	BottomBarBorder->SetBrushColor(FLinearColor(0.02f, 0.04f, 0.09f, 0.86f));
-	BottomBarBorder->SetPadding(FMargin(20.0f, 10.0f));
-	if (UCanvasPanelSlot* BottomSlot = RootCanvas->AddChildToCanvas(BottomBarBorder))
+	USizeBox* BottomSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("BottomSizeBox"));
+	BottomSizeBox->SetMinDesiredWidth(840.0f);
+	BottomSizeBox->SetMaxDesiredWidth(1040.0f);
+	if (UCanvasPanelSlot* BottomSlot = RootCanvas->AddChildToCanvas(BottomSizeBox))
 	{
 		BottomSlot->SetAnchors(FAnchors(0.5f, 1.0f));
 		BottomSlot->SetAlignment(FVector2D(0.5f, 1.0f));
-		BottomSlot->SetPosition(FVector2D(0.0f, -20.0f));
-		BottomSlot->SetSize(FVector2D(920.0f, 94.0f));
+		BottomSlot->SetPosition(FVector2D(0.0f, -18.0f));
+		BottomSlot->SetAutoSize(true);
 	}
+
+	BottomBarBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("BottomBarBorder"));
+	ApplyArcadeCardStyle(BottomBarBorder, FLinearColor(0.03f, 0.05f, 0.12f, 0.88f), FLinearColor(0.95f, 0.68f, 0.16f, 0.75f), 12.0f, 2.0f);
+	BottomBarBorder->SetPadding(FMargin(20.0f, 10.0f));
+	BottomBarBorder->SetClipping(EWidgetClipping::ClipToBounds);
+	BottomSizeBox->AddChild(BottomBarBorder);
 
 	UVerticalBox* BottomVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("BottomVBox"));
 	BottomBarBorder->SetContent(BottomVBox);
 
-	FeverLabelText = CreateStyledText(BottomVBox, TEXT("FeverLabelText"), FText::FromString(TEXT("FEVER GAUGE: 0%")), 15, FLinearColor(1.0f, 0.82f, 0.20f, 1.0f));
+	FeverLabelText = CreateStyledText(BottomVBox, TEXT("FeverLabelText"), FText::FromString(TEXT("FEVER GAUGE: 0%")), 14, FLinearColor(1.0f, 0.84f, 0.24f, 1.0f));
 
-	FeverBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("FeverBar"));
-	FeverBar->SetPercent(0.0f);
-	FeverBar->SetFillColorAndOpacity(FLinearColor(1.0f, 0.78f, 0.12f, 1.0f));
-	if (UVerticalBoxSlot* FeverSlot = BottomVBox->AddChildToVerticalBox(FeverBar))
+	USizeBox* FeverBarSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FeverBarSizeBox"));
+	FeverBarSizeBox->SetHeightOverride(14.0f);
+	if (UVerticalBoxSlot* FeverSlot = BottomVBox->AddChildToVerticalBox(FeverBarSizeBox))
 	{
 		FeverSlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 6.0f));
 	}
+	FeverBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("FeverBar"));
+	FeverBar->SetPercent(0.0f);
+	FeverBar->SetFillColorAndOpacity(FLinearColor(1.0f, 0.78f, 0.12f, 1.0f));
+	FeverBarSizeBox->AddChild(FeverBar);
 
-	CreateStyledText(
+	if (UTextBlock* ControlsHint = CreateStyledText(
 		BottomVBox,
 		TEXT("ControlsHintText"),
 		FText::FromString(TEXT("[J/Z/좌클릭] 주먹  |  [K/X/우클릭] 발차기  |  [Q/L] 필살기  |  [W/Space] 점프  |  [S] 숙이기  |  [Shift/A] 회피  |  [Tab] AI 시연  |  [ESC] 메뉴")),
 		11,
-		FLinearColor(0.75f, 0.84f, 0.96f, 1.0f)
-	);
+		FLinearColor(0.78f, 0.86f, 0.98f, 0.95f)))
+	{
+		ControlsHint->SetJustification(ETextJustify::Center);
+	}
 
 	// =========================================================================
 	// 5. 화면 정중앙: 게임오버 결과 및 재시작/종료 모달 창
 	// =========================================================================
 	GameOverPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("GameOverPanel"));
-	GameOverPanel->SetBrushColor(FLinearColor(0.04f, 0.02f, 0.08f, 0.94f));
+	ApplyArcadeCardStyle(GameOverPanel, FLinearColor(0.05f, 0.02f, 0.09f, 0.95f), FLinearColor(1.0f, 0.30f, 0.40f, 0.90f), 16.0f, 2.5f);
 	GameOverPanel->SetPadding(FMargin(28.0f, 24.0f));
+	GameOverPanel->SetClipping(EWidgetClipping::ClipToBounds);
 	GameOverPanel->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* ModalSlot = RootCanvas->AddChildToCanvas(GameOverPanel))
 	{
@@ -262,8 +385,9 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	}
 
 	PauseMenuPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PauseMenuPanel"));
-	PauseMenuPanel->SetBrushColor(FLinearColor(0.04f, 0.06f, 0.14f, 0.96f));
+	ApplyArcadeCardStyle(PauseMenuPanel, FLinearColor(0.04f, 0.06f, 0.14f, 0.96f), FLinearColor(0.32f, 0.92f, 1.0f, 0.88f), 16.0f, 2.5f);
 	PauseMenuPanel->SetPadding(FMargin(32.0f, 26.0f));
+	PauseMenuPanel->SetClipping(EWidgetClipping::ClipToBounds);
 	PauseMenuPanel->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* PauseSlot = RootCanvas->AddChildToCanvas(PauseMenuPanel))
 	{
@@ -434,9 +558,14 @@ UTextBlock* UPhysicHUDWidget::CreateStyledText(UVerticalBox* Parent, FName Widge
 
 	UTextBlock* NewText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), WidgetName);
 	NewText->SetText(DefaultText);
+	NewText->SetAutoWrapText(true);
 	FSlateFontInfo FontInfo = NewText->GetFont();
 	FontInfo.Size = FontSize;
+	FontInfo.OutlineSettings.OutlineSize = 1;
+	FontInfo.OutlineSettings.OutlineColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.85f);
 	NewText->SetFont(FontInfo);
+	NewText->SetShadowOffset(FVector2D(1.5f, 1.5f));
+	NewText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.80f));
 	NewText->SetColorAndOpacity(FSlateColor(Color));
 
 	if (UVerticalBoxSlot* VSlot = Parent->AddChildToVerticalBox(NewText))
@@ -613,9 +742,12 @@ void UPhysicHUDWidget::RefreshHUD()
 
 	if (LeftPanelBorder)
 	{
-		const FLinearColor BaseBg(0.03f, 0.05f, 0.11f, 0.82f);
+		const FLinearColor BaseBg(0.04f, 0.06f, 0.14f, 0.88f);
 		const FLinearColor HealBg(0.08f, 0.34f, 0.22f, 0.95f);
-		LeftPanelBorder->SetBrushColor(FMath::Lerp(BaseBg, HealBg, HealAlpha * (0.55f + 0.45f * HealPulse)));
+		const FLinearColor BaseOutline(0.95f, 0.30f, 0.42f, 0.80f);
+		const FLinearColor HealOutline(0.32f, 1.0f, 0.62f, 0.98f);
+		const float Blend = HealAlpha * (0.55f + 0.45f * HealPulse);
+		ApplyArcadeCardStyle(LeftPanelBorder, FMath::Lerp(BaseBg, HealBg, Blend), FMath::Lerp(BaseOutline, HealOutline, Blend), 12.0f, 2.0f);
 	}
 
 	if (HPText)
@@ -654,7 +786,7 @@ void UPhysicHUDWidget::RefreshHUD()
 			if (UCanvasPanelSlot* HealSlot = Cast<UCanvasPanelSlot>(HPHealBadgeText->Slot))
 			{
 				const float FloatUp = static_cast<float>(HealElapsed / HealEffectDuration) * 26.0f;
-				HealSlot->SetPosition(FVector2D(468.0f, 34.0f - FloatUp));
+				HealSlot->SetPosition(FVector2D(506.0f, 30.0f - FloatUp));
 			}
 		}
 		else
@@ -714,18 +846,18 @@ void UPhysicHUDWidget::RefreshHUD()
 
 	if (ScoreText)
 	{
-		ScoreText->SetText(FText::FromString(FString::Printf(TEXT("SCORE: %d"), GS->GetCurrentScore())));
+		ScoreText->SetText(FText::FromString(APhysicGameState::FormatCompactScore(GS->GetCurrentScore())));
 	}
 
 	if (HighScoreText)
 	{
-		HighScoreText->SetText(FText::FromString(FString::Printf(TEXT("BEST SCORE: %d"), GS->GetHighScore())));
+		HighScoreText->SetText(FText::FromString(FString::Printf(TEXT("BEST %s"), *APhysicGameState::FormatCompactScore(GS->GetHighScore()))));
 	}
 
 	if (ComboText)
 	{
 		ComboText->SetText(FText::FromString(FString::Printf(
-			TEXT("COMBO: %d HIT  (MAX %d)"),
+			TEXT("COMBO %d HIT  (MAX %d)"),
 			GS->GetCurrentCombo(),
 			GS->GetMaxCombo()
 		)));
@@ -734,7 +866,7 @@ void UPhysicHUDWidget::RefreshHUD()
 	if (ChainRecordText)
 	{
 		ChainRecordText->SetText(FText::FromString(FString::Printf(
-			TEXT("MAX CHAIN: %d  |  SMASHED: %d"),
+			TEXT("MAX CHAIN %d  •  SMASHED %d"),
 			GS->GetMaxChainRecord(),
 			GS->GetTotalObjectsSmashed()
 		)));
@@ -745,11 +877,15 @@ void UPhysicHUDWidget::RefreshHUD()
 		if (GS->IsFeverActive())
 		{
 			FeverLabelText->SetText(FText::FromString(FString::Printf(
-				TEXT("* FEVER TIME ACTIVE! FREE SMASH ALL! (%.1fs) *"),
+				TEXT("★ FEVER TIME ACTIVE! FREE SMASH ALL! (%.1fs) ★"),
 				GS->GetFeverRemainingTime()
 			)));
 			FeverBar->SetPercent(GS->GetFeverPercent());
 			FeverBar->SetFillColorAndOpacity(FLinearColor(1.0f, 0.92f, 0.25f, 1.0f));
+			if (BottomBarBorder)
+			{
+				ApplyArcadeCardStyle(BottomBarBorder, FLinearColor(0.14f, 0.09f, 0.02f, 0.94f), FLinearColor(1.0f, 0.92f, 0.28f, 0.98f), 12.0f, 2.5f);
+			}
 		}
 		else
 		{
@@ -759,13 +895,33 @@ void UPhysicHUDWidget::RefreshHUD()
 			)));
 			FeverBar->SetPercent(GS->GetFeverPercent());
 			FeverBar->SetFillColorAndOpacity(FLinearColor(0.95f, 0.65f, 0.12f, 1.0f));
+			if (BottomBarBorder)
+			{
+				ApplyArcadeCardStyle(BottomBarBorder, FLinearColor(0.03f, 0.05f, 0.12f, 0.88f), FLinearColor(0.95f, 0.68f, 0.16f, 0.75f), 12.0f, 2.0f);
+			}
 		}
 	}
 
-	if (FeedbackBannerText)
+	if (FeedbackBannerBorder && FeedbackBannerText)
 	{
-		FeedbackBannerText->SetText(GS->GetFeedbackText());
-		FeedbackBannerText->SetColorAndOpacity(FSlateColor(GS->GetFeedbackColor()));
+		const FText FeedbackTxt = GS->GetFeedbackText();
+		if (FeedbackTxt.IsEmpty())
+		{
+			FeedbackBannerBorder->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		else
+		{
+			FeedbackBannerBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			FeedbackBannerText->SetText(FeedbackTxt);
+			const FLinearColor BannerColor = GS->GetFeedbackColor();
+			FeedbackBannerText->SetColorAndOpacity(FSlateColor(BannerColor));
+			ApplyArcadeCardStyle(
+				FeedbackBannerBorder,
+				FLinearColor(0.04f, 0.07f, 0.16f, 0.92f),
+				FLinearColor(BannerColor.R, BannerColor.G, BannerColor.B, 0.85f),
+				14.0f,
+				2.0f);
+		}
 	}
 
 	// =========================================================================
@@ -778,7 +934,12 @@ void UPhysicHUDWidget::RefreshHUD()
 		if (PC && PC->IsTutorialPopupActive() && !bPauseOpen && !GS->IsGameOver())
 		{
 			TutorialPopupBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-			TutorialPopupBorder->SetBrushColor(PC->GetActiveTutorialBgColor());
+			ApplyArcadeCardStyle(
+				TutorialPopupBorder,
+				PC->GetActiveTutorialBgColor(),
+				PC->GetActiveTutorialTitleColor(),
+				14.0f,
+				2.5f);
 			TutorialTitleText->SetText(FText::FromString(PC->GetActiveTutorialTitle()));
 			TutorialTitleText->SetColorAndOpacity(FSlateColor(PC->GetActiveTutorialTitleColor()));
 			TutorialKeyText->SetText(FText::FromString(PC->GetActiveTutorialKeyPrompt()));
@@ -797,9 +958,9 @@ void UPhysicHUDWidget::RefreshHUD()
 			if (GameOverSummaryText)
 			{
 				GameOverSummaryText->SetText(FText::FromString(FString::Printf(
-					TEXT("Final Score: %d  (Saved Best: %d)\nMax Combo: %d HIT  |  Max Bowling Chain: %d\nReached Wave: %d  |  Career Smashed: %d"),
-					GS->GetCurrentScore(),
-					GS->GetHighScore(),
+					TEXT("Final Score: %s  (Saved Best: %s)\nMax Combo: %d HIT  |  Max Bowling Chain: %d\nReached Wave: %d  |  Career Smashed: %d"),
+					*APhysicGameState::FormatCompactScore(GS->GetCurrentScore()),
+					*APhysicGameState::FormatCompactScore(GS->GetHighScore()),
 					GS->GetMaxCombo(),
 					GS->GetMaxChainRecord(),
 					GS->GetStageWaveNumber(),
@@ -828,9 +989,9 @@ void UPhysicHUDWidget::RefreshHUD()
 			if (PauseSummaryText)
 			{
 				PauseSummaryText->SetText(FText::FromString(FString::Printf(
-					TEXT("WAVE %d  |  SCORE: %d  |  HP: %d / %d  |  COMBO: %d (MAX %d)\n조작 모드: %s"),
+					TEXT("WAVE %d  |  SCORE: %s  |  HP: %d / %d  |  COMBO: %d (MAX %d)\n조작 모드: %s"),
 					GS->GetStageWaveNumber(),
-					GS->GetCurrentScore(),
+					*APhysicGameState::FormatCompactScore(GS->GetCurrentScore()),
 					CurHP,
 					MaxHP,
 					GS->GetCurrentCombo(),

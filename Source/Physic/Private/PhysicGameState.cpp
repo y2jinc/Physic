@@ -211,7 +211,7 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 		: ((AttackType == EAttackType::Punch) ? TEXT("🥊 주먹 파편 격파!") : TEXT("🦵 발차기 격파!"));
 
 	ShowFeedbackBanner(
-		FText::FromString(FString::Printf(TEXT("%s %s (+%d)"), *JudgeLabel, *ActionName, FinalPoints)),
+		FText::FromString(FString::Printf(TEXT("%s %s (+%s)"), *JudgeLabel, *ActionName, *FormatCompactScore(FinalPoints))),
 		BannerColor,
 		0.9f);
 
@@ -244,7 +244,7 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 	AddFeverGauge(6.5f);
 
 	ShowFeedbackBanner(
-		FText::FromString(FString::Printf(TEXT("🔥 %d CHAIN 연쇄 폭파!! (+%d)"), ChainIndex, ChainBonus)),
+		FText::FromString(FString::Printf(TEXT("🔥 %d CHAIN 연쇄 폭파!! (+%s)"), ChainIndex, *FormatCompactScore(ChainBonus))),
 		FLinearColor(0.18f, 0.92f, 1.0f, 1.0f),
 		1.25f);
 
@@ -518,4 +518,50 @@ FString APhysicGameState::GetActivePerkSummary() const
 		FMath::RoundToInt((StrikeReachBonusMultiplier - 1.0f) * 100.0f),
 		FMath::RoundToInt((FeverGainBonusMultiplier - 1.0f) * 100.0f),
 		FMath::RoundToInt((ChainScoreBonusMultiplier - 1.0f) * 100.0f));
+}
+
+FString APhysicGameState::FormatCompactScore(int32 Score)
+{
+	const int64 AbsScore = FMath::Abs(static_cast<int64>(Score));
+	const FString Sign = (Score < 0) ? TEXT("-") : TEXT("");
+
+	if (AbsScore < 1000)
+	{
+		return FString::Printf(TEXT("%s%lld"), *Sign, AbsScore);
+	}
+
+	auto TrimTrailingZeros = [](FString NumStr) -> FString
+	{
+		if (NumStr.Contains(TEXT(".")))
+		{
+			while (NumStr.EndsWith(TEXT("0")))
+			{
+				NumStr.LeftChopInline(1, EAllowShrinking::No);
+			}
+			if (NumStr.EndsWith(TEXT(".")))
+			{
+				NumStr.LeftChopInline(1, EAllowShrinking::No);
+			}
+		}
+		return NumStr;
+	};
+
+	const double Value = static_cast<double>(AbsScore);
+	if (Value >= 999950000.0)
+	{
+		const FString Formatted = TrimTrailingZeros(FString::Printf(TEXT("%.2f"), Value / 1000000000.0));
+		return FString::Printf(TEXT("%s%sB"), *Sign, *Formatted);
+	}
+	if (Value >= 999950.0)
+	{
+		const double Millions = Value / 1000000.0;
+		const FString Raw = (Millions < 10.0)
+			? FString::Printf(TEXT("%.2f"), Millions)
+			: FString::Printf(TEXT("%.1f"), Millions);
+		return FString::Printf(TEXT("%s%sM"), *Sign, *TrimTrailingZeros(Raw));
+	}
+
+	const double Thousands = Value / 1000.0;
+	const FString Raw = FString::Printf(TEXT("%.1f"), Thousands);
+	return FString::Printf(TEXT("%s%sK"), *Sign, *TrimTrailingZeros(Raw));
 }
