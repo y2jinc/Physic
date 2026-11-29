@@ -316,7 +316,7 @@ bool FPhysicBGMProceduralSynthTest::RunTest(const FString& Parameters)
 	const TArray<int16>& PCM = UPhysicAudioSynth::GetOrBuildBGMLoopPCM(SampleRate);
 
 	TestEqual(TEXT("BGM sample rate is 22050 Hz"), SampleRate, 22050);
-	TestEqual(TEXT("BGM 16-bar 128 BPM loop is exactly 30.0 seconds (661500 samples)"), PCM.Num(), 661500);
+	TestEqual(TEXT("BGM 32-bar 140 BPM loop is exactly 54.86 seconds (1209600 samples)"), PCM.Num(), 1209600);
 
 	if (PCM.Num() > 0)
 	{

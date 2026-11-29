@@ -17,6 +17,10 @@
   - `QueueAudio`(내부 SPSC 큐)를 게임 스레드와 오디오 스레드에서 동시 호출하며 발생하던 간헐적 끊김을 제거하고, `USoundWaveProcedural` 전용 서브클래스 `UPhysicLoopingBGMWave::OnGeneratePCMAudio`가 오디오 렌더 스레드에서 직접 PCM을 순환 공급하도록 전면 교체 (`bLooping = true`, `bCanProcessAsync = true`, `Priority = 100.0f`, `TStrongObjectPtr`)
 
 ### Changed
+- **32마디(약 55초) 다이내믹 140 BPM 레트로 아케이드 BGM ("Arcade Runner 32")으로 확장 개편 (`PhysicAudioSynth.cpp`, `PhysicAutomationTests.cpp`)**:
+  - 단조로운 16마디 반복을 **32마디(`1,209,600` 샘플, `54.86초` 심리스 루프)**로 2배 확장하고, **[1] 메인 훅(8마디) → [2] 2성부 하모니 코러스(8마디) → [3] 워킹 베이스·아르페지오 브레이크다운 & 빌드업(8마디) → [4] 피날레 코러스(8마디)**의 뚜렷한 강약 전개 구현
+  - `E7 → Am` 도미넌트 추진력, 마디 끝 워킹 베이스 연결음, 8마디 전환 드럼 필을 더해 안정된 정박 리듬을 유지하면서도 장시간 들어도 지루하지 않도록 개선
+
 - **8-bit 레트로 BGM 리듬 안정화 (128 BPM 정박 4/4 그루브 전환, `PhysicAudioSynth.cpp`, `PhysicAutomationTests.cpp`)**:
   - 엇박(3-3-2 싱코페이션·2.5박 킥·뒷박 코드)을 모두 제거하고, `128 BPM`(16마디 `30.0초 / 661,500` 샘플) 기준 **1·3박 킥 / 2·4박 스네어·코드 / 정박 4·8분음표 멜로디**로 흔들림 없이 안정적인 리듬감 구현
 
