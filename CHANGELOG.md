@@ -14,6 +14,10 @@
   - `QueueAudio`(내부 SPSC 큐)를 게임 스레드와 오디오 스레드에서 동시 호출하며 발생하던 간헐적 끊김을 제거하고, `USoundWaveProcedural` 전용 서브클래스 `UPhysicLoopingBGMWave::OnGeneratePCMAudio`가 오디오 렌더 스레드에서 직접 PCM을 순환 공급하도록 전면 교체 (`bLooping = true`, `bCanProcessAsync = true`, `Priority = 100.0f`, `TStrongObjectPtr`)
 
 ### Changed
+- **스트리트 파이터 감성의 144 BPM 아케이드 격투 BGM ("Street Fighter Dojo")으로 재작곡 (`PhysicAudioSynth.cpp`, `PhysicAutomationTests.cpp`)**:
+  - 144 BPM / 16마디(`588,000` 샘플, `26.67초` 심리스 무한 루프) 템포로 속도와 박진감을 살리되, 복잡한 잡음을 빼고 **히로익 FM 브라스·리드 + 8분음표 드라이빙 베이스 + 핵심 박자 파워코드 스탭 + 아케이드 록 드럼**의 명쾌한 4트랙 편성으로 반복 청취 시 질리지 않는 격투 게임 테마 완성
+  - `LPAlpha = 0.65`(~4.8kHz) 밸런스 마스터링으로 아케이드 캐비닛 특유의 펀치감과 장시간 청취 편안함을 양립
+
 - **심플하고 오래 듣기 편한 3악기 레트로 BGM ("Simple Dojo Breeze")으로 재작곡 (`PhysicAudioSynth.cpp`)**:
   - 복잡하던 다중 FM/아르페지오/노이즈 스네어 레이어를 덜어내고, 여백이 살아 있는 단순·명쾌한 **펜타토닉 멜로디 + 따뜻한 2박자 베이스 + 은은한 코드 패드 + 절제된 킥/림 펄스** 구성과 부드러운 2.6kHz 로우패스 마스터링으로 장시간 플레이에도 귀가 편안하도록 개편
 
