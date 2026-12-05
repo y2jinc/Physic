@@ -2,6 +2,14 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-12-05]
+
+### Changed
+- **Win64 배포 패킹 용량 86.7% 절감 (`3,072.79 MB → 408.38 MB`, `-2.66 GB`) (`PackageWin64Shipping.bat`, `Physic.uproject`, `Config/DefaultGame.ini`, `Config/DefaultEngine.ini`)**:
+  - **배포 전용 경량 Shipping 패키징 스크립트 신설 (`PackageWin64Shipping.bat`)**: `Physic Win64 Shipping` + `-nodebuginfo -distribution -compressed` 적용으로 `Physic.pdb`(2,451.51 MB), Vulkan 디버그 검증 레이어(36.9 MB), `LastResort.ttf`(5.15 MB) 완전 제거 및 실행 파일 경량화(`316.68 MB → 156.16 MB`, `-50.7%`)
+  - **Oodle 고압축(`Kraken / Optimal2`)·로컬라이제이션 축소(`ko/en`, `CJK`)·에디터 콘텐츠 제외 (`Config/DefaultGame.ini`)**: `Physic-Windows.ucas` 압축률 개선 및 불필요한 다국어·디버그 리소스 제거
+  - **단일 셰이더 포맷(`DX11 + PCD3D_SM5`) & 3D 셰이더 퍼뮤테이션 비활성화 (`Config/DefaultEngine.ini`)**, 미사용 런타임 플러그인 15종(`NNERuntimeORT`, `WmfMedia`, `ElectraPlayer`, `ChaosCaching`, `OpenXR`, `ControlRig`, `IKRig` 등) 비활성화 (`Physic.uproject`)
+
 ## [2026-11-29]
 
 ### Fixed
