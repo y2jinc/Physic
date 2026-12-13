@@ -43,8 +43,7 @@ call "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun ^
     -stage ^
     -pak ^
     -archive ^
-    -archivedirectory="%ARCHIVE_DIR%" ^
-    -nocompileuat
+    -archivedirectory="%ARCHIVE_DIR%"
 
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Shipping packaging failed with code %ERRORLEVEL%.

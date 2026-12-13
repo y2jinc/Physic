@@ -2,6 +2,16 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-12-13]
+
+### Changed
+- **Unreal Engine `5.9.0` 엔진 업그레이드 호환성 반영 및 전체 재빌드·경량 패키징 완료 (`Source/Physic.Target.cs`, `Source/PhysicEditor.Target.cs`, `Source/Physic/Physic.Build.cs`, `PackageWin64Shipping.bat`)**:
+  - 타깃 빌드 설정을 UE 5.9 표준(`BuildSettingsVersion.V8`, `EngineIncludeOrderVersion.Unreal5_9`)으로 갱신
+  - UE 5.9에서 `USoundWaveProcedural`의 `IAudioProxyDataFactory::CreateNewProxyData` 링크를 위해 `Physic.Build.cs`에 `AudioExtensions` 모듈 의존성 추가
+  - `PackageWin64Shipping.bat`에서 `-nocompileuat`을 제거해 엔진 업데이트 시 `AutomationTool`이 자동 동기화되도록 개선
+  - `PhysicEditor`, `ShaderCompileWorker`, `UnrealPak`, `AutomationTool`, `Physic Win64 Shipping` 전체 재빌드 및 자동화 테스트 4종 전원 통과 확인
+  - UE 5.9 신규 쿠킹(단일 `PCD3D_SM5` 셰이더 + Oodle 고압축) 반영으로 글로벌 셰이더가 `62.37 MB → 3.99 MB`로 축소되어 최종 Win64 Shipping 패킹 용량이 **`408.38 MB → 352.95 MB`**(초기 `3.07 GB` 대비 **-88.5%**)로 추가 경량화
+
 ## [2026-12-05]
 
 ### Changed
