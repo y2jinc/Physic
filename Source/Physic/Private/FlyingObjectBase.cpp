@@ -18,7 +18,7 @@ AFlyingObjectBase::AFlyingObjectBase()
 	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	CollisionSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CollisionSphere"));
-	CollisionSphere->InitSphereRadius(42.0f);
+	CollisionSphere->InitSphereRadius(32.0f);
 	CollisionSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	// 2D 평면 구속 (비시뮬레이션 커스텀 2D 적분 전용이므로 불필요한 static DOF constraint 조인트 경고를 방지)
 	CollisionSphere->BodyInstance.bLockYTranslation = true;
@@ -50,9 +50,9 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	WeaknessType = WaveConfig.WeaknessType;
 	TrajectoryType = WaveConfig.TrajectoryType;
 	VisualScale = FMath::Clamp(WaveConfig.VisualScale, 0.6f, 2.2f);
-	if (WeaknessType == EObjectWeakness::BossArmored && VisualScale < 1.35f)
+	if (WeaknessType == EObjectWeakness::BossArmored && VisualScale < 1.20f)
 	{
-		VisualScale = 1.42f;
+		VisualScale = 1.24f;
 	}
 	BaseScore = FMath::Max(10, WaveConfig.BaseScore);
 	FragmentCount = FMath::Clamp(WaveConfig.FragmentCount, 4, 16);
@@ -164,9 +164,9 @@ void AFlyingObjectBase::RefreshVisualAppearance()
 	}
 	if (AuraSprite)
 	{
-		AuraSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(54.0f));
+		AuraSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(38.0f));
 		FLinearColor AuraColor = PhysicConstants::GetWeaknessColor(EffectiveWeakness);
-		AuraColor.A = 0.78f;
+		AuraColor.A = 0.54f;
 		AuraSprite->SetSpriteColor(AuraColor);
 	}
 }
@@ -197,7 +197,7 @@ void AFlyingObjectBase::Tick(float DeltaTime)
 	NewLoc.Y = 0.0f;
 
 	// 바운스 궤적 또는 반사/다이브 킥 바운스 시 바닥 탄성 충돌
-	const float FloorBounceZ = PhysicConstants::GroundFloorZ + 44.0f;
+	const float FloorBounceZ = PhysicConstants::GroundFloorZ + 34.0f;
 	if (TrajectoryType == EFlyingTrajectory::Bouncing && !bIsReflected && !bDeflectedByMismatch)
 	{
 		if (NewLoc.Z < FloorBounceZ && Velocity2D.Z < 0.0f)

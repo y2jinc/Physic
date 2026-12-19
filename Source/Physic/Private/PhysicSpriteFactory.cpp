@@ -27,16 +27,16 @@ namespace
 	};
 	TMap<FName, FDecodedIllustration> CachedIllustrations;
 
-	const FDecodedIllustration* LoadCharacterIllustration(const TCHAR* FileName)
+	const FDecodedIllustration* LoadIllustrationFromSubdir(const TCHAR* SubDir, const TCHAR* FileName)
 	{
-		const FName CacheKey(FileName);
+		const FName CacheKey(*FString::Printf(TEXT("%s/%s"), SubDir, FileName));
 		if (const FDecodedIllustration* Existing = CachedIllustrations.Find(CacheKey))
 		{
 			return Existing->bValid ? Existing : nullptr;
 		}
 
 		FDecodedIllustration Decoded;
-		const FString FullPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Sprites/Character"), FileName);
+		const FString FullPath = FPaths::Combine(FPaths::ProjectContentDir(), SubDir, FileName);
 		TArray<uint8> CompressedBytes;
 		if (FFileHelper::LoadFileToArray(CompressedBytes, *FullPath))
 		{
@@ -63,6 +63,11 @@ namespace
 
 		FDecodedIllustration& Stored = CachedIllustrations.Add(CacheKey, MoveTemp(Decoded));
 		return Stored.bValid ? &Stored : nullptr;
+	}
+
+	const FDecodedIllustration* LoadCharacterIllustration(const TCHAR* FileName)
+	{
+		return LoadIllustrationFromSubdir(TEXT("Sprites/Character"), FileName);
 	}
 
 	void SetPixelSafe(TArray<FColor>& Pixels, int32 W, int32 H, int32 X, int32 Y, const FColor& Color)
@@ -1369,7 +1374,22 @@ UPaperSprite* UPhysicSpriteFactory::GetFlyingObjectSprite(EObjectWeakness Weakne
 		return Existing->Get();
 	}
 
-	// 128x128 고디테일 3톤 셀쉐이딩 픽셀아트 캔버스 (월드 크기 96x96 UU 유지)
+	// 캡콤 2D 셀쉐이딩 일러스트 오브젝트 5종 로드 (월드 크기 68x68 UU로 날렵하게 다듬어 레인 가독성 향상)
+	const TCHAR* ObjFileName = TEXT("Obj_PunchCrate.png");
+	switch (Weakness)
+	{
+	case EObjectWeakness::PunchOnly:        ObjFileName = TEXT("Obj_PunchCrate.png"); break;
+	case EObjectWeakness::KickOnly:         ObjFileName = TEXT("Obj_KickDrum.png"); break;
+	case EObjectWeakness::FreeHit:          ObjFileName = TEXT("Obj_FreeCrystal.png"); break;
+	case EObjectWeakness::BossArmored:      ObjFileName = TEXT("Obj_BossCore.png"); break;
+	case EObjectWeakness::HazardUnbreakable: ObjFileName = TEXT("Obj_HazardMine.png"); break;
+	}
+	if (const FDecodedIllustration* ObjImg = LoadIllustrationFromSubdir(TEXT("Sprites/Objects"), ObjFileName))
+	{
+		return CreateSpriteFromPixels(Key, ObjImg->Width, ObjImg->Height, 68.0f, 68.0f, ObjImg->Pixels, true);
+	}
+
+	// 폴백: 128x128 프로시저럴 3톤 셀쉐이딩 (월드 크기 68x68 UU)
 	constexpr int32 W = 128;
 	constexpr int32 H = 128;
 	TArray<FColor> Pixels;

@@ -4,6 +4,12 @@
 
 ## [2026-12-19]
 
+### Changed
+- **날아오는 오브젝트 5종을 캡콤 2D 셀쉐이딩 일러스트로 업그레이드 및 비율 축소 최적화 (`Content/Sprites/Objects/Obj_*.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`, `Source/Physic/Private/FlyingObjectBase.cpp`, `Source/Physic/Public/FlyingObjectBase.h`, `Config/DefaultGame.ini`)**:
+  - 붉은 목재 상자(`Obj_PunchCrate.png`), 푸른 강철 드럼(`Obj_KickDrum.png`), 황금 크리스탈(`Obj_FreeCrystal.png`), 보라 가시 기뢰(`Obj_HazardMine.png`), 중장갑 보스 코어(`Obj_BossCore.png`) 5종을 `128×128` 투명 배경 RGBA PNG(총 `88 KB`)로 제작해 류 캐릭터와 동일한 셀쉐이딩 일러스트 화풍으로 통일
+  - 과하게 크던 오브젝트 월드 크기를 **`96×96 UU → 68×68 UU`**(보스 `136 UU → 84 UU`, 오라 링 `54 → 38 UU`, 충돌 반경 `42 → 32 UU`)로 날렵하게 다듬어 3단 레인 간 가독성과 예측 플레이 시야 개선
+  - `Config/DefaultGame.ini`에 `+DirectoriesToAlwaysStageAsUFS=(Path="Sprites/Objects")` 추가 및 `Win64 Shipping` 재패키징 완료
+
 ### Added & Improved
 - **전투 손맛·리듬·보스·모드·비주얼 1~3단계 종합 업그레이드 (`PhysicPlayerCharacter.*`, `FlyingObjectBase.*`, `ObjectWaveSpawner.cpp`, `PhysicGameState.*`, `PhysicHUDWidget.*`, `PhysicSpriteFactory.*`, `PhysicStageScenery.*`)**:
   - **[1단계 손맛 혁신]**:

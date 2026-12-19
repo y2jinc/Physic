@@ -90,7 +90,7 @@ private:
 	float AngularSpeedDeg = 0.0f;
 	float CurrentPitchDeg = 0.0f;
 	float VisualScale = 1.0f;
-	float CollisionRadius = 42.0f;
+	float CollisionRadius = 32.0f;
 	int32 BaseScore = 100;
 	int32 FragmentCount = 8;
 	int32 CurrentChainCount = 0;
