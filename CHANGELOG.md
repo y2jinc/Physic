@@ -5,6 +5,9 @@
 ## [2026-12-19]
 
 ### Changed
+- **메인 캐릭터(류 일러스트) 이동 시 4프레임 가라테 풋워크 애니메이션 추가 (`Content/Sprites/Character/Ryu_RunA.png`, `Ryu_RunB.png`, `Ryu_RunPass.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`)**:
+  - 기존 단일 정지 스탠스 일러스트에 3종의 전진 스텝 일러스트(`Ryu_RunPass`, `Ryu_RunB`, `Ryu_RunA`)를 추가 제작(`256×256` 투명 배경 PNG)해 `착지(Stand) → 발 들기(RunPass) → 전진 드라이브(RunB) → 스트라이드 푸시오프(RunA)` 4프레임 풋워크 사이클 및 상하 리듬 바운스 구현
+
 - **날아오는 오브젝트 5종을 캡콤 2D 셀쉐이딩 일러스트로 업그레이드 및 비율 축소 최적화 (`Content/Sprites/Objects/Obj_*.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`, `Source/Physic/Private/FlyingObjectBase.cpp`, `Source/Physic/Public/FlyingObjectBase.h`, `Config/DefaultGame.ini`)**:
   - 붉은 목재 상자(`Obj_PunchCrate.png`), 푸른 강철 드럼(`Obj_KickDrum.png`), 황금 크리스탈(`Obj_FreeCrystal.png`), 보라 가시 기뢰(`Obj_HazardMine.png`), 중장갑 보스 코어(`Obj_BossCore.png`) 5종을 `128×128` 투명 배경 RGBA PNG(총 `88 KB`)로 제작해 류 캐릭터와 동일한 셀쉐이딩 일러스트 화풍으로 통일
   - 과하게 크던 오브젝트 월드 크기를 **`96×96 UU → 68×68 UU`**(보스 `136 UU → 84 UU`, 오라 링 `54 → 38 UU`, 충돌 반경 `42 → 32 UU`)로 날렵하게 다듬어 3단 레인 간 가독성과 예측 플레이 시야 개선

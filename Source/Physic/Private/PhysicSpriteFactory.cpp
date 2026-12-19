@@ -498,6 +498,7 @@ namespace
 
 	UPaperSprite* TryBuildIllustratedCharacterFrameSprite(FName FrameKey, ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType, int32 FrameIdx)
 	{
+		const int32 Frame = ((FrameIdx % 4) + 4) % 4;
 		const TCHAR* FileName = TEXT("Ryu_Stand.png");
 		if (bIsAttacking && AttackType == EAttackType::Punch)
 		{
@@ -523,6 +524,17 @@ namespace
 		{
 			FileName = TEXT("Ryu_Stun.png");
 		}
+		else
+		{
+			// 이동/기본 자세 4프레임 가라테 풋워크 사이클 (착지 -> 리프트 -> 전진 드라이브 -> 스트라이드 푸시오프)
+			static constexpr const TCHAR* FootworkFrames[4] = {
+				TEXT("Ryu_Stand.png"),
+				TEXT("Ryu_RunPass.png"),
+				TEXT("Ryu_RunB.png"),
+				TEXT("Ryu_RunA.png")
+			};
+			FileName = FootworkFrames[Frame];
+		}
 
 		const FDecodedIllustration* BaseImg = LoadCharacterIllustration(FileName);
 		if (!BaseImg)
@@ -532,7 +544,6 @@ namespace
 
 		const int32 W = BaseImg->Width;
 		const int32 H = BaseImg->Height;
-		const int32 Frame = ((FrameIdx % 4) + 4) % 4;
 		TArray<FColor> Pixels;
 		Pixels.Init(FColor(0, 0, 0, 0), W * H);
 
@@ -545,10 +556,10 @@ namespace
 		}
 		else if (Stance == ECharacterStance::Standing)
 		{
-			static constexpr int32 IdleX[4] = { -1, 0, 1, 0 };
-			static constexpr int32 IdleY[4] = { 0, 2, 1, -1 };
-			ShiftX = IdleX[Frame];
-			ShiftY = IdleY[Frame];
+			static constexpr int32 StepX[4] = { -1, 1, 3, 1 };
+			static constexpr int32 StepY[4] = { 1, -2, -4, 0 };
+			ShiftX = StepX[Frame];
+			ShiftY = StepY[Frame];
 		}
 		else if (Stance == ECharacterStance::Crouching)
 		{
