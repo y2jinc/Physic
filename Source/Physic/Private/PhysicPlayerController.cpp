@@ -171,8 +171,12 @@ void APhysicPlayerController::PlayerTick(float DeltaTime)
 
 void APhysicPlayerController::TriggerCameraImpact(float Intensity)
 {
-	CurrentShakeTrauma = FMath::Clamp(CurrentShakeTrauma + Intensity * 0.55f, 0.0f, 1.6f);
-	CurrentZoomPunch = FMath::Clamp(CurrentZoomPunch + Intensity * 46.0f, 0.0f, 110.0f);
+	// 콤보·연쇄 시 카메라가 과도하게 누적 흔들리지 않도록 상한을 낮추고(비누적 Max) 절제된 마이크로 임팩트만 부여
+	const float TargetTrauma = FMath::Clamp(Intensity * 0.36f, 0.0f, 0.72f);
+	CurrentShakeTrauma = FMath::Max(CurrentShakeTrauma, TargetTrauma);
+
+	const float TargetZoom = FMath::Clamp(Intensity * 9.0f, 0.0f, 22.0f);
+	CurrentZoomPunch = FMath::Max(CurrentZoomPunch, TargetZoom);
 }
 
 void APhysicPlayerController::UpdateCameraEffects(float DeltaTime)
@@ -182,15 +186,16 @@ void APhysicPlayerController::UpdateCameraEffects(float DeltaTime)
 		return;
 	}
 
-	CurrentShakeTrauma = FMath::Max(0.0f, CurrentShakeTrauma - DeltaTime * 3.8f);
-	CurrentZoomPunch = FMath::FInterpTo(CurrentZoomPunch, 0.0f, DeltaTime, 14.0f);
+	CurrentShakeTrauma = FMath::Max(0.0f, CurrentShakeTrauma - DeltaTime * 6.8f);
+	CurrentZoomPunch = FMath::FInterpTo(CurrentZoomPunch, 0.0f, DeltaTime, 22.0f);
 
 	FVector ShakeOffset = FVector::ZeroVector;
 	if (CurrentShakeTrauma > 0.01f)
 	{
-		const float ShakeMag = CurrentShakeTrauma * CurrentShakeTrauma * 22.0f;
+		// 일반 타격 시 최대 ~1~2 UU, 피격/필살기 시 최대 ~4 UU 수준의 미세한 진동으로 시야 안정성 유지
+		const float ShakeMag = CurrentShakeTrauma * CurrentShakeTrauma * 7.5f;
 		ShakeOffset.X = FMath::RoundToFloat(FMath::FRandRange(-ShakeMag, ShakeMag));
-		ShakeOffset.Z = FMath::RoundToFloat(FMath::FRandRange(-ShakeMag, ShakeMag));
+		ShakeOffset.Z = FMath::RoundToFloat(FMath::FRandRange(-ShakeMag * 0.65f, ShakeMag * 0.65f));
 	}
 
 	SideViewCamera->SetActorLocation(BaseCameraLocation + ShakeOffset);

@@ -4,6 +4,11 @@
 
 ## [2026-12-19]
 
+### Fixed
+- **타격·연쇄 시 과도한 카메라 흔들림 및 줌 펀치 완화 (`Source/Physic/Private/PhysicPlayerController.cpp`)**:
+  - `TriggerCameraImpact`의 가산 누적 방식을 비누적 `FMath::Max`로 변경해 연속 타격·볼링 연쇄 중 화면이 폭주 흔들리던 현상 제거
+  - 최대 흔들림 진폭을 `~56 UU → ~4 UU` 수준(일반 타격 `1~2 UU` 미세 진동, Z축 65% 억제), 줌 펀치를 `최대 110 UU → 22 UU`로 절제하고 감쇠 속도를 `3.8 → 6.8`로 높여 예측 플레이 시야 안정성 확보
+
 ### Added
 - **Unreal Engine 5.9 공식 Wasm (64-bit WebAssembly + WebGPU) 직접 빌드·패키징 파이프라인 구축 (`Config/DefaultEngine.ini`, `PackageWasmShipping.bat`, `PlayWasmGame.bat`)**:
   - Emscripten `6.0.10` SDK(`D:\emsdk`) 설치 및 UE 5.9 플랫폼 검증(`##PlatformValidate: Wasm VALID`) 완료
