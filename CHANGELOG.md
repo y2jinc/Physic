@@ -2,6 +2,15 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-12-19]
+
+### Added
+- **정적 웹 배포용 HTML5 Canvas · Web Audio 에디션 (`Web/index.html`, `Web/style.css`, `Web/audio.js`, `Web/game.js`, `PlayWebGame.bat`)**:
+  - 외부 라이브러리·서버 의존성 없이 총 **`82.9 KB`**(4개 정적 파일)만으로 PC·모바일 브라우저에서 즉시 실행되는 **Physic Smasher Web Edition** 구축 (GitHub Pages / Vercel / Cloudflare Pages / itch.io 정적 호스팅 바로 배포 가능)
+  - UE5 본편의 핵심 게임플레이 1:1 이식: 결정론적 시드 기반 웨이브, 5종 비행 오브젝트(붉은 목재 상자·파란 드럼통·황금 수정·보라 지뢰·2단 복합 장갑 보스 + 웨이브별 후속 여유 간격 스케일링), 상/중/하단 구분 공격 자세 및 타격 고도, 2D 물리 파편 비산·볼링 연쇄 폭발, 피버 타임·필살기 충격파(`[Q/L]`), 웨이브 각성 특성 3종(`달인의 안목 / 기공 공명 / 금강불괴`), 1회성 인터랙티브 튜토리얼, AI 자동 시연(`[Tab]`), `localStorage` 커리어 저장
+  - UE5 본편의 132 BPM 32마디 오리지널 격투 BGM(**Warrior's Stride**) 및 11종 프로시저럴 효과음을 Web Audio API로 심리스 무한 루프 이식 (피버 타임 피치 업·일시정지 부드러운 볼륨 덕킹 지원)
+  - K/M/B 점수 축약, 실시간 플레이 타임(`TIME`), 하트 회복 이펙트, ESC 일시정지 메뉴(튜토리얼·BGM ON/OFF 토글), 모바일 터치 컨트롤 바 및 로컬 원클릭 실행기(`PlayWebGame.bat`) 제공
+
 ## [2026-12-13]
 
 ### Changed
