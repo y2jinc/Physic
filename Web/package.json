@@ -1,0 +1,13 @@
+{
+  "name": "physic-smasher-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Physic Smasher — 2D Physics Action Runner (TypeScript + HTML5 Canvas + Web Audio)",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "watch": "tsc -p tsconfig.json --watch",
+    "serve": "python -m http.server 8080"
+  }
+}

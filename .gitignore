@@ -6,6 +6,8 @@ Intermediate/
 Saved/
 DerivedDataCache/
 Dist/
+!/Web/dist/
+Web/node_modules/
 
 # Visual Studio / Rider / IDE files
 .vs/

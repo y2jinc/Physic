@@ -4,6 +4,12 @@
 
 ## [2026-12-19]
 
+### Changed
+- **Web Edition을 엄격한 TypeScript(ES Modules) 기반으로 전면 전환 (`Web/tsconfig.json`, `Web/package.json`, `Web/src/types.ts`, `Web/src/audio.ts`, `Web/src/game.ts`, `Web/dist/*`, `Web/index.html`)**:
+  - `strict: true`, `noImplicitReturns: true`, `noFallthroughCasesInSwitch: true` 설정 아래 모든 도메인 모델(`GameState`, `PlayerState`, `FlyingObject`, `WeaknessType`, `SfxType`, `HudElements` 등)을 `Web/src/types.ts`로 분리·강타입화
+  - `PhysicWebAudio`(`Web/src/audio.ts`)와 메인 게임 엔진(`Web/src/game.ts`)을 순수 ES Module로 구성하고, 브라우저 호환성을 위한 `drawRoundedRect` 헬퍼 및 안전한 DOM 조회(`getRequiredElement<T>`) 적용
+  - `npm run build` (`tsc -p tsconfig.json`)로 `Web/dist/`에 컴파일되며, `<script type="module" src="dist/game.js">`를 통해 번들러 없이 정적 호스팅 즉시 실행 가능 (런타임 전송량 약 `90.0 KB`)
+
 ### Added
 - **정적 웹 배포용 HTML5 Canvas · Web Audio 에디션 (`Web/index.html`, `Web/style.css`, `Web/audio.js`, `Web/game.js`, `PlayWebGame.bat`)**:
   - 외부 라이브러리·서버 의존성 없이 총 **`82.9 KB`**(4개 정적 파일)만으로 PC·모바일 브라우저에서 즉시 실행되는 **Physic Smasher Web Edition** 구축 (GitHub Pages / Vercel / Cloudflare Pages / itch.io 정적 호스팅 바로 배포 가능)

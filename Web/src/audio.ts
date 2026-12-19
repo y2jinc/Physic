@@ -1,22 +1,42 @@
 /**
- * Physic Smasher Web Audio Synthesizer
+ * Physic Smasher Web Audio Synthesizer (TypeScript)
  * - 11종 프로시저럴 아케이드 효과음 + "Warrior's Stride" (132 BPM, 32마디 심리스 무한 루프 BGM)
  * - 외부 오디오 파일 없이 Web Audio API PCM 버퍼로 즉시 합성하여 0ms 지연 재생
  */
-class PhysicWebAudio {
-  constructor() {
-    this.ctx = null;
-    this.bgmBuffer = null;
-    this.bgmSource = null;
-    this.bgmGain = null;
-    this.bgmEnabled = true;
-    this.curVolume = 0.25;
-    this.curPitch = 1.0;
-  }
+import type { SfxType } from "./types.js";
 
-  ensureContext() {
+interface WindowWithWebkitAudio extends Window {
+  webkitAudioContext?: typeof AudioContext;
+}
+
+type BarChordDef = readonly [
+  bassRoot: number,
+  bassFifth: number,
+  bassWalk: number,
+  chordNotes: readonly [number, number, number]
+];
+
+type MelodyNoteDef = readonly [
+  step: number,
+  lengthSteps: number,
+  midiNote: number,
+  harmonyNote: number,
+  velocity: number
+];
+
+export class PhysicWebAudio {
+  private ctx: AudioContext | null = null;
+  private bgmBuffer: AudioBuffer | null = null;
+  private bgmSource: AudioBufferSourceNode | null = null;
+  private bgmGain: GainNode | null = null;
+  public bgmEnabled = true;
+  private curVolume = 0.25;
+  private curPitch = 1.0;
+
+  private ensureContext(): AudioContext | null {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const win = window as WindowWithWebkitAudio;
+      const AudioCtx = window.AudioContext ?? win.webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
     }
@@ -26,7 +46,7 @@ class PhysicWebAudio {
     return this.ctx;
   }
 
-  playSFX(type, pitchMult = 1.0) {
+  public playSFX(type: SfxType, pitchMult = 1.0): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -96,7 +116,7 @@ class PhysicWebAudio {
     src.start();
   }
 
-  buildWarriorsStrideBuffer(ctx) {
+  private buildWarriorsStrideBuffer(ctx: AudioContext): AudioBuffer {
     if (this.bgmBuffer) return this.bgmBuffer;
 
     const sr = 22050;
@@ -108,8 +128,8 @@ class PhysicWebAudio {
     const mix = new Float32Array(totalSamples);
     const twoPiOverSr = (2 * Math.PI) / sr;
 
-    const midiToFreq = (m) => 440.0 * Math.pow(2.0, (m - 69.0) / 12.0);
-    const smoothBrass = (ph, br) => {
+    const midiToFreq = (m: number): number => 440.0 * Math.pow(2.0, (m - 69.0) / 12.0);
+    const smoothBrass = (ph: number, br: number): number => {
       const b = Math.max(0.2, Math.min(1.0, br));
       return 0.56 * Math.sin(ph)
         + 0.30 * b * Math.sin(ph * 2)
@@ -118,15 +138,15 @@ class PhysicWebAudio {
         + 0.06 * b * Math.sin(ph * 5)
         + 0.03 * b * Math.sin(ph * 6);
     };
-    const smoothPulse25 = (ph) =>
+    const smoothPulse25 = (ph: number): number =>
       0.52 * Math.sin(ph) + 0.36 * Math.sin(ph * 2) + 0.17 * Math.sin(ph * 3) + 0.07 * Math.sin(ph * 5);
-    const softTri = (ph) => {
+    const softTri = (ph: number): number => {
       let n = (ph / (2 * Math.PI)) % 1.0;
       if (n < 0) n += 1.0;
       return n < 0.5 ? (4 * n - 1) : (3 - 4 * n);
     };
 
-    const bars = [
+    const bars: readonly BarChordDef[] = [
       [38, 45, 40, [50, 53, 57]], [36, 43, 38, [48, 52, 55]], [34, 41, 36, [46, 50, 53]], [33, 40, 36, [45, 49, 52]],
       [38, 45, 40, [50, 53, 57]], [36, 43, 38, [48, 52, 55]], [34, 41, 36, [46, 50, 53]], [36, 43, 38, [48, 52, 55]],
       [38, 45, 41, [50, 53, 57]], [38, 45, 40, [50, 53, 57]], [43, 50, 41, [55, 58, 62]], [33, 40, 36, [45, 49, 52]],
@@ -137,7 +157,7 @@ class PhysicWebAudio {
       [38, 45, 41, [50, 53, 57]], [34, 41, 36, [46, 50, 53]], [36, 43, 38, [48, 52, 55]], [33, 40, 36, [45, 49, 52]],
     ];
 
-    const melody = [
+    const melody: readonly MelodyNoteDef[] = [
       [0,4,69,0,0.96],[4,2,65,0,0.88],[6,2,69,0,0.92],[8,6,74,0,1.00],[14,2,72,0,0.86],
       [16,4,72,0,0.94],[20,2,67,0,0.88],[22,2,72,0,0.90],[24,6,76,0,0.98],[30,2,74,0,0.86],
       [32,4,74,0,0.96],[36,2,70,0,0.88],[38,2,74,0,0.92],[40,4,77,0,0.98],[44,4,74,0,0.90],
@@ -180,7 +200,7 @@ class PhysicWebAudio {
     ];
 
     let rng = 0x51a7f329;
-    const nextNoise = () => {
+    const nextNoise = (): number => {
       rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
       return ((rng & 0xffff) / 32768.0) - 1.0;
     };
@@ -220,7 +240,8 @@ class PhysicWebAudio {
       if ((!isFill && (local === 4 || local === 12)) || (isFill && (local === 12 || local === 14))) {
         const vel = isChorus ? 0.23 : 0.20;
         const len = Math.min(totalSamples - start, Math.floor(0.11 * sr));
-        let ph = 0, prev = 0;
+        let ph = 0;
+        let prev = 0;
         for (let i = 0; i < len; i++) {
           const t = i / sr;
           ph += (195 + 50 * Math.exp(-t * 40)) * twoPiOverSr;
@@ -281,7 +302,7 @@ class PhysicWebAudio {
         const dur = stepSec * (local === 0 ? 2.6 : 1.6);
         const len = Math.min(totalSamples - start, Math.round(dur * sr));
         const vel = isChorus ? 0.115 : 0.090;
-        const phs = [0, 0, 0];
+        const phs: [number, number, number] = [0, 0, 0];
         const freqs = chord.map(midiToFreq);
         for (let i = 0; i < len; i++) {
           const t = i / sr;
@@ -304,7 +325,8 @@ class PhysicWebAudio {
       const len = Math.min(totalSamples - start, Math.round(dur * sr));
       const bf = midiToFreq(midi);
       const hf = harm > 0 ? midiToFreq(harm) : 0;
-      let ph = 0, hph = 0;
+      let ph = 0;
+      let hph = 0;
       for (let i = 0; i < len; i++) {
         const t = i / sr;
         const vib = Math.max(0, Math.min(1, (t - 0.08) / 0.14)) * 0.0044;
@@ -337,11 +359,10 @@ class PhysicWebAudio {
     return buffer;
   }
 
-  startBGM() {
+  public startBGM(): void {
     if (!this.bgmEnabled) return;
     const ctx = this.ensureContext();
-    if (!ctx) return;
-    if (this.bgmSource) return;
+    if (!ctx || this.bgmSource) return;
 
     const buffer = this.buildWarriorsStrideBuffer(ctx);
     const gain = ctx.createGain();
@@ -359,9 +380,13 @@ class PhysicWebAudio {
     this.bgmGain = gain;
   }
 
-  stopBGM() {
+  public stopBGM(): void {
     if (this.bgmSource) {
-      try { this.bgmSource.stop(); } catch (_) {}
+      try {
+        this.bgmSource.stop();
+      } catch {
+        // Ignore already-stopped source errors
+      }
       this.bgmSource.disconnect();
       this.bgmSource = null;
     }
@@ -371,13 +396,13 @@ class PhysicWebAudio {
     }
   }
 
-  setBGMEnabled(enabled) {
+  public setBGMEnabled(enabled: boolean): void {
     this.bgmEnabled = enabled;
     if (!enabled) this.stopBGM();
     else this.startBGM();
   }
 
-  updateBGMState(feverActive, duckVolume) {
+  public updateBGMState(feverActive: boolean, duckVolume: boolean): void {
     if (!this.bgmEnabled || !this.bgmSource || !this.bgmGain || !this.ctx) return;
     const targetVol = duckVolume ? 0.10 : (feverActive ? 0.30 : 0.24);
     const targetPitch = duckVolume ? 0.98 : (feverActive ? 1.045 : 1.0);
@@ -388,4 +413,4 @@ class PhysicWebAudio {
   }
 }
 
-window.PhysicAudio = new PhysicWebAudio();
+export const physicAudio = new PhysicWebAudio();
