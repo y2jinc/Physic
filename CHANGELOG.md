@@ -4,6 +4,16 @@
 
 ## [2026-12-19]
 
+### Added
+- **Unreal Engine 5.9 공식 Wasm (64-bit WebAssembly + WebGPU) 직접 빌드·패키징 파이프라인 구축 (`Config/DefaultEngine.ini`, `PackageWasmShipping.bat`, `PlayWasmGame.bat`)**:
+  - Emscripten `6.0.10` SDK(`D:\emsdk`) 설치 및 UE 5.9 플랫폼 검증(`##PlatformValidate: Wasm VALID`) 완료
+  - `Config/DefaultEngine.ini`에 `[/Script/WasmTargetPlatform.WasmTargetSettings]` 구성 (`PageTitle=Physic Smasher`, `StartMode=Click`, `bTargetMobileDeferredTier=False` 포워드 단일 티어 경량 쿠킹, `bInjectIsolationHeaders=True` 정적 호스트 COOP/COEP 서비스 워커 격리 지원)
+  - `PackageWasmShipping.bat`으로 언리얼 C++ 본편(`Physic-Wasm-Shipping.wasm`, 9종 류 일러스트 포함)을 `Dist/Wasm/`에 직접 크로스 컴파일·쿠킹·Brotli(q11) 압축(`138.6 MB → 25.6 MB`) 패키징 완료 및 공식 `check_stage.py` 전 항목 통과(`0 findings`)
+  - 로컬 COOP/COEP + Brotli + Byte-Range 테스트 실행기 `PlayWasmGame.bat` 추가
+
+### Removed
+- **별도 포팅했던 순수 HTML5/TypeScript 웹 버전(`Web/`, `PlayWebGame.bat`) 제거**: 언리얼 엔진 C++ 단일 코드베이스를 UE 5.9 Wasm으로 직접 웹 배포하는 구조로 일원화
+
 ### Changed
 - **PC 버전 캐릭터를 스트리트 파이터 류 스타일 2D 격투 게임 일러스트 스프라이트로 전면 업그레이드 (`Content/Sprites/Character/Ryu_*.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`, `Source/Physic/Public/PhysicSpriteFactory.h`, `Source/Physic/Physic.Build.cs`, `Config/DefaultGame.ini`, `Source/Physic/Private/PhysicAutomationTests.cpp`)**:
   - 캡콤 2D 격투 게임 셀쉐이딩 일러스트 화풍의 **9종 전용 포즈**(`Stand`, `PunchMid`, `PunchLow`, `KickMid`, `KickLow`, `Crouch`, `Jump`, `Dodge`, `Stun`)를 `256×256` 투명 배경 RGBA PNG(총 `519 KB`, 발바닥 바닥선 정렬·그린 디스필 처리)로 제작 및 배치
