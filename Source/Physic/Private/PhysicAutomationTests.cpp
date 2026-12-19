@@ -240,7 +240,7 @@ bool FPhysicCharacterSpriteV3Test::RunTest(const FString& Parameters)
 			continue;
 		}
 
-		TestTrue(TEXT("Flipbook uses V3 cache key"), FB->GetName().StartsWith(TEXT("FB_Char_V3_")));
+		TestTrue(TEXT("Flipbook uses V4 Illustrated cache key"), FB->GetName().StartsWith(TEXT("FB_Char_Illust_V4_")));
 		TestEqual(TEXT("Flipbook keyframe count is 4"), FB->GetNumKeyFrames(), 4);
 		TestEqual(TEXT("Flipbook FPS matches spec"), FB->GetFramesPerSecond(), Spec.ExpectedFps);
 
@@ -250,8 +250,10 @@ bool FPhysicCharacterSpriteV3Test::RunTest(const FString& Parameters)
 			TestNotNull(TEXT("Flipbook frame sprite is valid"), FrameSprite);
 			if (FrameSprite)
 			{
-				TestTrue(TEXT("Sprite uses V3 cache key"), FrameSprite->GetName().StartsWith(TEXT("Spr_Char_V3_")));
+				TestTrue(TEXT("Sprite uses V4 Illustrated cache key"), FrameSprite->GetName().StartsWith(TEXT("Spr_Char_Illust_V4_")));
 				TestEqual(TEXT("Sprite has 6 baked render vertices"), FrameSprite->BakedRenderData.Num(), 6);
+				TestTrue(TEXT("Illustrated sprite loaded at 256x256 HD resolution"),
+					FrameSprite->GetSourceSize().X >= 256.0f && FrameSprite->GetSourceSize().Y >= 256.0f);
 			}
 		}
 	}

@@ -27,7 +27,8 @@ public class Physic : ModuleRules
 			"RenderCore",
 			"RHI",
 			"PhysicsCore",
-			"AudioExtensions"
+			"AudioExtensions",
+			"ImageWrapper"
 		});
 	}
 }

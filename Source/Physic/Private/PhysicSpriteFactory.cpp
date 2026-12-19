@@ -6,12 +6,64 @@
 #include "TextureResource.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
+#include "IImageWrapper.h"
+#include "IImageWrapperModule.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
 
 namespace
 {
 	TMap<FName, TStrongObjectPtr<UPaperSprite>> CachedSprites;
 	TMap<FName, TStrongObjectPtr<UPaperFlipbook>> CachedFlipbooks;
 	TMap<FName, TStrongObjectPtr<UTexture2D>> CachedTextures;
+
+	struct FDecodedIllustration
+	{
+		int32 Width = 0;
+		int32 Height = 0;
+		TArray<FColor> Pixels;
+		bool bValid = false;
+	};
+	TMap<FName, FDecodedIllustration> CachedIllustrations;
+
+	const FDecodedIllustration* LoadCharacterIllustration(const TCHAR* FileName)
+	{
+		const FName CacheKey(FileName);
+		if (const FDecodedIllustration* Existing = CachedIllustrations.Find(CacheKey))
+		{
+			return Existing->bValid ? Existing : nullptr;
+		}
+
+		FDecodedIllustration Decoded;
+		const FString FullPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Sprites/Character"), FileName);
+		TArray<uint8> CompressedBytes;
+		if (FFileHelper::LoadFileToArray(CompressedBytes, *FullPath))
+		{
+			IImageWrapperModule& ImageWrapperModule = FModuleManager::LoadModuleChecked<IImageWrapperModule>(FName("ImageWrapper"));
+			TSharedPtr<IImageWrapper> ImageWrapper = ImageWrapperModule.CreateImageWrapper(EImageFormat::PNG);
+			if (ImageWrapper.IsValid() && ImageWrapper->SetCompressed(CompressedBytes.GetData(), CompressedBytes.Num()))
+			{
+				TArray<uint8> RawBGRA;
+				if (ImageWrapper->GetRaw(ERGBFormat::BGRA, 8, RawBGRA))
+				{
+					const int32 W = ImageWrapper->GetWidth();
+					const int32 H = ImageWrapper->GetHeight();
+					if (W > 0 && H > 0 && RawBGRA.Num() == W * H * 4)
+					{
+						Decoded.Width = W;
+						Decoded.Height = H;
+						Decoded.Pixels.SetNumUninitialized(W * H);
+						FMemory::Memcpy(Decoded.Pixels.GetData(), RawBGRA.GetData(), RawBGRA.Num());
+						Decoded.bValid = true;
+					}
+				}
+			}
+		}
+
+		FDecodedIllustration& Stored = CachedIllustrations.Add(CacheKey, MoveTemp(Decoded));
+		return Stored.bValid ? &Stored : nullptr;
+	}
 
 	void SetPixelSafe(TArray<FColor>& Pixels, int32 W, int32 H, int32 X, int32 Y, const FColor& Color)
 	{
@@ -439,11 +491,143 @@ namespace
 		DrawSingleCapsule(Pixels, W, H, WX - 0.5f, WY - 0.8f, RPad * 0.84f, FX, FY - 0.6f, RPad * 0.94f, RdB, RdL, RedShadow, Outline, 1.8f);
 	}
 
+	UPaperSprite* TryBuildIllustratedCharacterFrameSprite(FName FrameKey, ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType, int32 FrameIdx)
+	{
+		const TCHAR* FileName = TEXT("Ryu_Stand.png");
+		if (bIsAttacking && AttackType == EAttackType::Punch)
+		{
+			FileName = (Stance == ECharacterStance::Crouching) ? TEXT("Ryu_PunchLow.png") : TEXT("Ryu_PunchMid.png");
+		}
+		else if (bIsAttacking && AttackType == EAttackType::Kick)
+		{
+			FileName = (Stance == ECharacterStance::Crouching) ? TEXT("Ryu_KickLow.png") : TEXT("Ryu_KickMid.png");
+		}
+		else if (Stance == ECharacterStance::Crouching)
+		{
+			FileName = TEXT("Ryu_Crouch.png");
+		}
+		else if (Stance == ECharacterStance::Jumping)
+		{
+			FileName = TEXT("Ryu_Jump.png");
+		}
+		else if (Stance == ECharacterStance::Dodging)
+		{
+			FileName = TEXT("Ryu_Dodge.png");
+		}
+		else if (Stance == ECharacterStance::Stunned)
+		{
+			FileName = TEXT("Ryu_Stun.png");
+		}
+
+		const FDecodedIllustration* BaseImg = LoadCharacterIllustration(FileName);
+		if (!BaseImg)
+		{
+			return nullptr;
+		}
+
+		const int32 W = BaseImg->Width;
+		const int32 H = BaseImg->Height;
+		const int32 Frame = ((FrameIdx % 4) + 4) % 4;
+		TArray<FColor> Pixels;
+		Pixels.Init(FColor(0, 0, 0, 0), W * H);
+
+		int32 ShiftX = 0;
+		int32 ShiftY = 0;
+		if (bIsAttacking)
+		{
+			static constexpr int32 LungeX[4] = { -2, 8, 4, 0 };
+			ShiftX = LungeX[Frame];
+		}
+		else if (Stance == ECharacterStance::Standing)
+		{
+			static constexpr int32 IdleX[4] = { -1, 0, 1, 0 };
+			static constexpr int32 IdleY[4] = { 0, 2, 1, -1 };
+			ShiftX = IdleX[Frame];
+			ShiftY = IdleY[Frame];
+		}
+		else if (Stance == ECharacterStance::Crouching)
+		{
+			static constexpr int32 CrouchY[4] = { 0, 2, 1, 0 };
+			ShiftY = CrouchY[Frame];
+		}
+		else if (Stance == ECharacterStance::Jumping)
+		{
+			static constexpr int32 JumpY[4] = { -4, 0, 4, 0 };
+			ShiftY = JumpY[Frame];
+		}
+		else if (Stance == ECharacterStance::Dodging)
+		{
+			static constexpr int32 DodgeX[4] = { -5, -9, -7, -3 };
+			ShiftX = DodgeX[Frame];
+		}
+		else if (Stance == ECharacterStance::Stunned)
+		{
+			static constexpr int32 StunX[4] = { -5, 5, -3, 3 };
+			ShiftX = StunX[Frame];
+		}
+
+		const bool bDodgeTint = (Stance == ECharacterStance::Dodging);
+		const bool bStunTint = (Stance == ECharacterStance::Stunned && (Frame % 2 == 0));
+
+		for (int32 Y = 0; Y < H; ++Y)
+		{
+			const int32 SrcY = Y - ShiftY;
+			if (SrcY < 0 || SrcY >= H)
+			{
+				continue;
+			}
+			for (int32 X = 0; X < W; ++X)
+			{
+				const int32 SrcX = X - ShiftX;
+				if (SrcX < 0 || SrcX >= W)
+				{
+					continue;
+				}
+				FColor C = BaseImg->Pixels[SrcY * W + SrcX];
+				if (C.A == 0)
+				{
+					continue;
+				}
+				if (bDodgeTint)
+				{
+					// 백스텝 무적(I-Frame) 시 청록빛 잔상 오라 틴트
+					C.R = static_cast<uint8>(FMath::Clamp(static_cast<int32>(C.R) * 70 / 100, 0, 255));
+					C.G = static_cast<uint8>(FMath::Clamp(static_cast<int32>(C.G) + 45, 0, 255));
+					C.B = static_cast<uint8>(FMath::Clamp(static_cast<int32>(C.B) + 85, 0, 255));
+					C.A = static_cast<uint8>(static_cast<int32>(C.A) * 215 / 255);
+				}
+				else if (bStunTint)
+				{
+					C.R = static_cast<uint8>(FMath::Clamp(static_cast<int32>(C.R) + 45, 0, 255));
+					C.G = static_cast<uint8>(FMath::Clamp(static_cast<int32>(C.G) + 12, 0, 255));
+				}
+				Pixels[Y * W + X] = C;
+			}
+		}
+
+		// 경직(Stunned) 시 머리 위를 도는 황금 별 이펙트
+		if (Stance == ECharacterStance::Stunned)
+		{
+			const int32 StarShift = (Frame % 2 == 0) ? -10 : 10;
+			const FColor GoldColor(255, 215, 60, 255);
+			const FColor Outline(18, 20, 28, 255);
+			DrawCircle(Pixels, W, H, W / 2 - 22 + StarShift, 22, 8, GoldColor, Outline, 2);
+			DrawCircle(Pixels, W, H, W / 2 + 22 - StarShift, 18, 8, FColor(255, 120, 30, 255), Outline, 2);
+		}
+
+		return UPhysicSpriteFactory::CreateSpriteFromPixels(FrameKey, W, H, 238.0f, 238.0f, Pixels, true);
+	}
+
 	UPaperSprite* BuildCharacterFrameSprite(FName FrameKey, ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType, int32 FrameIdx)
 	{
 		if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(FrameKey))
 		{
 			return Existing->Get();
+		}
+
+		if (UPaperSprite* Illustrated = TryBuildIllustratedCharacterFrameSprite(FrameKey, Stance, bIsAttacking, AttackType, FrameIdx))
+		{
+			return Illustrated;
 		}
 
 		// 128x128 고해상도 다관절 류 V3 무도가 도트/셀쉐이딩 캔버스
@@ -893,7 +1077,7 @@ UMaterialInterface* UPhysicSpriteFactory::GetDefaultUnlitSpriteMaterial()
 	return CachedMat.Get();
 }
 
-UPaperSprite* UPhysicSpriteFactory::CreateSpriteFromPixels(FName SpriteName, int32 TexWidth, int32 TexHeight, float WidthUU, float HeightUU, const TArray<FColor>& Pixels)
+UPaperSprite* UPhysicSpriteFactory::CreateSpriteFromPixels(FName SpriteName, int32 TexWidth, int32 TexHeight, float WidthUU, float HeightUU, const TArray<FColor>& Pixels, bool bSmoothFilter)
 {
 	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(SpriteName))
 	{
@@ -903,7 +1087,7 @@ UPaperSprite* UPhysicSpriteFactory::CreateSpriteFromPixels(FName SpriteName, int
 	UTexture2D* RuntimeTex = UTexture2D::CreateTransient(TexWidth, TexHeight, PF_B8G8R8A8);
 	if (RuntimeTex)
 	{
-		RuntimeTex->Filter = TF_Nearest;
+		RuntimeTex->Filter = bSmoothFilter ? TF_Bilinear : TF_Nearest;
 		RuntimeTex->AddressX = TA_Clamp;
 		RuntimeTex->AddressY = TA_Clamp;
 		RuntimeTex->SRGB = true;
@@ -983,7 +1167,7 @@ UPaperSprite* UPhysicSpriteFactory::CreateSpriteFromPixels(FName SpriteName, int
 
 UPaperFlipbook* UPhysicSpriteFactory::GetCharacterFlipbook(ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType)
 {
-	const FString KeyStr = FString::Printf(TEXT("FB_Char_V3_%d_%d_%d"),
+	const FString KeyStr = FString::Printf(TEXT("FB_Char_Illust_V4_%d_%d_%d"),
 		static_cast<int32>(Stance),
 		bIsAttacking ? 1 : 0,
 		static_cast<int32>(AttackType));
@@ -1007,7 +1191,7 @@ UPaperFlipbook* UPhysicSpriteFactory::GetCharacterFlipbook(ECharacterStance Stan
 
 		for (int32 FrameIdx = 0; FrameIdx < 4; ++FrameIdx)
 		{
-			const FName FrameKey(*FString::Printf(TEXT("Spr_Char_V3_%d_%d_%d_%d"),
+			const FName FrameKey(*FString::Printf(TEXT("Spr_Char_Illust_V4_%d_%d_%d_%d"),
 				static_cast<int32>(Stance),
 				bIsAttacking ? 1 : 0,
 				static_cast<int32>(AttackType),

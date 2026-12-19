@@ -43,7 +43,7 @@ public:
 	static UPaperSprite* GetFloorTileSprite(float WidthUU = 256.0f, float HeightUU = 96.0f);
 
 	/** 픽셀 배열로부터 PaperSprite를 생성 및 캐싱합니다. */
-	static UPaperSprite* CreateSpriteFromPixels(FName SpriteName, int32 TexWidth, int32 TexHeight, float WidthUU, float HeightUU, const TArray<FColor>& Pixels);
+	static UPaperSprite* CreateSpriteFromPixels(FName SpriteName, int32 TexWidth, int32 TexHeight, float WidthUU, float HeightUU, const TArray<FColor>& Pixels, bool bSmoothFilter = false);
 
 private:
 	static UMaterialInterface* GetDefaultUnlitSpriteMaterial();

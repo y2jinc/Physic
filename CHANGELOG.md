@@ -5,6 +5,11 @@
 ## [2026-12-19]
 
 ### Changed
+- **PC 버전 캐릭터를 스트리트 파이터 류 스타일 2D 격투 게임 일러스트 스프라이트로 전면 업그레이드 (`Content/Sprites/Character/Ryu_*.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`, `Source/Physic/Public/PhysicSpriteFactory.h`, `Source/Physic/Physic.Build.cs`, `Config/DefaultGame.ini`, `Source/Physic/Private/PhysicAutomationTests.cpp`)**:
+  - 캡콤 2D 격투 게임 셀쉐이딩 일러스트 화풍의 **9종 전용 포즈**(`Stand`, `PunchMid`, `PunchLow`, `KickMid`, `KickLow`, `Crouch`, `Jump`, `Dodge`, `Stun`)를 `256×256` 투명 배경 RGBA PNG(총 `519 KB`, 발바닥 바닥선 정렬·그린 디스필 처리)로 제작 및 배치
+  - `UPhysicSpriteFactory`에 `IImageWrapper` 기반 런타임 PNG 로더·캐시, 부드러운 일러스트 렌더링용 `TF_Bilinear` 필터링, 자세별 4프레임 생동감 모션(호흡·타격 런지·회피 청록 잔상·경직 흔들림/별) 합성 연동 및 프로시저럴 폴백 유지
+  - `Config/DefaultGame.ini`에 `+DirectoriesToAlwaysStageAsUFS=(Path="Sprites/Character")`를 추가해 `Win64 Shipping` 패킹(`.pak`)에 일러스트 9종이 자동 포함되도록 구성 및 `PhysicEditor` 빌드·자동화 테스트 4종 전원 통과·`Win64 Shipping` 재패키징 완료
+
 - **Web Edition을 엄격한 TypeScript(ES Modules) 기반으로 전면 전환 (`Web/tsconfig.json`, `Web/package.json`, `Web/src/types.ts`, `Web/src/audio.ts`, `Web/src/game.ts`, `Web/dist/*`, `Web/index.html`)**:
   - `strict: true`, `noImplicitReturns: true`, `noFallthroughCasesInSwitch: true` 설정 아래 모든 도메인 모델(`GameState`, `PlayerState`, `FlyingObject`, `WeaknessType`, `SfxType`, `HudElements` 등)을 `Web/src/types.ts`로 분리·강타입화
   - `PhysicWebAudio`(`Web/src/audio.ts`)와 메인 게임 엔진(`Web/src/game.ts`)을 순수 ES Module로 구성하고, 브라우저 호환성을 위한 `drawRoundedRect` 헬퍼 및 안전한 DOM 조회(`getRequiredElement<T>`) 적용
