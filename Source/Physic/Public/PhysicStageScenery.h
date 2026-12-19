@@ -45,6 +45,12 @@ protected:
 	TObjectPtr<UPaperSpriteComponent> FloorTopEdgeComp;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UPaperSpriteComponent> SkyBackdropComp;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UPaperSpriteComponent>> SpeedLines;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPaperSpriteComponent>> LaneGuideStrips;
 
 private:

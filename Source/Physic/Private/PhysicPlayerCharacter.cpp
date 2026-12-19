@@ -16,6 +16,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputCoreTypes.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
 
@@ -63,6 +64,14 @@ APhysicPlayerCharacter::APhysicPlayerCharacter(const FObjectInitializer& ObjectI
 	AttackSlashSprite->SetCastShadow(false);
 	AttackSlashSprite->SetTranslucentSortPriority(60);
 	AttackSlashSprite->SetVisibility(false);
+
+	HadoukenWaveSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("HadoukenWaveSprite"));
+	HadoukenWaveSprite->SetupAttachment(GetCapsuleComponent());
+	HadoukenWaveSprite->SetUsingAbsoluteLocation(true);
+	HadoukenWaveSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HadoukenWaveSprite->SetCastShadow(false);
+	HadoukenWaveSprite->SetTranslucentSortPriority(70);
+	HadoukenWaveSprite->SetVisibility(false);
 }
 
 UAbilitySystemComponent* APhysicPlayerCharacter::GetAbilitySystemComponent() const
@@ -85,6 +94,11 @@ void APhysicPlayerCharacter::BeginPlay()
 		StanceAuraSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(95.0f));
 		StanceAuraSprite->SetVisibility(false);
 	}
+	if (HadoukenWaveSprite)
+	{
+		HadoukenWaveSprite->SetSprite(UPhysicSpriteFactory::GetHadoukenSprite());
+		HadoukenWaveSprite->SetVisibility(false);
+	}
 
 	if (FParse::Param(FCommandLine::Get(), TEXT("AutoDemo")))
 	{
@@ -98,6 +112,15 @@ void APhysicPlayerCharacter::BeginPlay()
 	{
 		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] Mode ENABLED (AutoTestSeconds=%.1f)"), AutoTestMaxSeconds);
 	}
+}
+
+void APhysicPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		UGameplayStatics::SetGlobalTimeDilation(World, 1.0f);
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void APhysicPlayerCharacter::PossessedBy(AController* NewController)
@@ -186,12 +209,27 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 	CurrentHeightZ = PhysicConstants::GetLaneHeightZ(EFlightLane::Low);
 	VerticalVelocityZ = 0.0f;
 	AttackAnimTimer = 0.0f;
+	ActiveHitWindowTimer = 0.0f;
+	bActiveAttackHasHit = false;
+	AttackRecoveryTimer = 0.0f;
+	BufferedAction = EBufferedInputAction::None;
+	InputBufferTimer = 0.0f;
+	bHadoukenActive = false;
+	HadoukenBlastedCount = 0;
+	if (HadoukenWaveSprite)
+	{
+		HadoukenWaveSprite->SetVisibility(false);
+	}
 	DodgeRemainingTime = 0.0f;
 	DodgeCooldownTimer = 0.0f;
 	UltimateCooldownTimer = 0.0f;
 	StunRemainingTime = 0.0f;
 	DamageInvincibleTimer = 0.0f;
 	HitStopRemainingTime = 0.0f;
+	if (UWorld* World = GetWorld())
+	{
+		UGameplayStatics::SetGlobalTimeDilation(World, 1.0f);
+	}
 	AutoDemoTelemetryTimer = 0.0f;
 	AutoDemoLastLoggedWave = 1;
 	AutoDemoUltCount = 0;
@@ -224,8 +262,19 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 // ============================================================================
 // 입력 -> GAS 어빌리티 활성화 요청
 // ============================================================================
+void APhysicPlayerCharacter::BufferInputAction(EBufferedInputAction Action)
+{
+	BufferedAction = Action;
+	InputBufferTimer = 0.12f;
+}
+
 void APhysicPlayerCharacter::ActionJumpPressed()
 {
+	if (IsStunned() || bIsInAir)
+	{
+		BufferInputAction(EBufferedInputAction::Jump);
+		return;
+	}
 	if (AbilitySystemComp)
 	{
 		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Movement_Jump);
@@ -254,6 +303,11 @@ void APhysicPlayerCharacter::ActionCrouchReleased()
 
 void APhysicPlayerCharacter::ActionDodgePressed()
 {
+	if (IsStunned() || DodgeCooldownTimer > 0.0f)
+	{
+		BufferInputAction(EBufferedInputAction::Dodge);
+		return;
+	}
 	if (AbilitySystemComp)
 	{
 		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Movement_Dodge);
@@ -262,6 +316,11 @@ void APhysicPlayerCharacter::ActionDodgePressed()
 
 void APhysicPlayerCharacter::ActionPunchPressed()
 {
+	if (IsStunned() || AttackRecoveryTimer > 0.0f)
+	{
+		BufferInputAction(EBufferedInputAction::Punch);
+		return;
+	}
 	if (AbilitySystemComp)
 	{
 		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Action_Punch);
@@ -270,6 +329,11 @@ void APhysicPlayerCharacter::ActionPunchPressed()
 
 void APhysicPlayerCharacter::ActionKickPressed()
 {
+	if (IsStunned() || AttackRecoveryTimer > 0.0f)
+	{
+		BufferInputAction(EBufferedInputAction::Kick);
+		return;
+	}
 	if (AbilitySystemComp)
 	{
 		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Action_Kick);
@@ -345,7 +409,15 @@ void APhysicPlayerCharacter::ExecutePunchAbilityInternal()
 	}
 
 	UpdateCharacterFlipbookVisuals();
-	ExecuteAttackHitCheck(EAttackType::Punch);
+	ActiveHitWindowTimer = 0.085f;
+	bActiveAttackHasHit = false;
+	AttackRecoveryTimer = 0.0f;
+	if (ExecuteAttackHitCheck(EAttackType::Punch))
+	{
+		bActiveAttackHasHit = true;
+		ActiveHitWindowTimer = 0.0f;
+		AttackRecoveryTimer = 0.0f;
+	}
 }
 
 void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
@@ -366,7 +438,15 @@ void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
 	}
 
 	UpdateCharacterFlipbookVisuals();
-	ExecuteAttackHitCheck(EAttackType::Kick);
+	ActiveHitWindowTimer = 0.095f;
+	bActiveAttackHasHit = false;
+	AttackRecoveryTimer = 0.0f;
+	if (ExecuteAttackHitCheck(EAttackType::Kick))
+	{
+		bActiveAttackHasHit = true;
+		ActiveHitWindowTimer = 0.0f;
+		AttackRecoveryTimer = 0.0f;
+	}
 }
 
 void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
@@ -394,43 +474,95 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 	}
 
 	UltimateCooldownTimer = 3.2f;
+	bIsAttacking = true;
+	ActiveAttackType = EAttackType::Punch;
+	AttackAnimTimer = 0.26f;
+	UpdateCharacterFlipbookVisuals();
+
 	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::UltimateShockwave);
-	TriggerHitFeedback(0.08f, 1.75f);
+	TriggerHitFeedback(0.055f, 1.25f);
 
 	if (AbilitySystemComp)
 	{
 		AbilitySystemComp->TriggerPhysicGameplayCue(
 			PhysicGameplayTags::TAG_GameplayCue_Physic_ShockwaveUlt,
 			GetActorLocation() + FVector(120.0f, 0.0f, 80.0f),
-			FLinearColor(1.0f, 0.90f, 0.20f, 1.0f),
-			TEXT("SHOCKWAVE ULTIMATE!!"),
-			5.6f);
+			FLinearColor(0.25f, 0.85f, 1.0f, 1.0f),
+			TEXT("HADOUKEN!! 파동권!!"),
+			4.8f);
 	}
 
-	int32 BlastedCount = 0;
-	for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
+	// 류 스타일 거대 푸른 파동권(Hadouken) 에너지탄 발사 -> 화면을 가로지르며 전 레인 물체 연쇄 격파!
+	bHadoukenActive = true;
+	HadoukenWorldX = GetActorLocation().X + 120.0f;
+	HadoukenWorldZ = PhysicConstants::GetLaneHeightZ(EFlightLane::Mid);
+	HadoukenBlastedCount = 0;
+	if (HadoukenWaveSprite)
 	{
-		AFlyingObjectBase* Obj = *It;
-		if (IsValid(Obj) && Obj->IsObjectActive() && !Obj->IsReflectedProjectile())
-		{
-			Obj->TriggerUltimateBlast(this);
-			++BlastedCount;
-		}
+		HadoukenWaveSprite->SetWorldLocation(FVector(HadoukenWorldX, 12.0f, HadoukenWorldZ));
+		HadoukenWaveSprite->SetRelativeScale3D(FVector(1.35f, 1.0f, 1.35f));
+		HadoukenWaveSprite->SetVisibility(true);
 	}
 
 	GS->ShowFeedbackBanner(
-		FText::FromString(FString::Printf(TEXT("💥 GAS ULTIMATE SHOCKWAVE!! (%d개 물체 전방위 격파/반사!)"), BlastedCount)),
-		FLinearColor(1.0f, 0.92f, 0.20f, 1.0f),
+		FText::FromString(TEXT("🌊 파동권(HADOUKEN)!! 전방위 기공파 발사!!")),
+		FLinearColor(0.25f, 0.92f, 1.0f, 1.0f),
 		1.5f);
 
 	if (bAutoPlayDemoMode)
 	{
 		++AutoDemoUltCount;
-		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] Event=UltimateFired Count=%d Blasted=%d Wave=%d Score=%d Combo=%d"),
-			AutoDemoUltCount, BlastedCount, GS->GetStageWaveNumber(), GS->GetCurrentScore(), GS->GetCurrentCombo());
+		UE_LOG(LogPhysicAutoDemo, Display, TEXT("[AutoDemo] Event=HadoukenFired Count=%d Wave=%d Score=%d Combo=%d"),
+			AutoDemoUltCount, GS->GetStageWaveNumber(), GS->GetCurrentScore(), GS->GetCurrentCombo());
 	}
 
 	SyncGameplayTagsWithState();
+}
+
+void APhysicPlayerCharacter::UpdateHadoukenProjectile(float DeltaTime)
+{
+	if (!bHadoukenActive)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	HadoukenWorldX += 2150.0f * DeltaTime;
+
+	if (HadoukenWaveSprite)
+	{
+		const float Pulse = 1.32f + 0.12f * FMath::Sin(HadoukenWorldX * 0.035f);
+		HadoukenWaveSprite->SetWorldLocation(FVector(HadoukenWorldX, 12.0f, HadoukenWorldZ));
+		HadoukenWaveSprite->SetRelativeScale3D(FVector(Pulse, 1.0f, Pulse));
+	}
+
+	if (World)
+	{
+		const float PlayerX = GetActorLocation().X;
+		for (TActorIterator<AFlyingObjectBase> It(World); It; ++It)
+		{
+			AFlyingObjectBase* Obj = *It;
+			if (!IsValid(Obj) || !Obj->IsObjectActive() || Obj->IsReflectedProjectile())
+			{
+				continue;
+			}
+			const float ObjX = Obj->GetActorLocation().X;
+			if (ObjX >= PlayerX - 80.0f && ObjX <= HadoukenWorldX + 145.0f)
+			{
+				Obj->TriggerUltimateBlast(this);
+				++HadoukenBlastedCount;
+			}
+		}
+	}
+
+	if (HadoukenWorldX > PhysicConstants::DespawnRightX)
+	{
+		bHadoukenActive = false;
+		if (HadoukenWaveSprite)
+		{
+			HadoukenWaveSprite->SetVisibility(false);
+		}
+	}
 }
 
 void APhysicPlayerCharacter::ApplyStunState(float DurationSeconds)
@@ -456,8 +588,12 @@ void APhysicPlayerCharacter::TriggerHitFeedback(float HitStopDuration, float Sha
 {
 	if (HitStopDuration > 0.0f)
 	{
-		HitStopRemainingTime = FMath::Max(HitStopRemainingTime, HitStopDuration);
-		CustomTimeDilation = 0.08f;
+		// 글로벌 월드 히트스톱: 플레이어뿐 아니라 물체·파편 전체가 찰나(최대 0.055초) 정지해 묵직한 타격감 극대화
+		HitStopRemainingTime = FMath::Max(HitStopRemainingTime, FMath::Clamp(HitStopDuration, 0.0f, 0.055f));
+		if (UWorld* World = GetWorld())
+		{
+			UGameplayStatics::SetGlobalTimeDilation(World, 0.08f);
+		}
 	}
 
 	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetController()))
@@ -519,12 +655,12 @@ void APhysicPlayerCharacter::GetBodyVerticalBounds(float& OutBottomZ, float& Out
 	}
 }
 
-void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
+bool APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 {
 	UWorld* World = GetWorld();
 	if (!World)
 	{
-		return;
+		return false;
 	}
 
 	const FVector PlayerLoc = GetActorLocation();
@@ -586,25 +722,94 @@ void APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 			Judgement = EHitJudgement::Great;
 		}
 
-		BestTarget->OnHitByPlayer(AttackType, Judgement, this);
+		return BestTarget->OnHitByPlayer(AttackType, Judgement, this);
 	}
+	return false;
 }
 
 void APhysicPlayerCharacter::Tick(float DeltaTime)
 {
-	// 역경직(Hit Stop) 타이머는 실제 경과 시간 기준으로 복구
-	const float RealDelta = DeltaTime / FMath::Max(0.01f, CustomTimeDilation);
+	// 글로벌 역경직(Hit Stop) 타이머는 실제 경과 시간 기준으로 복구
+	UWorld* World = GetWorld();
+	const float CurrentDilation = World ? UGameplayStatics::GetGlobalTimeDilation(World) : 1.0f;
+	const float RealDelta = DeltaTime / FMath::Max(0.01f, CurrentDilation);
 	if (HitStopRemainingTime > 0.0f)
 	{
 		HitStopRemainingTime -= RealDelta;
 		if (HitStopRemainingTime <= 0.0f)
 		{
 			HitStopRemainingTime = 0.0f;
-			CustomTimeDilation = 1.0f;
+			if (World)
+			{
+				UGameplayStatics::SetGlobalTimeDilation(World, 1.0f);
+			}
 		}
 	}
 
 	Super::Tick(DeltaTime);
+
+	if (AttackRecoveryTimer > 0.0f)
+	{
+		AttackRecoveryTimer = FMath::Max(0.0f, AttackRecoveryTimer - DeltaTime);
+	}
+
+	// 타격 유지 프레임(Active Hit Window): 0.085초 동안 들어오는 물체도 공정하게 적중(적중 시 즉시 캔슬, 헛스윙 시 0.13초 리커버리)
+	if (ActiveHitWindowTimer > 0.0f && !bActiveAttackHasHit && !IsStunned())
+	{
+		if (ExecuteAttackHitCheck(ActiveAttackType))
+		{
+			bActiveAttackHasHit = true;
+			ActiveHitWindowTimer = 0.0f;
+			AttackRecoveryTimer = 0.0f;
+		}
+		else
+		{
+			ActiveHitWindowTimer = FMath::Max(0.0f, ActiveHitWindowTimer - DeltaTime);
+			if (ActiveHitWindowTimer <= 0.0f && !bActiveAttackHasHit)
+			{
+				AttackRecoveryTimer = 0.13f;
+			}
+		}
+	}
+
+	// 선입력 버퍼(Input Buffer 0.12초): 경직·리커버리·착지 직전 입력이 즉시 이어지도록 처리
+	if (InputBufferTimer > 0.0f)
+	{
+		InputBufferTimer = FMath::Max(0.0f, InputBufferTimer - DeltaTime);
+		if (BufferedAction != EBufferedInputAction::None && !IsStunned())
+		{
+			if (BufferedAction == EBufferedInputAction::Punch && AttackRecoveryTimer <= 0.0f)
+			{
+				BufferedAction = EBufferedInputAction::None;
+				InputBufferTimer = 0.0f;
+				ActionPunchPressed();
+			}
+			else if (BufferedAction == EBufferedInputAction::Kick && AttackRecoveryTimer <= 0.0f)
+			{
+				BufferedAction = EBufferedInputAction::None;
+				InputBufferTimer = 0.0f;
+				ActionKickPressed();
+			}
+			else if (BufferedAction == EBufferedInputAction::Jump && !bIsInAir)
+			{
+				BufferedAction = EBufferedInputAction::None;
+				InputBufferTimer = 0.0f;
+				ActionJumpPressed();
+			}
+			else if (BufferedAction == EBufferedInputAction::Dodge && DodgeCooldownTimer <= 0.0f)
+			{
+				BufferedAction = EBufferedInputAction::None;
+				InputBufferTimer = 0.0f;
+				ActionDodgePressed();
+			}
+		}
+		if (InputBufferTimer <= 0.0f)
+		{
+			BufferedAction = EBufferedInputAction::None;
+		}
+	}
+
+	UpdateHadoukenProjectile(DeltaTime);
 
 	if (DodgeCooldownTimer > 0.0f)
 	{

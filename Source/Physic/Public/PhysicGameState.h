@@ -126,6 +126,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	bool IsGameOver() const { return bIsGameOver; }
 
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	FString GetRankGrade() const;
+
+	UFUNCTION(BlueprintPure, Category = "Physic|Options")
+	bool IsChallengeMode() const { return bChallengeMode; }
+
+	UFUNCTION(BlueprintCallable, Category = "Physic|Options")
+	void SetChallengeMode(bool bEnabled);
+
 	UFUNCTION(BlueprintPure, Category = "Physic|Options")
 	bool IsTutorialPopupsEnabled() const { return bTutorialPopupsEnabled; }
 
@@ -175,6 +184,7 @@ private:
 	bool bIsGameOver = false;
 	bool bTutorialPopupsEnabled = true;
 	bool bBGMEnabled = true;
+	bool bChallengeMode = false;
 
 	// 웨이브 돌파 시 누적 각성되는 GAS 패시브 특성(Perk) 배율
 	float StrikeReachBonusMultiplier = 1.0f;

@@ -62,6 +62,9 @@ protected:
 	void HandleBGMCheckBoxChanged(bool bIsChecked);
 
 	UFUNCTION()
+	void HandleChallengeCheckBoxChanged(bool bIsChecked);
+
+	UFUNCTION()
 	void HandleQuitButtonClicked();
 
 private:
@@ -166,6 +169,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UCheckBox> BGMOptionCheckBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCheckBox> ChallengeOptionCheckBox;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> PauseToggleDemoLabel;

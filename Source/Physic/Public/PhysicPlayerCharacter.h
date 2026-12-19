@@ -32,6 +32,7 @@ public:
 	UPhysicAttributeSet* GetPhysicAttributeSet() const { return AttributeSet; }
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
@@ -105,11 +106,12 @@ public:
 	void GetBodyVerticalBounds(float& OutBottomZ, float& OutTopZ) const;
 
 protected:
-	void ExecuteAttackHitCheck(EAttackType AttackType);
+	bool ExecuteAttackHitCheck(EAttackType AttackType);
 	void UpdateVerticalPhysics(float DeltaTime);
 	void UpdateCharacterFlipbookVisuals();
 	void SyncGameplayTagsWithState();
 	void UpdateAutoDemoAI(float DeltaTime);
+	void UpdateHadoukenProjectile(float DeltaTime);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|GAS")
 	TObjectPtr<UPhysicAbilitySystemComponent> AbilitySystemComp;
@@ -123,8 +125,21 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|Components")
 	TObjectPtr<UPaperSpriteComponent> StanceAuraSprite;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|Components")
+	TObjectPtr<UPaperSpriteComponent> HadoukenWaveSprite;
+
 private:
+	enum class EBufferedInputAction : uint8
+	{
+		None,
+		Punch,
+		Kick,
+		Jump,
+		Dodge
+	};
+
 	void SetLooseTagState(const struct FGameplayTag& Tag, bool bShouldHaveTag);
+	void BufferInputAction(EBufferedInputAction Action);
 
 	ECharacterStance CurrentStance = ECharacterStance::Standing;
 	bool bWantsCrouch = false;
@@ -137,6 +152,17 @@ private:
 	bool bIsInAir = false;
 
 	float AttackAnimTimer = 0.0f;
+	float ActiveHitWindowTimer = 0.0f;
+	bool bActiveAttackHasHit = false;
+	float AttackRecoveryTimer = 0.0f;
+	EBufferedInputAction BufferedAction = EBufferedInputAction::None;
+	float InputBufferTimer = 0.0f;
+
+	bool bHadoukenActive = false;
+	float HadoukenWorldX = 0.0f;
+	float HadoukenWorldZ = 155.0f;
+	int32 HadoukenBlastedCount = 0;
+
 	float DodgeRemainingTime = 0.0f;
 	float DodgeCooldownTimer = 0.0f;
 	float UltimateCooldownTimer = 0.0f;

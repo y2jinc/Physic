@@ -1306,6 +1306,61 @@ UPaperSprite* UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType AttackType)
 	return CreateSpriteFromPixels(Key, W, H, 145.0f, 145.0f, Pixels);
 }
 
+UPaperSprite* UPhysicSpriteFactory::GetHadoukenSprite()
+{
+	const FName Key = TEXT("Spr_Hadouken_Wave_V1");
+	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
+	{
+		return Existing->Get();
+	}
+
+	constexpr int32 W = 192;
+	constexpr int32 H = 128;
+	TArray<FColor> Pixels;
+	Pixels.Init(FColor(0, 0, 0, 0), W * H);
+
+	const float CoreX = 132.0f;
+	const float CoreY = 64.0f;
+
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		for (int32 X = 0; X < W; ++X)
+		{
+			const float DX = static_cast<float>(X) - CoreX;
+			const float DY = static_cast<float>(Y) - CoreY;
+
+			// 앞쪽은 둥근 에너지 구체, 뒤쪽(-X)으로는 길게 뻗은 푸른 기공파 꼬리
+			const float ScaledDX = (DX < 0.0f) ? (DX * 0.42f) : (DX * 1.08f);
+			const float WaveRipple = (DX < 0.0f) ? (FMath::Sin(static_cast<float>(X) * 0.16f) * 6.5f) : 0.0f;
+			const float Dist = FMath::Sqrt(ScaledDX * ScaledDX + (DY + WaveRipple * 0.35f) * (DY + WaveRipple * 0.35f));
+
+			if (Dist <= 56.0f)
+			{
+				const float T = Dist / 56.0f;
+				if (T < 0.32f)
+				{
+					SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 255, 255, 255));
+				}
+				else if (T < 0.58f)
+				{
+					SetPixelSafe(Pixels, W, H, X, Y, FColor(165, 245, 255, 245));
+				}
+				else if (T < 0.82f)
+				{
+					SetPixelSafe(Pixels, W, H, X, Y, FColor(40, 175, 255, 215));
+				}
+				else
+				{
+					const uint8 EdgeA = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt((1.0f - (T - 0.82f) / 0.18f) * 185.0f), 0, 255));
+					SetPixelSafe(Pixels, W, H, X, Y, FColor(18, 95, 240, EdgeA));
+				}
+			}
+		}
+	}
+
+	return CreateSpriteFromPixels(Key, W, H, 320.0f, 220.0f, Pixels, true);
+}
+
 UPaperSprite* UPhysicSpriteFactory::GetFlyingObjectSprite(EObjectWeakness Weakness)
 {
 	const FName Key(*FString::Printf(TEXT("Spr_FlyingObj_V2_%d"), static_cast<int32>(Weakness)));

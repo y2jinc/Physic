@@ -62,6 +62,9 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	bHasTriggeredDodgeBonus = false;
 	bDeflectedByMismatch = false;
 	bArmorBrokenCore = false;
+	const APhysicGameState* InitGS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
+	const int32 InitWave = InitGS ? InitGS->GetStageWaveNumber() : 1;
+	BossArmorHitsRemaining = (WeaknessType == EObjectWeakness::BossArmored && InitWave >= 6) ? 2 : 1;
 	CurrentChainCount = 0;
 	CurrentPitchDeg = 0.0f;
 	AuraPulseTime = FMath::FRandRange(0.0f, 3.14f);
@@ -264,13 +267,12 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 		return true;
 	}
 
-	// 2. [보스 복합 장갑 코어 (BossArmored)] -> 1타 주먹(J)으로 장갑 파쇄 후 2타 발차기(K)로 반사 사출!
+	// 2. [보스 복합 장갑 코어 (BossArmored)] -> Wave 3: 주먹->발차기 2연타 / Wave 6+: 주먹->주먹->발차기 3연타 클라이맥스!
 	if (EffectiveWeakness == EObjectWeakness::BossArmored)
 	{
 		if (AttackType == EAttackType::Punch)
 		{
 			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::ArmorCrack);
-			// 외부 붉은 장갑 파편 사출!
 			if (UFragmentPoolSubsystem* FragPool = World ? World->GetSubsystem<UFragmentPoolSubsystem>() : nullptr)
 			{
 				FragPool->SpawnShatterFragments(
@@ -281,37 +283,43 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 					1.35f);
 			}
 
-			// 1단계 장갑 파괴 보너스 부여 및 내부 푸른 발차기 코어 노출!
+			--BossArmorHitsRemaining;
+			const bool bCoreExposedNow = (BossArmorHitsRemaining <= 0);
+
 			if (GS)
 			{
 				GS->RegisterSuccessfulHit(BaseScore + 150, Judgement, AttackType, false);
 				GS->ShowFeedbackBanner(
-					FText::FromString(TEXT("🥊 장갑 파쇄 성공!! 이제 노출된 푸른 코어를 발차기[K]로 날리세요!")),
-					FLinearColor(0.25f, 0.95f, 1.0f, 1.0f),
+					FText::FromString(bCoreExposedNow
+						? TEXT("🥊 장갑 완전 파쇄!! 이제 노출된 푸른 코어를 발차기[K]로 날리세요!")
+						: TEXT("🥊 중장갑 1차 균열!! 한 번 더 주먹[J]으로 파쇄하세요!")),
+					bCoreExposedNow ? FLinearColor(0.25f, 0.95f, 1.0f, 1.0f) : FLinearColor(1.0f, 0.72f, 0.18f, 1.0f),
 					1.4f);
 			}
 			if (PlayerChar)
 			{
-				PlayerChar->TriggerHitFeedback(0.055f, 1.15f);
+				PlayerChar->TriggerHitFeedback(0.052f, 1.05f);
 				if (UPhysicAbilitySystemComponent* ASC = PlayerChar->GetPhysicAbilitySystemComponent())
 				{
 					ASC->TriggerPhysicGameplayCue(
 						PhysicGameplayTags::TAG_GameplayCue_Physic_ArmorCrack,
 						GetActorLocation(),
 						FLinearColor(1.0f, 0.72f, 0.15f, 1.0f),
-						TEXT("ARMOR CRACK! -> KICK[K]!"),
+						bCoreExposedNow ? TEXT("ARMOR BREAK! -> KICK[K]!") : TEXT("ARMOR CRACK 1/2! -> PUNCH[J]!"),
 						2.8f);
 				}
 			}
 
-			// 우측으로 밀려나며 후속 발차기[K]를 자연스럽게 연계 입력하도록 전환
 			FVector KnockbackLoc = GetActorLocation();
-			KnockbackLoc.X += 260.0f;
+			KnockbackLoc.X += bCoreExposedNow ? 260.0f : 220.0f;
 			SetActorLocation(KnockbackLoc);
-			Velocity2D.X *= 0.84f;
-			WeaknessType = EObjectWeakness::KickOnly;
-			bArmorBrokenCore = true;
-			BaseScore += 250;
+			Velocity2D.X *= 0.86f;
+			if (bCoreExposedNow)
+			{
+				WeaknessType = EObjectWeakness::KickOnly;
+				bArmorBrokenCore = true;
+				BaseScore += 300;
+			}
 			RefreshVisualAppearance();
 			return true;
 		}

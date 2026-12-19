@@ -154,16 +154,26 @@ void AObjectWaveSpawner::SpawnFromNextWaveRow()
 		return;
 	}
 
+	const bool bChallenge = GS && GS->IsChallengeMode();
+	const bool bFever = GS && GS->IsFeverActive();
+	const float EffectiveMult = GlobalMultiplier * (bChallenge ? 1.18f : 1.0f);
+
 	AFlyingObjectBase* Obj = AcquirePooledObject();
 	if (Obj)
 	{
 		ActiveObjects.Add(Obj);
-		Obj->ActivateFlyingObject(RowToSpawn, GlobalMultiplier, this);
+		Obj->ActivateFlyingObject(RowToSpawn, EffectiveMult, this);
 	}
 
-	// 웨이브와 배속이 오를수록 스폰 템포도 점진적으로 빨라짐 (최소 0.24초 보장)
-	const float SpeedAdjustedInterval = RowToSpawn.SpawnDelay / FMath::Max(0.92f, FMath::Sqrt(GlobalMultiplier));
-	NextSpawnTimer = FMath::Max(0.24f, SpeedAdjustedInterval);
+	// BGM 132 BPM 반박(0.2273초)에 맞춘 리듬 싱크 스폰 + 피버 타임 황금 러시 가속
+	constexpr float HalfBeatSec = 60.0f / 132.0f / 2.0f; // 0.22727s
+	float RawInterval = RowToSpawn.SpawnDelay / FMath::Max(0.92f, FMath::Sqrt(EffectiveMult));
+	if (bFever)
+	{
+		RawInterval = FMath::Min(RawInterval, HalfBeatSec * 1.5f);
+	}
+	const int32 QuantizedHalfBeats = FMath::Max(1, FMath::RoundToInt(RawInterval / HalfBeatSec));
+	NextSpawnTimer = FMath::Max(HalfBeatSec, static_cast<float>(QuantizedHalfBeats) * HalfBeatSec);
 }
 
 void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
@@ -195,6 +205,31 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 	const float BaseSpeed = 600.0f + FMath::Min(400.0f, (CurrentWaveLevel - 1) * 45.0f);
 	// 복합 장갑 보스(BossArmored) 후속 간격: 초반(Wave 3) 1.35초로 넉넉히 보장 -> 후반(Wave 7+) 최소 0.65초까지 점진적 압박 강화
 	const float BossFollowupDelay = FMath::Clamp(1.35f - FMath::Max(0, CurrentWaveLevel - 3) * 0.16f, 0.65f, 1.35f);
+
+	const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
+	const bool bChallenge = GS && GS->IsChallengeMode();
+
+	// 챌린지 모드: 랜덤 변칙 고속 패턴 생성 (기본 모드는 100% 고정 시드 패턴 유지)
+	if (bChallenge)
+	{
+		const EFlightLane AllLanes[3] = { EFlightLane::Low, EFlightLane::Mid, EFlightLane::High };
+		for (int32 i = 0; i < 5; ++i)
+		{
+			const float R = FMath::FRand();
+			const EObjectWeakness W = (R < 0.30f) ? EObjectWeakness::PunchOnly
+				: (R < 0.58f) ? EObjectWeakness::KickOnly
+				: (R < 0.76f) ? EObjectWeakness::HazardUnbreakable
+				: (R < 0.88f) ? EObjectWeakness::FreeHit
+				: EObjectWeakness::BossArmored;
+			const EFlightLane L = (W == EObjectWeakness::BossArmored) ? EFlightLane::Mid : AllLanes[FMath::RandRange(0, 2)];
+			const EFlyingTrajectory T = (W != EObjectWeakness::BossArmored && FMath::FRand() < 0.28f)
+				? (FMath::RandBool() ? EFlyingTrajectory::Parabolic : EFlyingTrajectory::Bouncing)
+				: EFlyingTrajectory::Linear;
+			const float Delay = (W == EObjectWeakness::BossArmored) ? BossFollowupDelay : FMath::FRandRange(0.38f, 0.68f);
+			AddWaveItem(L, W, BaseSpeed * (W == EObjectWeakness::BossArmored ? 0.88f : 1.05f), Delay, T, W == EObjectWeakness::BossArmored ? 380 : 140, 12);
+		}
+		return;
+	}
 
 	// [Wave 1] 쾌적한 초반 워밍업: 가시 기뢰·복합 장갑 없이 여유 있는 간격으로 주먹[J]/발차기[K] 리듬과 볼링 연쇄 학습
 	if (CurrentWaveLevel <= 1)

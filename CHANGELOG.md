@@ -4,6 +4,20 @@
 
 ## [2026-12-19]
 
+### Added & Improved
+- **전투 손맛·리듬·보스·모드·비주얼 1~3단계 종합 업그레이드 (`PhysicPlayerCharacter.*`, `FlyingObjectBase.*`, `ObjectWaveSpawner.cpp`, `PhysicGameState.*`, `PhysicHUDWidget.*`, `PhysicSpriteFactory.*`, `PhysicStageScenery.*`)**:
+  - **[1단계 손맛 혁신]**:
+    - `0.085~0.095초` **타격 유지 프레임(Active Hit Window)** + `0.12초` **선입력 버퍼(Input Buffer)** 도입으로 타이밍 판정의 정직함과 연속 입력 반응성 대폭 개선
+    - **헛스윙 리커버리(`0.13초`) + 적중 즉시 캔슬(Hit Cancel)** 구조로 단순 연타를 방지하고 정타 콤보 쾌감 극대화
+    - **글로벌 월드 히트스톱(`SetGlobalTimeDilation`)** 적용으로 타격 순간 물체·파편 전체가 찰나 정지하는 묵직한 타격감 구현
+    - 필살기(`[Q/L]`)를 류 콘셉트에 맞춘 **거대 푸른 파동권(Hadouken) 에너지탄 투사체**(`GetHadoukenSprite`)로 개편해 전 레인 물체를 가로지르며 연쇄 폭파
+  - **[2단계 리듬·보스·모드]**:
+    - BGM(`132 BPM`) 반박(`0.2273초`) 단위의 **리듬 싱크 스폰** 및 피버 타임 전용 **황금 러시** 고속 템포 적용
+    - Wave 6+ 중장갑 보스에 **주먹 → 주먹 → 발차기 3연타 클라이맥스** 기믹(`BossArmorHitsRemaining`) 도입
+    - **랭크 평가(`S+ / S / A / B / C`)** 및 ESC 메뉴 **챌린지 모드(랜덤 고속 변칙 패턴 + 1.5배 점수 보너스)** 토글 추가
+  - **[3단계 비주얼 완성]**:
+    - 스트리트 파이터 석양 도장 감성의 **스카이 그라데이션 백드롭** 및 고속 질주·피버 타임 **애니메 스타일 스피드 라인** 패럴랙스 레이어 추가
+
 ### Fixed
 - **타격·연쇄 시 과도한 카메라 흔들림 및 줌 펀치 완화 (`Source/Physic/Private/PhysicPlayerController.cpp`)**:
   - `TriggerCameraImpact`의 가산 누적 방식을 비누적 `FMath::Max`로 변경해 연속 타격·볼링 연쇄 중 화면이 폭주 흔들리던 현상 제거

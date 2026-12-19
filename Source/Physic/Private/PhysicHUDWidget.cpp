@@ -513,7 +513,7 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	}
 
 	UTextBlock* BGMOptionLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("BGMOptionLabel"));
-	BGMOptionLabel->SetText(FText::FromString(TEXT("[옵션] 레트로 8-bit 아케이드 BGM 재생")));
+	BGMOptionLabel->SetText(FText::FromString(TEXT("[옵션] 아케이드 격투 BGM 재생 (Warrior's Stride)")));
 	FSlateFontInfo BGMOptFont = BGMOptionLabel->GetFont();
 	BGMOptFont.Size = 14;
 	BGMOptionLabel->SetFont(BGMOptFont);
@@ -521,6 +521,38 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	if (UHorizontalBoxSlot* BGMLabelSlot = BGMOptionRow->AddChildToHorizontalBox(BGMOptionLabel))
 	{
 		BGMLabelSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	// [모드] 챌린지 모드 (랜덤 고속 변칙 패턴 + 점수 1.5x 보너스) 체크박스
+	UBorder* ChallengeOptionBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ChallengeOptionBorder"));
+	ChallengeOptionBorder->SetBrushColor(FLinearColor(0.14f, 0.08f, 0.18f, 0.92f));
+	ChallengeOptionBorder->SetPadding(FMargin(14.0f, 9.0f));
+	if (UVerticalBoxSlot* ChOptSlot = PauseVBox->AddChildToVerticalBox(ChallengeOptionBorder))
+	{
+		ChOptSlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
+	}
+
+	UHorizontalBox* ChallengeOptionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("ChallengeOptionRow"));
+	ChallengeOptionBorder->SetContent(ChallengeOptionRow);
+
+	ChallengeOptionCheckBox = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(), TEXT("ChallengeOptionCheckBox"));
+	ChallengeOptionCheckBox->SetIsChecked(false);
+	ChallengeOptionCheckBox->OnCheckStateChanged.AddDynamic(this, &UPhysicHUDWidget::HandleChallengeCheckBoxChanged);
+	if (UHorizontalBoxSlot* ChCbSlot = ChallengeOptionRow->AddChildToHorizontalBox(ChallengeOptionCheckBox))
+	{
+		ChCbSlot->SetPadding(FMargin(0.0f, 0.0f, 12.0f, 0.0f));
+		ChCbSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	UTextBlock* ChallengeOptionLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("ChallengeOptionLabel"));
+	ChallengeOptionLabel->SetText(FText::FromString(TEXT("[모드] 챌린지 모드 (랜덤 고속 변칙 패턴 + 점수 1.5배)")));
+	FSlateFontInfo ChOptFont = ChallengeOptionLabel->GetFont();
+	ChOptFont.Size = 14;
+	ChallengeOptionLabel->SetFont(ChOptFont);
+	ChallengeOptionLabel->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.84f, 0.45f, 1.0f)));
+	if (UHorizontalBoxSlot* ChLabelSlot = ChallengeOptionRow->AddChildToHorizontalBox(ChallengeOptionLabel))
+	{
+		ChLabelSlot->SetVerticalAlignment(VAlign_Center);
 	}
 
 	QuitButton = CreateMenuButton(
@@ -835,10 +867,12 @@ void UPhysicHUDWidget::RefreshHUD()
 
 	if (WaveAndSpeedText)
 	{
+		const FString ModeBadge = GS->IsChallengeMode() ? TEXT(" [🔥 CHALLENGE 1.5x]") : TEXT("");
 		const FString BossBadge = GS->IsBossWave() ? TEXT(" [🚨 BOSS WAVE]") : TEXT("");
 		WaveAndSpeedText->SetText(FText::FromString(FString::Printf(
-			TEXT("WAVE %d%s | x%.2f | %s"),
+			TEXT("WAVE %d%s%s | x%.2f | %s"),
 			GS->GetStageWaveNumber(),
+			*ModeBadge,
 			*BossBadge,
 			GS->GetScrollSpeedMultiplier(),
 			*GS->GetActivePerkSummary()
@@ -967,9 +1001,11 @@ void UPhysicHUDWidget::RefreshHUD()
 			if (GameOverSummaryText)
 			{
 				GameOverSummaryText->SetText(FText::FromString(FString::Printf(
-					TEXT("Final Score: %s  (Saved Best: %s)\nPlay Time: %s  |  Reached Wave: %d\nMax Combo: %d HIT  |  Max Bowling Chain: %d\nCareer Smashed: %d"),
+					TEXT("RANK [ %s ]  |  Final Score: %s  (Saved Best: %s)\nMode: %s  |  Play Time: %s  |  Reached Wave: %d\nMax Combo: %d HIT  |  Max Bowling Chain: %d\nCareer Smashed: %d"),
+					*GS->GetRankGrade(),
 					*APhysicGameState::FormatCompactScore(GS->GetCurrentScore()),
 					*APhysicGameState::FormatCompactScore(GS->GetHighScore()),
+					GS->IsChallengeMode() ? TEXT("CHALLENGE (1.5x)") : TEXT("STANDARD"),
 					*APhysicGameState::FormatPlayTime(GS->GetElapsedSurvivalTime()),
 					GS->GetStageWaveNumber(),
 					GS->GetMaxCombo(),
@@ -1032,6 +1068,14 @@ void UPhysicHUDWidget::RefreshHUD()
 					BGMOptionCheckBox->SetIsChecked(bWantBGM);
 				}
 			}
+			if (ChallengeOptionCheckBox)
+			{
+				const bool bWantChallenge = GS->IsChallengeMode();
+				if (ChallengeOptionCheckBox->IsChecked() != bWantChallenge)
+				{
+					ChallengeOptionCheckBox->SetIsChecked(bWantChallenge);
+				}
+			}
 		}
 	}
 }
@@ -1073,6 +1117,18 @@ void UPhysicHUDWidget::HandleBGMCheckBoxChanged(bool bIsChecked)
 	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
 	{
 		PC->SetBGMEnabledFromMenu(bIsChecked);
+	}
+}
+
+void UPhysicHUDWidget::HandleChallengeCheckBoxChanged(bool bIsChecked)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (APhysicGameState* GS = World->GetGameState<APhysicGameState>())
+		{
+			GS->SetChallengeMode(bIsChecked);
+			RefreshHUD();
+		}
 	}
 }
 

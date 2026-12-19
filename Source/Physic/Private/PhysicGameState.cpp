@@ -75,6 +75,30 @@ void APhysicGameState::SetBGMEnabled(bool bEnabled)
 	}
 }
 
+void APhysicGameState::SetChallengeMode(bool bEnabled)
+{
+	if (bChallengeMode != bEnabled)
+	{
+		bChallengeMode = bEnabled;
+		ShowFeedbackBanner(
+			FText::FromString(bEnabled
+				? TEXT("🔥 챌린지 모드 ON! (랜덤 고속 변칙 패턴 + 점수 1.5배)")
+				: TEXT("🥋 기본 모드 ON! (고정 패턴 숙달 & 기록 경신)")),
+			bEnabled ? FLinearColor(1.0f, 0.48f, 0.18f, 1.0f) : FLinearColor(0.35f, 0.90f, 1.0f, 1.0f),
+			2.0f);
+		OnStateChanged.Broadcast();
+	}
+}
+
+FString APhysicGameState::GetRankGrade() const
+{
+	if (CurrentScore >= 40000) return TEXT("S+");
+	if (CurrentScore >= 20000) return TEXT("S");
+	if (CurrentScore >= 10000) return TEXT("A");
+	if (CurrentScore >= 4500)  return TEXT("B");
+	return TEXT("C");
+}
+
 void APhysicGameState::ResetStateForNewGame()
 {
 	LoadCareerSaveData();
@@ -190,7 +214,8 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 
 	const float ComboMult = 1.0f + FMath::Min(CurrentCombo * 0.05f, 2.0f);
 	const float FeverMult = bIsFeverActive ? 2.0f : 1.0f;
-	const int32 FinalPoints = FMath::RoundToInt(BasePoints * JudgementMult * ComboMult * FeverMult);
+	const float ModeMult = bChallengeMode ? 1.5f : 1.0f;
+	const int32 FinalPoints = FMath::RoundToInt(BasePoints * JudgementMult * ComboMult * FeverMult * ModeMult);
 
 	CurrentScore += FinalPoints;
 	const bool bNewHighScore = (CurrentScore > HighScore);
@@ -232,7 +257,8 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 	CurrentCombo++;
 	MaxCombo = FMath::Max(MaxCombo, CurrentCombo);
 
-	const int32 ChainBonus = FMath::RoundToInt(BasePoints * FMath::Clamp(ChainIndex, 1, 10) * (bIsFeverActive ? 3.0f : 2.0f) * ChainScoreBonusMultiplier);
+	const float ModeMult = bChallengeMode ? 1.5f : 1.0f;
+	const int32 ChainBonus = FMath::RoundToInt(BasePoints * FMath::Clamp(ChainIndex, 1, 10) * (bIsFeverActive ? 3.0f : 2.0f) * ChainScoreBonusMultiplier * ModeMult);
 	CurrentScore += ChainBonus;
 	HighScore = FMath::Max(HighScore, CurrentScore);
 

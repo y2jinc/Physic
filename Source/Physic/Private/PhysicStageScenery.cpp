@@ -25,6 +25,14 @@ void APhysicStageScenery::BeginPlay()
 {
 	Super::BeginPlay();
 
+	UPaperSprite* SkyGradientSprite = UPhysicSpriteFactory::GetQuadSprite(
+		TEXT("Stage_SunsetSkyQuad"),
+		128.0f,
+		128.0f,
+		FColor(22, 32, 68, 255),
+		FColor(120, 56, 42, 255),
+		false
+	);
 	UPaperSprite* BgPanelSprite = UPhysicSpriteFactory::GetQuadSprite(
 		TEXT("Stage_BuildingQuad"),
 		84.0f,
@@ -43,6 +51,17 @@ void APhysicStageScenery::BeginPlay()
 	);
 	UPaperSprite* FloorTileSprite = UPhysicSpriteFactory::GetFloorTileSprite(256.0f, 96.0f);
 	UPaperSprite* ReticleSprite = UPhysicSpriteFactory::GetAuraRingSprite(44.0f);
+
+	// 0. 스트리트 파이터 석양 도장 스카이 백드롭 (SortPriority = -130)
+	SkyBackdropComp = NewObject<UPaperSpriteComponent>(this);
+	SkyBackdropComp->SetupAttachment(SolidGroundCollision);
+	SkyBackdropComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SkyBackdropComp->SetCastShadow(false);
+	SkyBackdropComp->SetSprite(SkyGradientSprite);
+	SkyBackdropComp->SetTranslucentSortPriority(-130);
+	SkyBackdropComp->SetRelativeLocation(FVector(250.0f, -75.0f, 360.0f));
+	SkyBackdropComp->SetRelativeScale3D(FVector(36.0f, 1.0f, 6.2f));
+	SkyBackdropComp->RegisterComponent();
 
 	// 1. 원경 네온 스카이라인 빌딩 패럴랙스 레이어 (Y = -45, SortPriority = -100, 하단이 바닥(World Z=0) 위에 정확히 놓이도록 배치)
 	const int32 NumBuildings = 12;
@@ -145,6 +164,22 @@ void APhysicStageScenery::BeginPlay()
 	FloorTopEdgeComp->SetRelativeScale3D(FVector(64.0f, 1.0f, 0.045f));
 	FloorTopEdgeComp->SetSpriteColor(FLinearColor(0.42f, 0.62f, 0.92f, 0.95f));
 	FloorTopEdgeComp->RegisterComponent();
+
+	// 4. 고속 질주 & 피버 타임 애니메 스타일 스피드 라인 (SortPriority = -30)
+	for (int32 i = 0; i < 8; ++i)
+	{
+		UPaperSpriteComponent* LineComp = NewObject<UPaperSpriteComponent>(this);
+		LineComp->SetupAttachment(SolidGroundCollision);
+		LineComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		LineComp->SetCastShadow(false);
+		LineComp->SetSprite(BgPanelSprite);
+		LineComp->SetTranslucentSortPriority(-30);
+		LineComp->SetRelativeLocation(FVector(-900.0f + i * 380.0f, -18.0f, 110.0f + (i % 4) * 95.0f));
+		LineComp->SetRelativeScale3D(FVector(2.8f + (i % 3) * 1.1f, 1.0f, 0.032f));
+		LineComp->SetSpriteColor(FLinearColor(1.0f, 0.95f, 0.78f, 0.14f));
+		LineComp->RegisterComponent();
+		SpeedLines.Add(LineComp);
+	}
 }
 
 void APhysicStageScenery::Tick(float DeltaTime)
@@ -177,6 +212,13 @@ void APhysicStageScenery::Tick(float DeltaTime)
 	else if (WaveNum >= 4)
 	{
 		BuildingThemeColor = FLinearColor(0.10f, 0.30f, 0.24f, 0.86f);
+	}
+
+	if (SkyBackdropComp)
+	{
+		SkyBackdropComp->SetSpriteColor(bFever
+			? FLinearColor(1.0f, 0.85f, 0.35f, 1.0f)
+			: (WaveNum % 3 == 0 ? FLinearColor(0.95f, 0.55f, 0.45f, 1.0f) : FLinearColor(0.72f, 0.66f, 0.82f, 1.0f)));
 	}
 
 	if (FloorTopEdgeComp)
@@ -221,6 +263,24 @@ void APhysicStageScenery::Tick(float DeltaTime)
 			}
 			Building->SetRelativeLocation(Loc);
 			Building->SetSpriteColor(BuildingThemeColor);
+		}
+
+		// 고속 질주 & 피버 타임 스피드 라인 스크롤
+		const float LineSpeed = (bFever ? 2200.0f : 1250.0f) * SpeedMult;
+		const FLinearColor LineColor = bFever
+			? FLinearColor(1.0f, 0.90f, 0.25f, 0.42f)
+			: FLinearColor(0.85f, 0.95f, 1.0f, FMath::Clamp((SpeedMult - 1.0f) * 0.28f + 0.08f, 0.08f, 0.32f));
+		for (UPaperSpriteComponent* Line : SpeedLines)
+		{
+			if (!Line) continue;
+			FVector L = Line->GetRelativeLocation();
+			L.X -= LineSpeed * DeltaTime;
+			if (L.X < -1600.0f)
+			{
+				L.X += 3100.0f;
+			}
+			Line->SetRelativeLocation(L);
+			Line->SetSpriteColor(LineColor);
 		}
 	}
 

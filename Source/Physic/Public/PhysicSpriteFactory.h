@@ -27,6 +27,9 @@ public:
 	/** 공격 이펙트(주먹 임팩트 / 발차기 슬래시) 스프라이트 반환 */
 	static UPaperSprite* GetAttackSlashSprite(EAttackType AttackType);
 
+	/** 파동권(Hadouken) 필살기 기공파 에너지탄 스프라이트 반환 */
+	static UPaperSprite* GetHadoukenSprite();
+
 	/** 날아오는 물체의 약점 속성별 메인 스프라이트 반환 */
 	static UPaperSprite* GetFlyingObjectSprite(EObjectWeakness Weakness);
 
