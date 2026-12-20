@@ -2,6 +2,13 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-12-20]
+
+### Changed
+- **메인 캐릭터 이동 풋워크를 스트리트 파이터 류 레퍼런스 기반 4프레임 전진 워킹 모션으로 교체 (`Content/Sprites/Character/Ryu_Walk1~4.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`)**:
+  - 기존 과도하게 앞으로 기울어지던 러닝 포즈(`Ryu_RunA/B/Pass.png`)를 제거하고, 상체를 곧게 세운 콤팩트 가드 + 발만 절도 있게 교차하며 전진하는 4프레임 워킹 일러스트(`Ryu_Walk1.png` → `Ryu_Walk2.png` → `Ryu_Walk3.png` → `Ryu_Walk4.png`)로 교체
+  - 상체 흔들림을 최소화(`StepY = {0, -1, 0, -1}`)해 정통 격투 게임 특유의 안정적인 풋워크 리듬 구현
+
 ## [2026-12-19]
 
 ### Changed

@@ -526,12 +526,12 @@ namespace
 		}
 		else
 		{
-			// 이동/기본 자세 4프레임 가라테 풋워크 사이클 (착지 -> 리프트 -> 전진 드라이브 -> 스트라이드 푸시오프)
+			// 스트리트 파이터 류 레퍼런스 기반 4프레임 절도 있는 전진 워킹 풋워크 사이클
 			static constexpr const TCHAR* FootworkFrames[4] = {
-				TEXT("Ryu_Stand.png"),
-				TEXT("Ryu_RunPass.png"),
-				TEXT("Ryu_RunB.png"),
-				TEXT("Ryu_RunA.png")
+				TEXT("Ryu_Walk1.png"),
+				TEXT("Ryu_Walk2.png"),
+				TEXT("Ryu_Walk3.png"),
+				TEXT("Ryu_Walk4.png")
 			};
 			FileName = FootworkFrames[Frame];
 		}
@@ -556,9 +556,8 @@ namespace
 		}
 		else if (Stance == ECharacterStance::Standing)
 		{
-			static constexpr int32 StepX[4] = { -1, 1, 3, 1 };
-			static constexpr int32 StepY[4] = { 1, -2, -4, 0 };
-			ShiftX = StepX[Frame];
+			// 상체가 흔들리지 않고 발만 경쾌하게 교차하는 정통 격투 게임 워킹 리듬
+			static constexpr int32 StepY[4] = { 0, -1, 0, -1 };
 			ShiftY = StepY[Frame];
 		}
 		else if (Stance == ECharacterStance::Crouching)
