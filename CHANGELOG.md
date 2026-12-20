@@ -5,6 +5,10 @@
 ## [2026-12-20]
 
 ### Changed
+- **오리지널 길거리 싸움꾼 보조 포즈 6종(`Crouch`, `KickLow`, `Jump`, `Dodge`, `Stun`, `Walk3`)을 전용 신규 원화로 전면 교체 (`Content/Sprites/Character/Fighter_*.png`)**:
+  - 세로 스케일만 축소되어 어색해 보이던 기존 `Fighter_Crouch.png` 및 보조 포즈들을 무릎을 깊게 굽힌 자연스러운 전용 스쿼트 앉기 가드(`Fighter_Crouch.png`), 하단 스윕 킥(`Fighter_KickLow.png`), 공중 점프(`Fighter_Jump.png`), 백스텝 회피(`Fighter_Dodge.png`), 가드 브레이크 경직(`Fighter_Stun.png`), 워킹 교차 스텝(`Fighter_Walk3.png`) 원화로 교체
+  - `Win64 Shipping` 재패키징 완료
+
 - **저작권 분리를 위한 100% 오리지널 '길거리 싸움꾼(Street Brawler)' 캐릭터 전면 리디자인 (`Content/Sprites/Character/Fighter_*.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`)**:
   - 기존 류 스타일 스프라이트(`Ryu_*.png`)를 전량 제거하고, 민소매 데님 베스트·차콜 탱크톱·복싱 핸드랩/가죽 너클 글러브·올리브 카고 팬츠·레드&화이트 하이탑 스니커즈 콘셉트의 **100% 오리지널 길거리 파이터**(`Fighter_Walk1~4.png`, `Fighter_PunchMid/Low.png`, `Fighter_KickMid/Low.png`, `Fighter_Crouch/Jump/Dodge/Stun.png` 총 12종)로 전면 교체
   - `PhysicEditor` 빌드, 자동화 테스트 4종 전원 통과 및 `Win64 Shipping` 재패키징 완료
