@@ -499,39 +499,39 @@ namespace
 	UPaperSprite* TryBuildIllustratedCharacterFrameSprite(FName FrameKey, ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType, int32 FrameIdx)
 	{
 		const int32 Frame = ((FrameIdx % 4) + 4) % 4;
-		const TCHAR* FileName = TEXT("Ryu_Stand.png");
+		const TCHAR* FileName = TEXT("Fighter_Walk1.png");
 		if (bIsAttacking && AttackType == EAttackType::Punch)
 		{
-			FileName = (Stance == ECharacterStance::Crouching) ? TEXT("Ryu_PunchLow.png") : TEXT("Ryu_PunchMid.png");
+			FileName = (Stance == ECharacterStance::Crouching) ? TEXT("Fighter_PunchLow.png") : TEXT("Fighter_PunchMid.png");
 		}
 		else if (bIsAttacking && AttackType == EAttackType::Kick)
 		{
-			FileName = (Stance == ECharacterStance::Crouching) ? TEXT("Ryu_KickLow.png") : TEXT("Ryu_KickMid.png");
+			FileName = (Stance == ECharacterStance::Crouching) ? TEXT("Fighter_KickLow.png") : TEXT("Fighter_KickMid.png");
 		}
 		else if (Stance == ECharacterStance::Crouching)
 		{
-			FileName = TEXT("Ryu_Crouch.png");
+			FileName = TEXT("Fighter_Crouch.png");
 		}
 		else if (Stance == ECharacterStance::Jumping)
 		{
-			FileName = TEXT("Ryu_Jump.png");
+			FileName = TEXT("Fighter_Jump.png");
 		}
 		else if (Stance == ECharacterStance::Dodging)
 		{
-			FileName = TEXT("Ryu_Dodge.png");
+			FileName = TEXT("Fighter_Dodge.png");
 		}
 		else if (Stance == ECharacterStance::Stunned)
 		{
-			FileName = TEXT("Ryu_Stun.png");
+			FileName = TEXT("Fighter_Stun.png");
 		}
 		else
 		{
-			// 스트리트 파이터 류 레퍼런스 기반 4프레임 절도 있는 전진 워킹 풋워크 사이클
+			// 오리지널 길거리 파이터 4프레임 전진 워킹 풋워크 사이클
 			static constexpr const TCHAR* FootworkFrames[4] = {
-				TEXT("Ryu_Walk1.png"),
-				TEXT("Ryu_Walk2.png"),
-				TEXT("Ryu_Walk3.png"),
-				TEXT("Ryu_Walk4.png")
+				TEXT("Fighter_Walk1.png"),
+				TEXT("Fighter_Walk2.png"),
+				TEXT("Fighter_Walk3.png"),
+				TEXT("Fighter_Walk4.png")
 			};
 			FileName = FootworkFrames[Frame];
 		}

@@ -5,6 +5,10 @@
 ## [2026-12-20]
 
 ### Changed
+- **저작권 분리를 위한 100% 오리지널 '길거리 싸움꾼(Street Brawler)' 캐릭터 전면 리디자인 (`Content/Sprites/Character/Fighter_*.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`)**:
+  - 기존 류 스타일 스프라이트(`Ryu_*.png`)를 전량 제거하고, 민소매 데님 베스트·차콜 탱크톱·복싱 핸드랩/가죽 너클 글러브·올리브 카고 팬츠·레드&화이트 하이탑 스니커즈 콘셉트의 **100% 오리지널 길거리 파이터**(`Fighter_Walk1~4.png`, `Fighter_PunchMid/Low.png`, `Fighter_KickMid/Low.png`, `Fighter_Crouch/Jump/Dodge/Stun.png` 총 12종)로 전면 교체
+  - `PhysicEditor` 빌드, 자동화 테스트 4종 전원 통과 및 `Win64 Shipping` 재패키징 완료
+
 - **메인 캐릭터 이동 풋워크를 스트리트 파이터 류 레퍼런스 기반 4프레임 전진 워킹 모션으로 교체 (`Content/Sprites/Character/Ryu_Walk1~4.png`, `Source/Physic/Private/PhysicSpriteFactory.cpp`)**:
   - 기존 과도하게 앞으로 기울어지던 러닝 포즈(`Ryu_RunA/B/Pass.png`)를 제거하고, 상체를 곧게 세운 콤팩트 가드 + 발만 절도 있게 교차하며 전진하는 4프레임 워킹 일러스트(`Ryu_Walk1.png` → `Ryu_Walk2.png` → `Ryu_Walk3.png` → `Ryu_Walk4.png`)로 교체
   - 상체 흔들림을 최소화(`StepY = {0, -1, 0, -1}`)해 정통 격투 게임 특유의 안정적인 풋워크 리듬 구현
