@@ -1880,6 +1880,89 @@ UPaperSprite* UPhysicSpriteFactory::GetAuraRingSprite(float RadiusUU)
 	return CreateSpriteFromPixels(Key, W, H, RadiusUU * 2.0f, RadiusUU * 2.0f, Pixels);
 }
 
+UPaperSprite* UPhysicSpriteFactory::GetBossArmorBadgeSprite(int32 RemainingPunchHits)
+{
+	const int32 Mode = FMath::Clamp(RemainingPunchHits, 0, 2);
+	const FName Key(*FString::Printf(TEXT("Spr_BossArmorBadge_V1_%d"), Mode));
+	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
+	{
+		return Existing->Get();
+	}
+
+	constexpr int32 W = 96;
+	constexpr int32 H = 32;
+	TArray<FColor> Pixels;
+	Pixels.Init(FColor(0, 0, 0, 0), W * H);
+
+	const FColor BgColor = (Mode == 2)
+		? FColor(36, 10, 14, 235)
+		: ((Mode == 1) ? FColor(34, 18, 8, 230) : FColor(8, 28, 44, 235));
+	const FColor BorderColor = (Mode == 2)
+		? FColor(255, 200, 55, 255)
+		: ((Mode == 1) ? FColor(255, 145, 45, 255) : FColor(65, 235, 255, 255));
+	const FColor InnerDark(16, 18, 26, 255);
+	const FColor RedPipFill(255, 62, 42, 255);
+	const FColor RedPipHi(255, 180, 120, 255);
+	const FColor CyanPipFill(45, 215, 255, 255);
+	const FColor CyanPipHi(210, 252, 255, 255);
+	const FColor ArrowColor(255, 238, 120, 255);
+
+	// 둥근 모서리 배지 본체 + 테두리
+	const int32 PadX = (Mode == 2) ? 4 : ((Mode == 1) ? 14 : 22);
+	for (int32 Y = 3; Y <= H - 4; ++Y)
+	{
+		for (int32 X = PadX; X <= W - 1 - PadX; ++X)
+		{
+			const bool bCorner = ((X == PadX || X == W - 1 - PadX) && (Y == 3 || Y == H - 4));
+			if (bCorner)
+			{
+				continue;
+			}
+			const bool bBorder = (X <= PadX + 1 || X >= W - 2 - PadX || Y <= 4 || Y >= H - 5);
+			SetPixelSafe(Pixels, W, H, X, Y, bBorder ? BorderColor : BgColor);
+		}
+	}
+
+	auto DrawPip = [&](int32 CX, int32 CY, int32 HalfW, int32 HalfH, const FColor& FillC, const FColor& HiC)
+	{
+		FillRect(Pixels, W, H, CX - HalfW - 1, CY - HalfH - 1, CX + HalfW + 1, CY + HalfH + 1, InnerDark);
+		FillRect(Pixels, W, H, CX - HalfW, CY - HalfH, CX + HalfW, CY + HalfH, FillC);
+		FillRect(Pixels, W, H, CX - HalfW + 1, CY - HalfH + 1, CX + HalfW - 1, CY - HalfH + 3, HiC);
+	};
+
+	auto DrawArrowRight = [&](int32 X0, int32 CY)
+	{
+		FillRect(Pixels, W, H, X0, CY - 1, X0 + 5, CY + 1, ArrowColor);
+		FillRect(Pixels, W, H, X0 + 4, CY - 3, X0 + 5, CY + 3, ArrowColor);
+		FillRect(Pixels, W, H, X0 + 6, CY - 2, X0 + 6, CY + 2, ArrowColor);
+		SetPixelSafe(Pixels, W, H, X0 + 7, CY, ArrowColor);
+	};
+
+	if (Mode == 2)
+	{
+		// [주먹 2회] + 화살표 + [발차기 1회] : [■][■] -> [■]
+		DrawPip(20, 16, 7, 7, RedPipFill, RedPipHi);
+		DrawPip(40, 16, 7, 7, RedPipFill, RedPipHi);
+		DrawArrowRight(53, 16);
+		DrawPip(74, 16, 7, 7, CyanPipFill, CyanPipHi);
+	}
+	else if (Mode == 1)
+	{
+		// [주먹 1회] + 화살표 + [발차기 1회] : [■] -> [■]
+		DrawPip(30, 16, 7, 7, RedPipFill, RedPipHi);
+		DrawArrowRight(44, 16);
+		DrawPip(65, 16, 7, 7, CyanPipFill, CyanPipHi);
+	}
+	else
+	{
+		// 코어 노출 완료: [발차기!] 강조 대형 푸른 다이아몬드/화살표
+		DrawPip(40, 16, 8, 8, CyanPipFill, CyanPipHi);
+		DrawArrowRight(54, 16);
+	}
+
+	return CreateSpriteFromPixels(Key, W, H, 78.0f, 26.0f, Pixels, false);
+}
+
 UPaperSprite* UPhysicSpriteFactory::GetFragmentSprite(int32 VariantIndex)
 {
 	const int32 ClampedIdx = FMath::Abs(VariantIndex) % 4;

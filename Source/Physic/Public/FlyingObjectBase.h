@@ -65,6 +65,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|Components")
 	TObjectPtr<UPaperSpriteComponent> ObjectSprite;
 
+	/** 복합 장갑 보스 상단에 남은 주먹 횟수(2회 vs 1회)와 발차기 단계를 직관적으로 표시하는 비회전 배지 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Physic|Components")
+	TObjectPtr<UPaperSpriteComponent> BossBadgeSprite;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Physic|Config")
 	EFlightLane FlightLane = EFlightLane::Mid;
 

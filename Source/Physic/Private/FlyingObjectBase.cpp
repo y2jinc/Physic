@@ -40,6 +40,14 @@ AFlyingObjectBase::AFlyingObjectBase()
 	ObjectSprite->SetCastShadow(false);
 	ObjectSprite->SetTranslucentSortPriority(20);
 
+	BossBadgeSprite = CreateDefaultSubobject<UPaperSpriteComponent>(TEXT("BossBadgeSprite"));
+	BossBadgeSprite->SetupAttachment(CollisionSphere);
+	BossBadgeSprite->SetUsingAbsoluteRotation(true);
+	BossBadgeSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BossBadgeSprite->SetCastShadow(false);
+	BossBadgeSprite->SetTranslucentSortPriority(35);
+	BossBadgeSprite->SetVisibility(false);
+
 	SetActorHiddenInGame(true);
 }
 
@@ -65,6 +73,11 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	const APhysicGameState* InitGS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
 	const int32 InitWave = InitGS ? InitGS->GetStageWaveNumber() : 1;
 	BossArmorHitsRemaining = (WeaknessType == EObjectWeakness::BossArmored && InitWave >= 6) ? 2 : 1;
+	if (WeaknessType == EObjectWeakness::BossArmored)
+	{
+		// 2회 주먹이 필요한 중장갑 보스는 1회 보스보다 크기와 위압감에서도 확실히 구분
+		VisualScale = (BossArmorHitsRemaining >= 2) ? 1.36f : 1.22f;
+	}
 	CurrentChainCount = 0;
 	CurrentPitchDeg = 0.0f;
 	AuraPulseTime = FMath::FRandRange(0.0f, 3.14f);
@@ -120,6 +133,10 @@ void AFlyingObjectBase::DeactivateFlyingObject()
 	bIsActive = false;
 	bIsReflected = false;
 	Velocity2D = FVector::ZeroVector;
+	if (BossBadgeSprite)
+	{
+		BossBadgeSprite->SetVisibility(false);
+	}
 	SetActorHiddenInGame(true);
 	SetActorTickEnabled(false);
 }
@@ -157,17 +174,51 @@ EObjectWeakness AFlyingObjectBase::GetEffectiveWeakness() const
 void AFlyingObjectBase::RefreshVisualAppearance()
 {
 	const EObjectWeakness EffectiveWeakness = GetEffectiveWeakness();
+	const bool bHeavyTwoPunchBoss = (EffectiveWeakness == EObjectWeakness::BossArmored && BossArmorHitsRemaining >= 2);
+	const bool bSinglePunchBoss = (EffectiveWeakness == EObjectWeakness::BossArmored && BossArmorHitsRemaining == 1);
+	const bool bExposedBossCore = (bArmorBrokenCore && EffectiveWeakness == EObjectWeakness::KickOnly && !bIsReflected);
+
 	if (ObjectSprite)
 	{
 		ObjectSprite->SetSprite(UPhysicSpriteFactory::GetFlyingObjectSprite(EffectiveWeakness));
-		ObjectSprite->SetSpriteColor(FLinearColor::White);
+		// 2회 펀치 중장갑 보스는 짙은 크림슨-골드 틴트로 1회 보스와 본체 색감부터 차별화
+		ObjectSprite->SetSpriteColor(bHeavyTwoPunchBoss ? FLinearColor(1.0f, 0.72f, 0.62f, 1.0f) : FLinearColor::White);
 	}
 	if (AuraSprite)
 	{
-		AuraSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(38.0f));
+		AuraSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(bHeavyTwoPunchBoss ? 44.0f : 38.0f));
 		FLinearColor AuraColor = PhysicConstants::GetWeaknessColor(EffectiveWeakness);
-		AuraColor.A = 0.54f;
+		if (bHeavyTwoPunchBoss)
+		{
+			AuraColor = FLinearColor(1.0f, 0.16f, 0.08f, 0.78f);
+		}
+		else if (bSinglePunchBoss)
+		{
+			AuraColor = FLinearColor(1.0f, 0.58f, 0.12f, 0.60f);
+		}
+		else if (bExposedBossCore)
+		{
+			AuraColor = FLinearColor(0.18f, 0.94f, 1.0f, 0.76f);
+		}
+		else
+		{
+			AuraColor.A = 0.54f;
+		}
 		AuraSprite->SetSpriteColor(AuraColor);
+	}
+
+	if (BossBadgeSprite)
+	{
+		if (bHeavyTwoPunchBoss || bSinglePunchBoss || bExposedBossCore)
+		{
+			const int32 BadgeMode = bHeavyTwoPunchBoss ? 2 : (bSinglePunchBoss ? 1 : 0);
+			BossBadgeSprite->SetSprite(UPhysicSpriteFactory::GetBossArmorBadgeSprite(BadgeMode));
+			BossBadgeSprite->SetVisibility(true);
+		}
+		else
+		{
+			BossBadgeSprite->SetVisibility(false);
+		}
 	}
 }
 
@@ -214,6 +265,16 @@ void AFlyingObjectBase::Tick(float DeltaTime)
 
 	CurrentPitchDeg += AngularSpeedDeg * DeltaTime;
 	SetActorLocationAndRotation(NewLoc, FRotator(CurrentPitchDeg, 0.0f, 0.0f));
+
+	if (BossBadgeSprite && BossBadgeSprite->IsVisible())
+	{
+		// 보스가 회전해도 상단 펀치/발차기 단계 배지는 항상 수평으로 똑바로 떠 있도록 고정
+		BossBadgeSprite->SetWorldLocationAndRotation(
+			NewLoc + FVector(0.0f, 8.0f, 52.0f * VisualScale),
+			FRotator::ZeroRotator);
+		const float InvScale = 1.0f / FMath::Max(0.5f, VisualScale);
+		BossBadgeSprite->SetRelativeScale3D(FVector(InvScale, 1.0f, InvScale));
+	}
 
 	if (bIsReflected)
 	{
@@ -319,6 +380,12 @@ bool AFlyingObjectBase::OnHitByPlayer(EAttackType AttackType, EHitJudgement Judg
 				WeaknessType = EObjectWeakness::KickOnly;
 				bArmorBrokenCore = true;
 				BaseScore += 300;
+			}
+			else
+			{
+				// 2회 중장갑에서 1차 외피 파쇄 시 크기도 살짝 줄어들며 1회 남은 상태로 명확히 변화
+				VisualScale = 1.22f;
+				SetActorScale3D(FVector(VisualScale, 1.0f, VisualScale));
 			}
 			RefreshVisualAppearance();
 			return true;

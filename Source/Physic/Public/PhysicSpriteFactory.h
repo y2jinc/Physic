@@ -36,6 +36,9 @@ public:
 	/** 약점 외곽선(오라/글로우) 스프라이트 반환 */
 	static UPaperSprite* GetAuraRingSprite(float RadiusUU = 54.0f);
 
+	/** 복합 장갑 보스 상단 타격 단계 표시 배지 (2=주먹2+발1, 1=주먹1+발1, 0=발차기 코어 노출) */
+	static UPaperSprite* GetBossArmorBadgeSprite(int32 RemainingPunchHits);
+
 	/** 파편(Fragment) 스프라이트 반환 (Variant 0 ~ 3) */
 	static UPaperSprite* GetFragmentSprite(int32 VariantIndex);
 

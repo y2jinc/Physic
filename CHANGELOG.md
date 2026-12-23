@@ -2,6 +2,16 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-12-23]
+
+### Added & Improved
+- **복합 장갑 보스 2회 펀치 vs 1회 펀치 시각 구분 강화 (`Source/Physic/Public/PhysicSpriteFactory.h`, `Source/Physic/Private/PhysicSpriteFactory.cpp`, `Source/Physic/Public/FlyingObjectBase.h`, `Source/Physic/Private/FlyingObjectBase.cpp`)**:
+  - 보스 상단에 회전하지 않고 수평 고정되는 **타격 단계 배지(`BossBadgeSprite`, `GetBossArmorBadgeSprite`)** 추가:
+    - **2회 펀치 중장갑(Wave 6+)**: 황금 테두리 + `[빨강][빨강] → [파랑]` 2핍 배지 + 대형 스케일(`1.36x`) + 짙은 크림슨 오라(`44 UU`) 및 본체 틴트
+    - **1회 펀치 보스(Wave 3~5 / 1차 파쇄 후)**: 주황 테두리 + `[빨강] → [파랑]` 1핍 배지 + 표준 보스 스케일(`1.22x`) + 주황 오라(`38 UU`)
+    - **코어 노출 완료**: 시안 테두리 + `[파랑 →]` 발차기 강조 배지 + 시안 오라
+  - `PhysicEditor` 빌드, 자동화 테스트 4종 전원 통과 및 `Win64 Shipping` 재패키징 완료
+
 ## [2026-12-20]
 
 ### Changed
