@@ -87,6 +87,7 @@ private:
 	bool bHasTriggeredDodgeBonus = false;
 	bool bDeflectedByMismatch = false;
 	bool bArmorBrokenCore = false;
+	bool bFeverConverted = false;
 	int32 BossArmorHitsRemaining = 1;
 
 	FVector Velocity2D = FVector::ZeroVector;

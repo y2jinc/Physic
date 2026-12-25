@@ -71,6 +71,7 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	bDeflectedByMismatch = false;
 	bArmorBrokenCore = false;
 	const APhysicGameState* InitGS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
+	bFeverConverted = (InitGS && InitGS->IsFeverActive());
 	const int32 InitWave = InitGS ? InitGS->GetStageWaveNumber() : 1;
 	BossArmorHitsRemaining = (WeaknessType == EObjectWeakness::BossArmored && InitWave >= 6) ? 2 : 1;
 	if (WeaknessType == EObjectWeakness::BossArmored)
@@ -132,6 +133,7 @@ void AFlyingObjectBase::DeactivateFlyingObject()
 {
 	bIsActive = false;
 	bIsReflected = false;
+	bFeverConverted = false;
 	Velocity2D = FVector::ZeroVector;
 	if (BossBadgeSprite)
 	{
@@ -157,16 +159,10 @@ EFlightLane AFlyingObjectBase::GetCurrentFlightLane() const
 
 EObjectWeakness AFlyingObjectBase::GetEffectiveWeakness() const
 {
-	if (const UWorld* World = GetWorld())
+	if (bFeverConverted && !bIsReflected)
 	{
-		if (const APhysicGameState* GS = World->GetGameState<APhysicGameState>())
-		{
-			if (GS->IsFeverActive())
-			{
-				// 피버 타임 중에는 모든 날아오는 물체(위험물 및 보스 포함)가 황금빛 만능 격파 상태로 전환!
-				return EObjectWeakness::FreeHit;
-			}
-		}
+		// 피버 타임에 안전 거리에서 전환된 물체는 플레이어 코앞에서 원래 속성으로 급변하지 않도록 만능 상태를 유지
+		return EObjectWeakness::FreeHit;
 	}
 	return WeaknessType;
 }
@@ -229,6 +225,24 @@ void AFlyingObjectBase::Tick(float DeltaTime)
 	if (!bIsActive)
 	{
 		return;
+	}
+
+	if (!bIsReflected && !bDeflectedByMismatch)
+	{
+		const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
+		const bool bFeverNow = (GS && GS->IsFeverActive());
+		const float DistFromPlayerX = GetActorLocation().X - PhysicConstants::PlayerRunnerX;
+		// 플레이어와 너무 가까운 거리에서는 물체 속성/외형이 갑자기 바뀌지 않도록 충분한 예측 시야 밖에서만 피버 전환 허용
+		constexpr float SafeFeverEnterMinDistX = 760.0f;
+		constexpr float SafeFeverExitMinDistX = 920.0f;
+		if (bFeverNow && !bFeverConverted && DistFromPlayerX >= SafeFeverEnterMinDistX)
+		{
+			bFeverConverted = true;
+		}
+		else if (!bFeverNow && bFeverConverted && DistFromPlayerX >= SafeFeverExitMinDistX)
+		{
+			bFeverConverted = false;
+		}
 	}
 
 	RefreshVisualAppearance();
@@ -776,7 +790,7 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 	const bool bVerticalOverlap = (ObjBottomZ <= PlayerTopZ) && (ObjTopZ >= PlayerBottomZ);
 	if (!bVerticalOverlap)
 	{
-		if (!bHasTriggeredDodgeBonus && WeaknessType == EObjectWeakness::HazardUnbreakable && ObjLoc.X < PlayerLoc.X)
+		if (!bHasTriggeredDodgeBonus && GetEffectiveWeakness() == EObjectWeakness::HazardUnbreakable && ObjLoc.X < PlayerLoc.X)
 		{
 			bHasTriggeredDodgeBonus = true;
 			UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Dodge, 1.25f);
@@ -800,7 +814,7 @@ void AFlyingObjectBase::CheckPlayerBodyInteraction(float DeltaTime)
 	ShatterIntoFragments(FVector(-0.8f, 0.0f, 0.6f), 1.0f);
 	if (GS)
 	{
-		const FText Reason = (WeaknessType == EObjectWeakness::HazardUnbreakable)
+		const FText Reason = (GetEffectiveWeakness() == EObjectWeakness::HazardUnbreakable)
 			? FText::FromString(TEXT("위험 장애물 충돌!"))
 			: FText::FromString(TEXT("날아오는 물체에 부딪힘!"));
 		GS->ApplyPlayerDamage(1, Reason);

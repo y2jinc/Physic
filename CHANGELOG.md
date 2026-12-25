@@ -2,6 +2,18 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-12-25]
+
+### Fixed & Improved
+- **플레이어 근거리 물체 속성 급변 방지 (`Source/Physic/Public/FlyingObjectBase.h`, `Source/Physic/Private/FlyingObjectBase.cpp`)**:
+  - 피버 타임 시작/종료 시 화면의 모든 물체가 일괄 변신해 플레이어 코앞에서 위험물·약점이 갑자기 바뀌던 문제 해결
+  - 오브젝트별 피버 전환 상태(`bFeverConverted`)를 래치(Latch)하여 **피버 진입은 플레이어로부터 `760 UU` 이상**, **피버 종료 복귀는 `920 UU` 이상** 떨어진 예측 안전 거리에서만 전환되도록 제한 (근접한 황금 수정은 끝까지 만능 타격 유지)
+- **프로시저럴 BGM 반복 루프 어색함 및 화성 불협 전면 개선 (`Source/Physic/Private/PhysicAudioSynth.cpp`, `Source/Physic/Private/PhysicAutomationTests.cpp`)**:
+  - **화성 불협 제거**: 모든 `A7` 마디에서 `C#(49/73)`과 반음 충돌하던 워킹 베이스 `C(36)`을 `C#(37)`로 정정
+  - **심리스 무한 루프 합성**: 정확한 정수 스텝 샘플(`2506 samples/step`, `1,283,072 samples`) + 전 악기 원형 랩어라운드(Circular Wrap-Around) 테일 믹싱 + 점8분음표 원형 에코 + 연속 로우패스 필터 프리롤(256샘플)을 적용하고 경계 페이드 딥(`EdgeFadeSamples`) 제거
+  - **자연스러운 4섹션 순환 구조 (`A -> B -> C -> D 브릿지 -> A`)**: 기존 A'의 고음역(`86~89`) 반복 대신 브릿지 섹션 D와 Bar 31 상승 픽업으로 교체해 무한 반복 시 이음새 없이 자연스럽게 이어지도록 개편
+  - `PhysicEditor` 빌드, 자동화 테스트 4종 전원 통과 및 `Win64 Shipping` 재패키징 완료
+
 ## [2026-12-23]
 
 ### Added & Improved

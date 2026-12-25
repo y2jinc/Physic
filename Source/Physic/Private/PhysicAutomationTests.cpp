@@ -318,7 +318,7 @@ bool FPhysicBGMProceduralSynthTest::RunTest(const FString& Parameters)
 	const TArray<int16>& PCM = UPhysicAudioSynth::GetOrBuildBGMLoopPCM(SampleRate);
 
 	TestEqual(TEXT("BGM sample rate is 22050 Hz"), SampleRate, 22050);
-	TestEqual(TEXT("BGM 32-bar 132 BPM loop is 58.18 seconds (1282909 samples)"), PCM.Num(), 1282909);
+	TestEqual(TEXT("BGM 32-bar 132 BPM loop has exact integer-step sample count (1283072 samples)"), PCM.Num(), 1283072);
 
 	if (PCM.Num() > 0)
 	{
@@ -331,9 +331,10 @@ bool FPhysicBGMProceduralSynthTest::RunTest(const FString& Parameters)
 			MaxAbs = FMath::Max(MaxAbs, FMath::Abs(static_cast<int32>(Sample)));
 		}
 		const double RMS = FMath::Sqrt(SumSq / static_cast<double>(PCM.Num()));
+		const int32 LoopSeamDelta = FMath::Abs(static_cast<int32>(PCM[0]) - static_cast<int32>(PCM.Last()));
 		TestTrue(TEXT("BGM RMS energy is musical and non-fatiguing (0.04 ~ 0.45)"), RMS >= 0.04 && RMS <= 0.45);
 		TestTrue(TEXT("BGM peak avoids digital hard clipping (< 32000)"), MaxAbs > 3000 && MaxAbs < 32000);
-		TestEqual(TEXT("BGM loop starts cleanly at zero crossing"), static_cast<int32>(PCM[0]), 0);
+		TestTrue(TEXT("BGM loop seam is continuous without click/pop (< 2500)"), LoopSeamDelta < 2500);
 	}
 
 	return true;
