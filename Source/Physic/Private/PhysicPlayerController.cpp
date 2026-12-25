@@ -159,11 +159,12 @@ void APhysicPlayerController::PlayerTick(float DeltaTime)
 	if (UWorld* World = GetWorld())
 	{
 		const APhysicGameState* GS = World->GetGameState<APhysicGameState>();
-		bShowMouseCursor = bPauseMenuOpen || (GS && GS->IsGameOver());
+		const bool bWaitingToStart = GS && GS->IsWaitingToStart();
+		bShowMouseCursor = bWaitingToStart || bPauseMenuOpen || (GS && GS->IsGameOver());
 
 		if (GS)
 		{
-			const bool bDuckBGM = bPauseMenuOpen || bTutorialPaused || GS->IsGameOver();
+			const bool bDuckBGM = bWaitingToStart || bPauseMenuOpen || bTutorialPaused || GS->IsGameOver();
 			UPhysicAudioSynth::TickBGM(World, GS->IsBGMEnabled(), GS->IsFeverActive(), bDuckBGM);
 		}
 	}
@@ -202,8 +203,47 @@ void APhysicPlayerController::UpdateCameraEffects(float DeltaTime)
 	SideViewCamera->GetCameraComponent()->SetOrthoWidth(BaseOrthoWidth - CurrentZoomPunch);
 }
 
+void APhysicPlayerController::RequestStartGame()
+{
+	if (bTutorialPaused)
+	{
+		bTutorialPaused = false;
+	}
+	if (bPauseMenuOpen || IsPaused())
+	{
+		SetPauseMenuOpen(false);
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (APhysicGameMode* GM = World->GetAuthGameMode<APhysicGameMode>())
+		{
+			GM->RestartRound();
+		}
+	}
+
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::FeverStart, 1.1f);
+	ApplyInputModeForMenuState();
+
+	if (HUDWidget)
+	{
+		HUDWidget->RefreshHUD();
+	}
+}
+
 void APhysicPlayerController::RequestRestartRound()
 {
+	if (const UWorld* World = GetWorld())
+	{
+		if (const APhysicGameState* GS = World->GetGameState<APhysicGameState>())
+		{
+			if (GS->IsWaitingToStart())
+			{
+				return;
+			}
+		}
+	}
+
 	if (bTutorialPaused)
 	{
 		bTutorialPaused = false;
@@ -226,6 +266,16 @@ void APhysicPlayerController::RequestRestartRound()
 
 void APhysicPlayerController::TogglePauseMenu()
 {
+	if (const UWorld* World = GetWorld())
+	{
+		if (const APhysicGameState* GS = World->GetGameState<APhysicGameState>())
+		{
+			if (GS->IsWaitingToStart())
+			{
+				return;
+			}
+		}
+	}
 	SetPauseMenuOpen(!bPauseMenuOpen);
 }
 
@@ -470,7 +520,7 @@ void APhysicPlayerController::UpdateInteractiveTutorial()
 	UWorld* World = GetWorld();
 	const APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
 	APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(GetPawn());
-	if (!World || !GS || GS->IsGameOver() || bPauseMenuOpen || !PlayerChar)
+	if (!World || !GS || GS->IsGameOver() || GS->IsWaitingToStart() || bPauseMenuOpen || !PlayerChar)
 	{
 		return;
 	}
@@ -521,14 +571,22 @@ void APhysicPlayerController::ApplyInputModeForMenuState()
 	const UWorld* World = GetWorld();
 	const APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
 	const bool bGameOver = GS && GS->IsGameOver();
+	const bool bWaitingToStart = GS && GS->IsWaitingToStart();
 
-	bShowMouseCursor = bPauseMenuOpen || bGameOver;
+	bShowMouseCursor = bWaitingToStart || bPauseMenuOpen || bGameOver;
 
 	FInputModeGameAndUI InputMode;
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	InputMode.SetHideCursorDuringCapture(false);
 
-	if (bPauseMenuOpen && HUDWidget)
+	if (bWaitingToStart && HUDWidget)
+	{
+		if (UWidget* DefaultStartWidget = HUDWidget->GetDefaultStartFocusWidget())
+		{
+			InputMode.SetWidgetToFocus(DefaultStartWidget->TakeWidget());
+		}
+	}
+	else if (bPauseMenuOpen && HUDWidget)
 	{
 		if (UWidget* DefaultFocusWidget = HUDWidget->GetDefaultPauseFocusWidget())
 		{
@@ -538,7 +596,7 @@ void APhysicPlayerController::ApplyInputModeForMenuState()
 
 	SetInputMode(InputMode);
 
-	if (!bPauseMenuOpen && !bGameOver && FSlateApplication::IsInitialized())
+	if (!bWaitingToStart && !bPauseMenuOpen && !bGameOver && FSlateApplication::IsInitialized())
 	{
 		// 메뉴를 닫거나 재시작할 때 UI 버튼에 남아 있는 키보드 포커스를 뷰포트로 즉시 복원
 		FSlateApplication::Get().SetAllUserFocusToGameViewport();

@@ -373,6 +373,131 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	}
 
 	// =========================================================================
+	// 5b. 시작 대기 타이틀 화면 오버레이 (실행 시 [게임 시작] 버튼을 눌러야 시작)
+	// =========================================================================
+	StartOverlay = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StartOverlay"));
+	StartOverlay->SetBrushColor(FLinearColor(0.01f, 0.02f, 0.06f, 0.56f));
+	StartOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* StartOverlaySlot = RootCanvas->AddChildToCanvas(StartOverlay))
+	{
+		StartOverlaySlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+		StartOverlaySlot->SetOffsets(FMargin(0.0f));
+		StartOverlaySlot->SetZOrder(40);
+	}
+
+	StartMenuPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StartMenuPanel"));
+	ApplyArcadeCardStyle(StartMenuPanel, FLinearColor(0.04f, 0.06f, 0.14f, 0.95f), FLinearColor(1.0f, 0.82f, 0.24f, 0.94f), 18.0f, 3.0f);
+	StartMenuPanel->SetPadding(FMargin(36.0f, 30.0f));
+	StartMenuPanel->SetClipping(EWidgetClipping::ClipToBounds);
+	StartMenuPanel->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* StartPanelSlot = RootCanvas->AddChildToCanvas(StartMenuPanel))
+	{
+		StartPanelSlot->SetAnchors(FAnchors(0.5f, 0.5f));
+		StartPanelSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		StartPanelSlot->SetPosition(FVector2D(0.0f, -10.0f));
+		StartPanelSlot->SetSize(FVector2D(580.0f, 430.0f));
+		StartPanelSlot->SetZOrder(41);
+	}
+
+	UVerticalBox* StartVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("StartVBox"));
+	StartMenuPanel->SetContent(StartVBox);
+
+	if (UTextBlock* StartTitle = CreateStyledText(StartVBox, TEXT("StartTitleText"), FText::FromString(TEXT("PHYSIC SMASHER")), 36, FLinearColor(1.0f, 0.90f, 0.28f, 1.0f)))
+	{
+		FSlateFontInfo TitleFont = StartTitle->GetFont();
+		TitleFont.OutlineSettings.OutlineSize = 2;
+		StartTitle->SetFont(TitleFont);
+		StartTitle->SetJustification(ETextJustify::Center);
+	}
+
+	if (UTextBlock* StartSubtitle = CreateStyledText(StartVBox, TEXT("StartSubtitleText"), FText::FromString(TEXT("2D PHYSICS BREAK ACTION  •  ARCADE EDITION")), 14, FLinearColor(0.38f, 0.92f, 1.0f, 1.0f)))
+	{
+		StartSubtitle->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* SubSlot = Cast<UVerticalBoxSlot>(StartSubtitle->Slot))
+		{
+			SubSlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 12.0f));
+		}
+	}
+
+	StartBestRecordText = CreateStyledText(
+		StartVBox,
+		TEXT("StartBestRecordText"),
+		FText::FromString(TEXT("BEST SCORE: 0  |  MAX COMBO: 0  |  MAX CHAIN: 0")),
+		14,
+		FLinearColor(0.88f, 0.93f, 1.0f, 0.95f));
+	if (StartBestRecordText)
+	{
+		StartBestRecordText->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* RecSlot = Cast<UVerticalBoxSlot>(StartBestRecordText->Slot))
+		{
+			RecSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 14.0f));
+		}
+	}
+
+	UHorizontalBox* StartModeRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("StartModeRow"));
+	if (UVerticalBoxSlot* ModeRowSlot = StartVBox->AddChildToVerticalBox(StartModeRow))
+	{
+		ModeRowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 16.0f));
+		ModeRowSlot->SetHorizontalAlignment(HAlign_Center);
+	}
+	StartChallengeCheckBox = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(), TEXT("StartChallengeCheckBox"));
+	StartChallengeCheckBox->SetIsChecked(false);
+	StartChallengeCheckBox->OnCheckStateChanged.AddDynamic(this, &UPhysicHUDWidget::HandleChallengeCheckBoxChanged);
+	if (UHorizontalBoxSlot* CheckSlot = StartModeRow->AddChildToHorizontalBox(StartChallengeCheckBox))
+	{
+		CheckSlot->SetPadding(FMargin(0.0f, 0.0f, 10.0f, 0.0f));
+		CheckSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	UTextBlock* StartChallengeLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("StartChallengeLabel"));
+	StartChallengeLabel->SetText(FText::FromString(TEXT("🔥 챌린지 모드 (고속 변칙 패턴 + 점수 1.5배)")));
+	FSlateFontInfo StartChallengeFont = StartChallengeLabel->GetFont();
+	StartChallengeFont.Size = 14;
+	StartChallengeLabel->SetFont(StartChallengeFont);
+	StartChallengeLabel->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.72f, 0.34f, 1.0f)));
+	if (UHorizontalBoxSlot* LabelSlot = StartModeRow->AddChildToHorizontalBox(StartChallengeLabel))
+	{
+		LabelSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	StartGameButton = CreateMenuButton(
+		StartVBox,
+		TEXT("StartGameButton"),
+		TEXT("StartGameButtonLabel"),
+		FText::FromString(TEXT("▶  GAME START — 게임 시작")),
+		FLinearColor(0.10f, 0.76f, 0.52f, 1.0f),
+		4.0f);
+	if (StartGameButton)
+	{
+		StartGameButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleStartGameButtonClicked);
+	}
+
+	StartQuitButton = CreateMenuButton(
+		StartVBox,
+		TEXT("StartQuitButton"),
+		TEXT("StartQuitButtonLabel"),
+		FText::FromString(TEXT("QUIT GAME — 게임 종료")),
+		FLinearColor(0.76f, 0.20f, 0.28f, 1.0f),
+		12.0f);
+	if (StartQuitButton)
+	{
+		StartQuitButton->OnClicked.AddDynamic(this, &UPhysicHUDWidget::HandleQuitButtonClicked);
+	}
+
+	if (UTextBlock* StartHintText = CreateStyledText(
+		StartVBox,
+		TEXT("StartHintText"),
+		FText::FromString(TEXT("[J] 주먹 격파  |  [K] 발차기 반사  |  [W/Space] 점프  |  [S] 숙이기  |  [Shift] 회피")),
+		11,
+		FLinearColor(0.72f, 0.82f, 0.96f, 0.90f)))
+	{
+		StartHintText->SetJustification(ETextJustify::Center);
+		if (UVerticalBoxSlot* HintSlot = Cast<UVerticalBoxSlot>(StartHintText->Slot))
+		{
+			HintSlot->SetPadding(FMargin(0.0f, 16.0f, 0.0f, 0.0f));
+		}
+	}
+
+	// =========================================================================
 	// 6. [ESC] 일시정지 메뉴 오버레이 (Resume / Restart / AI Demo / Quit)
 	// =========================================================================
 	PauseOverlay = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PauseOverlay"));
@@ -675,6 +800,16 @@ FReply UPhysicHUDWidget::NativeOnPreviewKeyDown(const FGeometry& InGeometry, con
 	return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
 }
 
+UWidget* UPhysicHUDWidget::GetDefaultStartFocusWidget() const
+{
+	return StartGameButton.Get();
+}
+
+bool UPhysicHUDWidget::IsStartScreenVisible() const
+{
+	return StartMenuPanel && StartMenuPanel->GetVisibility() == ESlateVisibility::Visible;
+}
+
 UWidget* UPhysicHUDWidget::GetDefaultPauseFocusWidget() const
 {
 	return ResumeButton.Get();
@@ -968,13 +1103,47 @@ void UPhysicHUDWidget::RefreshHUD()
 	}
 
 	// =========================================================================
+	// 시작 대기 타이틀 화면 표시 (실행 직후 [게임 시작] 버튼을 누르기 전까지 노출)
+	// =========================================================================
+	const bool bWaitingToStart = GS->IsWaitingToStart();
+	const ESlateVisibility StartVis = bWaitingToStart ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
+	if (StartOverlay)
+	{
+		StartOverlay->SetVisibility(StartVis);
+	}
+	if (StartMenuPanel)
+	{
+		StartMenuPanel->SetVisibility(StartVis);
+		if (bWaitingToStart)
+		{
+			if (StartBestRecordText)
+			{
+				StartBestRecordText->SetText(FText::FromString(FString::Printf(
+					TEXT("BEST SCORE: %s  |  MAX COMBO: %d  |  MAX CHAIN: %d"),
+					*APhysicGameState::FormatCompactScore(GS->GetHighScore()),
+					GS->GetMaxCombo(),
+					GS->GetMaxChainRecord()
+				)));
+			}
+			if (StartChallengeCheckBox)
+			{
+				const bool bWantChallenge = GS->IsChallengeMode();
+				if (StartChallengeCheckBox->IsChecked() != bWantChallenge)
+				{
+					StartChallengeCheckBox->SetIsChecked(bWantChallenge);
+				}
+			}
+		}
+	}
+
+	// =========================================================================
 	// 1회성 인터랙티브 튜토리얼 일시정지 팝업: 컨트롤러가 최초 조우로 일시정지했을 때만 표시 (평상시 숨김)
 	// =========================================================================
 	const APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer());
 	const bool bPauseOpen = PC && PC->IsPauseMenuOpen();
 	if (TutorialPopupBorder && TutorialTitleText && TutorialKeyText)
 	{
-		if (PC && PC->IsTutorialPopupActive() && !bPauseOpen && !GS->IsGameOver())
+		if (PC && PC->IsTutorialPopupActive() && !bWaitingToStart && !bPauseOpen && !GS->IsGameOver())
 		{
 			TutorialPopupBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 			ApplyArcadeCardStyle(
@@ -1077,6 +1246,14 @@ void UPhysicHUDWidget::RefreshHUD()
 				}
 			}
 		}
+	}
+}
+
+void UPhysicHUDWidget::HandleStartGameButtonClicked()
+{
+	if (APhysicPlayerController* PC = Cast<APhysicPlayerController>(GetOwningPlayer()))
+	{
+		PC->RequestStartGame();
 	}
 }
 

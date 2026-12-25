@@ -9,6 +9,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 APhysicGameMode::APhysicGameMode()
 {
@@ -33,7 +35,65 @@ void APhysicGameMode::BeginPlay()
 		}
 	}
 
-	RestartRound();
+	if (FParse::Param(FCommandLine::Get(), TEXT("AutoDemo")))
+	{
+		RestartRound();
+	}
+	else
+	{
+		PrepareTitleScreen();
+	}
+}
+
+void APhysicGameMode::PrepareTitleScreen()
+{
+	EnsureStageAndSpawner();
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (APhysicGameState* GS = GetGameState<APhysicGameState>())
+	{
+		GS->ResetStateForNewGame(false);
+	}
+
+	if (UFragmentPoolSubsystem* FragPool = World->GetSubsystem<UFragmentPoolSubsystem>())
+	{
+		FragPool->ReclaimAllFragments();
+	}
+
+	if (IsValid(WaveSpawner))
+	{
+		WaveSpawner->ResetAndStartWaves();
+	}
+
+	if (APlayerController* PC = World->GetFirstPlayerController())
+	{
+		APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(PC->GetPawn());
+		if (!IsValid(PlayerChar))
+		{
+			FActorSpawnParameters SpawnParams;
+			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			PlayerChar = World->SpawnActor<APhysicPlayerCharacter>(
+				APhysicPlayerCharacter::StaticClass(),
+				FVector(PhysicConstants::PlayerRunnerX, 0.0f, 92.0f),
+				FRotator::ZeroRotator,
+				SpawnParams
+			);
+			if (PlayerChar)
+			{
+				PC->Possess(PlayerChar);
+			}
+		}
+
+		if (PlayerChar)
+		{
+			PlayerChar->ResetCharacterForNewRound();
+		}
+	}
 }
 
 void APhysicGameMode::EnsureStageAndSpawner()
@@ -103,7 +163,7 @@ void APhysicGameMode::RestartRound()
 
 	if (APhysicGameState* GS = GetGameState<APhysicGameState>())
 	{
-		GS->ResetStateForNewGame();
+		GS->ResetStateForNewGame(true);
 	}
 
 	if (UFragmentPoolSubsystem* FragPool = World->GetSubsystem<UFragmentPoolSubsystem>())

@@ -99,7 +99,16 @@ FString APhysicGameState::GetRankGrade() const
 	return TEXT("C");
 }
 
-void APhysicGameState::ResetStateForNewGame()
+void APhysicGameState::SetWaitingToStart(bool bWaiting)
+{
+	if (bIsWaitingToStart != bWaiting)
+	{
+		bIsWaitingToStart = bWaiting;
+		OnStateChanged.Broadcast();
+	}
+}
+
+void APhysicGameState::ResetStateForNewGame(bool bStartImmediately)
 {
 	LoadCareerSaveData();
 
@@ -114,6 +123,7 @@ void APhysicGameState::ResetStateForNewGame()
 	StageWaveNumber = 1;
 	LastAnnouncedWave = 1;
 	ElapsedSurvivalTime = 0.0f;
+	bIsWaitingToStart = !bStartImmediately;
 	bIsGameOver = false;
 	StrikeReachBonusMultiplier = 1.0f;
 	FeverGainBonusMultiplier = 1.0f;
@@ -130,17 +140,25 @@ void APhysicGameState::ResetStateForNewGame()
 		}
 	}
 
-	ShowFeedbackBanner(
-		FText::FromString(TEXT("🥊 붉은 물건은 주먹[J] 격파!  🦵 푸른 물건은 발차기[K] 반사!  ⚡ [Q/L] 필살기!")),
-		FLinearColor(1.0f, 0.92f, 0.35f, 1.0f),
-		3.2f);
+	if (bStartImmediately)
+	{
+		ShowFeedbackBanner(
+			FText::FromString(TEXT("🥊 붉은 물건은 주먹[J] 격파!  🦵 푸른 물건은 발차기[K] 반사!  ⚡ [Q/L] 필살기!")),
+			FLinearColor(1.0f, 0.92f, 0.35f, 1.0f),
+			3.2f);
+	}
+	else
+	{
+		FeedbackDisplayTimer = 0.0f;
+		LastFeedbackText = FText::GetEmpty();
+	}
 
 	OnStateChanged.Broadcast();
 }
 
 void APhysicGameState::TickGameState(float DeltaTime)
 {
-	if (bIsGameOver)
+	if (bIsGameOver || bIsWaitingToStart)
 	{
 		return;
 	}

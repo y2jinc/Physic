@@ -99,7 +99,7 @@ void AObjectWaveSpawner::Tick(float DeltaTime)
 
 	UWorld* World = GetWorld();
 	APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
-	if (!GS || GS->IsGameOver())
+	if (!GS || GS->IsGameOver() || GS->IsWaitingToStart())
 	{
 		return;
 	}

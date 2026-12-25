@@ -23,7 +23,11 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 
-	/** 라운드를 초기 상태로 리셋하고 즉시 재시작합니다. */
+	/** 시작 대기 화면 상태로 무대와 캐릭터를 준비합니다 (시작 버튼을 누르기 전까지 스폰 중단). */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
+	void PrepareTitleScreen();
+
+	/** 라운드를 초기 상태로 리셋하고 즉시 시작/재시작합니다. */
 	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
 	void RestartRound();
 

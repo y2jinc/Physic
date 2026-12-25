@@ -4,6 +4,12 @@
 
 ## [2026-12-25]
 
+### Added
+- **실행 시 타이틀 시작 대기 화면 및 `[▶ GAME START — 게임 시작]` 버튼 추가 (`PhysicGameState`, `PhysicGameMode`, `ObjectWaveSpawner`, `PhysicPlayerController`, `PhysicPlayerCharacter`, `PhysicHUDWidget`, `PhysicAutomationTests`)**:
+  - 게임 실행 직후 바로 오브젝트가 날아오지 않고, 라이브 무대 위에 아케이드 타이틀 오버레이(`StartOverlay` / `StartMenuPanel`)가 표시되어 **`▶ GAME START — 게임 시작`** 버튼을 눌러야 라운드가 시작되도록 변경 (최고 기록 요약, 챌린지 모드 토글, 종료 버튼 포함; `-AutoDemo` 실행 시에는 기존처럼 즉시 자동 시작 유지)
+  - 시작 대기 중에는 웨이브 스폰·플레이 타임·캐릭터 입력·일시정지 메뉴를 안전하게 차단하고 마우스 커서를 표시하며 BGM 볼륨을 부드럽게 덕킹
+  - 자동화 테스트(`Physic.UI.PauseMenuFlow`)에 시작 대기 화면 노출 및 `[게임 시작]` 전환 검증 추가
+
 ### Fixed & Improved
 - **플레이어 근거리 물체 속성 급변 방지 (`Source/Physic/Public/FlyingObjectBase.h`, `Source/Physic/Private/FlyingObjectBase.cpp`)**:
   - 피버 타임 시작/종료 시 화면의 모든 물체가 일괄 변신해 플레이어 코앞에서 위험물·약점이 갑자기 바뀌던 문제 해결

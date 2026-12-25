@@ -20,7 +20,7 @@ class PHYSIC_API APhysicGameState : public AGameStateBase
 public:
 	APhysicGameState();
 
-	void ResetStateForNewGame();
+	void ResetStateForNewGame(bool bStartImmediately = true);
 	void TickGameState(float DeltaTime);
 
 	/** 주먹/발 격파 성공 시 점수, 콤보, 피버 게이지 반영 */
@@ -127,6 +127,12 @@ public:
 	bool IsGameOver() const { return bIsGameOver; }
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	bool IsWaitingToStart() const { return bIsWaitingToStart; }
+
+	UFUNCTION(BlueprintCallable, Category = "Physic|State")
+	void SetWaitingToStart(bool bWaiting);
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	FString GetRankGrade() const;
 
 	UFUNCTION(BlueprintPure, Category = "Physic|Options")
@@ -181,6 +187,7 @@ private:
 	int32 StageWaveNumber = 1;
 	int32 LastAnnouncedWave = 1;
 	float ElapsedSurvivalTime = 0.0f;
+	bool bIsWaitingToStart = true;
 	bool bIsGameOver = false;
 	bool bTutorialPopupsEnabled = true;
 	bool bBGMEnabled = true;

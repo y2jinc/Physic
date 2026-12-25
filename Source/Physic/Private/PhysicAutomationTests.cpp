@@ -65,6 +65,19 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 			FootOutlineBottomWorldZ <= 0.5f && FootOutlineBottomWorldZ >= -2.5f);
 	}
 
+	// 0. 실행 직후 시작 대기 화면(타이틀) 검증: 바로 게임이 시작되지 않고 [게임 시작] 버튼을 눌러야 시작
+	HUD->RefreshHUD();
+	Test->TestTrue(TEXT("Game launches in waiting-to-start title screen"), GS->IsWaitingToStart());
+	Test->TestTrue(TEXT("Start screen overlay is visible on launch"), HUD->IsStartScreenVisible());
+	Test->TestNotNull(TEXT("StartGameButton available as default focus target"), HUD->GetDefaultStartFocusWidget());
+	Test->TestEqual(TEXT("PlayTime remains 0 while waiting on start screen"), GS->GetElapsedSurvivalTime(), 0.0f);
+
+	// [게임 시작] 버튼 클릭 시뮬레이션 -> 타이틀 닫히고 게임 시작
+	PC->RequestStartGame();
+	HUD->RefreshHUD();
+	Test->TestFalse(TEXT("Game exits waiting-to-start after pressing Start"), GS->IsWaitingToStart());
+	Test->TestFalse(TEXT("Start screen hides after pressing Start"), HUD->IsStartScreenVisible());
+
 	// 1. 초기 상태: 일시정지 메뉴 닫힘 & 평상시 튜토리얼 팝업 미노출 (단독 실행 부팅 중 먼저 발동된 경우 정리 후 검증)
 	if (PC->IsTutorialPopupActive())
 	{

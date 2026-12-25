@@ -29,6 +29,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|UI")
 	void RefreshHUD();
 
+	/** 시작 대기 화면 상태 및 기본 포커스 버튼 반환 */
+	UWidget* GetDefaultStartFocusWidget() const;
+	bool IsStartScreenVisible() const;
+
 	/** 일시정지 메뉴 열릴 때 포커스를 둘 기본 위젯 반환 */
 	UWidget* GetDefaultPauseFocusWidget() const;
 	bool IsPauseMenuVisible() const;
@@ -46,6 +50,9 @@ public:
 	bool IsHealEffectActive() const;
 
 protected:
+	UFUNCTION()
+	void HandleStartGameButtonClicked();
+
 	UFUNCTION()
 	void HandleRestartButtonClicked();
 
@@ -178,6 +185,25 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> QuitButton;
+
+	// 시작 대기 타이틀 화면 위젯
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> StartOverlay;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> StartMenuPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> StartBestRecordText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UCheckBox> StartChallengeCheckBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> StartGameButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> StartQuitButton;
 
 	// 하트(HP) 회복 시각 이펙트 추적 상태
 	int32 LastObservedHP = -1;

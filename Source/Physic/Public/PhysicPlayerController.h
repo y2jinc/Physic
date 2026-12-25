@@ -28,6 +28,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Physic|Camera")
 	void TriggerCameraImpact(float Intensity = 1.0f);
 
+	/** 타이틀 시작 화면에서 [게임 시작] 버튼을 눌렀을 때 라운드를 시작합니다. */
+	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
+	void RequestStartGame();
+
 	/** 라운드 재시작 요청 ([R] 또는 [Enter] 키 및 UI 버튼) */
 	UFUNCTION(BlueprintCallable, Category = "Physic|Game")
 	void RequestRestartRound();

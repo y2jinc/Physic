@@ -270,6 +270,10 @@ void APhysicPlayerCharacter::BufferInputAction(EBufferedInputAction Action)
 
 void APhysicPlayerCharacter::ActionJumpPressed()
 {
+	if (const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr)
+	{
+		if (GS->IsWaitingToStart() || GS->IsGameOver()) { return; }
+	}
 	if (IsStunned() || bIsInAir)
 	{
 		BufferInputAction(EBufferedInputAction::Jump);
@@ -283,6 +287,10 @@ void APhysicPlayerCharacter::ActionJumpPressed()
 
 void APhysicPlayerCharacter::ActionCrouchPressed()
 {
+	if (const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr)
+	{
+		if (GS->IsWaitingToStart() || GS->IsGameOver()) { return; }
+	}
 	bWantsCrouch = true;
 	if (AbilitySystemComp)
 	{
@@ -303,6 +311,10 @@ void APhysicPlayerCharacter::ActionCrouchReleased()
 
 void APhysicPlayerCharacter::ActionDodgePressed()
 {
+	if (const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr)
+	{
+		if (GS->IsWaitingToStart() || GS->IsGameOver()) { return; }
+	}
 	if (IsStunned() || DodgeCooldownTimer > 0.0f)
 	{
 		BufferInputAction(EBufferedInputAction::Dodge);
@@ -316,6 +328,10 @@ void APhysicPlayerCharacter::ActionDodgePressed()
 
 void APhysicPlayerCharacter::ActionPunchPressed()
 {
+	if (const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr)
+	{
+		if (GS->IsWaitingToStart() || GS->IsGameOver()) { return; }
+	}
 	if (IsStunned() || AttackRecoveryTimer > 0.0f)
 	{
 		BufferInputAction(EBufferedInputAction::Punch);
@@ -329,6 +345,10 @@ void APhysicPlayerCharacter::ActionPunchPressed()
 
 void APhysicPlayerCharacter::ActionKickPressed()
 {
+	if (const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr)
+	{
+		if (GS->IsWaitingToStart() || GS->IsGameOver()) { return; }
+	}
 	if (IsStunned() || AttackRecoveryTimer > 0.0f)
 	{
 		BufferInputAction(EBufferedInputAction::Kick);
@@ -342,6 +362,10 @@ void APhysicPlayerCharacter::ActionKickPressed()
 
 void APhysicPlayerCharacter::ActionUltimatePressed()
 {
+	if (const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr)
+	{
+		if (GS->IsWaitingToStart() || GS->IsGameOver()) { return; }
+	}
 	if (AbilitySystemComp)
 	{
 		AbilitySystemComp->TryActivateAbilityByTagName(PhysicGameplayTags::TAG_Ability_Action_Ultimate);
@@ -453,7 +477,7 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 {
 	UWorld* World = GetWorld();
 	APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
-	if (!GS || GS->IsGameOver())
+	if (!GS || GS->IsGameOver() || GS->IsWaitingToStart())
 	{
 		return;
 	}
@@ -1003,7 +1027,7 @@ void APhysicPlayerCharacter::UpdateAutoDemoAI(float DeltaTime)
 		return;
 	}
 
-	if (GS->IsGameOver() || IsStunned())
+	if (GS->IsGameOver() || GS->IsWaitingToStart() || IsStunned())
 	{
 		return;
 	}
