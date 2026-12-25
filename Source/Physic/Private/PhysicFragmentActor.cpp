@@ -6,6 +6,8 @@
 #include "Components/SphereComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
 
 APhysicFragmentActor::APhysicFragmentActor()
 {
@@ -151,15 +153,37 @@ APhysicImpactRingActor::APhysicImpactRingActor()
 	ShockwaveRingSprite->SetCastShadow(false);
 	ShockwaveRingSprite->SetTranslucentSortPriority(70);
 
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> UnlitTextMatFinder(TEXT("/Engine/EngineMaterials/UnlitText.UnlitText"));
+	UMaterialInterface* UnlitTextMat = UnlitTextMatFinder.Succeeded() ? UnlitTextMatFinder.Object : nullptr;
+
+	FloatingPopupShadowText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("FloatingPopupShadowText"));
+	FloatingPopupShadowText->SetupAttachment(RootScene);
+	FloatingPopupShadowText->SetTranslucentSortPriority(79);
+	FloatingPopupShadowText->SetHorizontalAlignment(EHTA_Center);
+	FloatingPopupShadowText->SetVerticalAlignment(EVRTA_TextCenter);
+	FloatingPopupShadowText->SetWorldSize(36.0f);
+	FloatingPopupShadowText->SetRelativeRotation(FRotator(0.0f, 90.0f, 0.0f));
+	FloatingPopupShadowText->SetRelativeLocation(FVector(2.5f, 5.2f, 35.5f));
+	FloatingPopupShadowText->SetTextRenderColor(FColor(10, 12, 20, 255));
+	if (UnlitTextMat)
+	{
+		FloatingPopupShadowText->SetTextMaterial(UnlitTextMat);
+	}
+
 	FloatingPopupText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("FloatingPopupText"));
 	FloatingPopupText->SetupAttachment(RootScene);
 	FloatingPopupText->SetTranslucentSortPriority(80);
 	FloatingPopupText->SetHorizontalAlignment(EHTA_Center);
 	FloatingPopupText->SetVerticalAlignment(EVRTA_TextCenter);
-	FloatingPopupText->SetWorldSize(34.0f);
+	FloatingPopupText->SetWorldSize(36.0f);
 	// 2D 사이드뷰 카메라(+Y 위치에서 -Y 방향을 바라봄)를 정면으로 향하도록 회전 설정
 	FloatingPopupText->SetRelativeRotation(FRotator(0.0f, 90.0f, 0.0f));
 	FloatingPopupText->SetRelativeLocation(FVector(0.0f, 6.0f, 38.0f));
+	if (UnlitTextMat)
+	{
+		// 라이트 없는 2D 무대에서도 글씨가 검정으로 죽지 않도록 Unlit(Emissive) 텍스트 머티리얼 적용
+		FloatingPopupText->SetTextMaterial(UnlitTextMat);
+	}
 
 	SetActorHiddenInGame(true);
 }
@@ -192,12 +216,20 @@ void APhysicImpactRingActor::ActivateImpactRing(
 		ShockwaveRingSprite->SetVisibility(true);
 	}
 
+	const FLinearColor VividTextColor = FMath::Lerp(BaseColor, FLinearColor::White, 0.25f);
 	if (FloatingPopupText)
 	{
 		FloatingPopupText->SetText(FText::FromString(PopupLabel));
-		FloatingPopupText->SetTextRenderColor(BaseColor.ToFColor(true));
+		FloatingPopupText->SetTextRenderColor(VividTextColor.ToFColor(true));
 		FloatingPopupText->SetRelativeLocation(FVector(0.0f, 6.0f, 36.0f));
 		FloatingPopupText->SetVisibility(!PopupLabel.IsEmpty());
+	}
+	if (FloatingPopupShadowText)
+	{
+		FloatingPopupShadowText->SetText(FText::FromString(PopupLabel));
+		FloatingPopupShadowText->SetTextRenderColor(FColor(10, 12, 22, 255));
+		FloatingPopupShadowText->SetRelativeLocation(FVector(2.5f, 5.2f, 33.5f));
+		FloatingPopupShadowText->SetVisibility(!PopupLabel.IsEmpty());
 	}
 
 	SetActorHiddenInGame(false);
@@ -266,10 +298,18 @@ void APhysicImpactRingActor::Tick(float DeltaTime)
 	if (FloatingPopupText && FloatingPopupText->IsVisible())
 	{
 		const float FloatZ = 36.0f + (EaseOut * 88.0f);
+		const float PopScale = (Progress < 0.16f) ? FMath::Lerp(1.25f, 1.0f, Progress / 0.16f) : 1.0f;
 		FloatingPopupText->SetRelativeLocation(FVector(0.0f, 6.0f, FloatZ));
-		FLinearColor TextCol = BaseColor;
+		FloatingPopupText->SetRelativeScale3D(FVector(PopScale));
+		FLinearColor TextCol = FMath::Lerp(BaseColor, FLinearColor::White, 0.25f);
 		TextCol.A = Alpha;
 		FloatingPopupText->SetTextRenderColor(TextCol.ToFColor(true));
+
+		if (FloatingPopupShadowText)
+		{
+			FloatingPopupShadowText->SetRelativeLocation(FVector(2.5f, 5.2f, FloatZ - 2.5f));
+			FloatingPopupShadowText->SetRelativeScale3D(FVector(PopScale));
+		}
 	}
 }
 

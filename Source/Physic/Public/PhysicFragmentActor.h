@@ -89,6 +89,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "VFX")
 	TObjectPtr<UTextRenderComponent> FloatingPopupText;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "VFX")
+	TObjectPtr<UTextRenderComponent> FloatingPopupShadowText;
+
 private:
 	bool bIsActive = false;
 	float RemainingLife = 0.0f;

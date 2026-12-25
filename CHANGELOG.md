@@ -13,6 +13,9 @@
   - 자동화 테스트(`Physic.UI.PauseMenuFlow`)에 시작 대기 화면 노출 및 `[게임 시작]` 전환 검증 추가
 
 ### Fixed & Improved
+- **월드 플로팅 판정 텍스트(`PERFECT!`, `CHAIN!` 등) 검정색 출력 버그 수정 (`Source/Physic/Public/PhysicFragmentActor.h`, `Source/Physic/Private/PhysicFragmentActor.cpp`)**:
+  - 라이트가 없는 2D 무대에서 `UTextRenderComponent` 기본 머티리얼(`DefaultTextMaterialOpaque`, `MSM_DefaultLit`)이 검정색으로 렌더링되던 문제를 `/Engine/EngineMaterials/UnlitText` (`MSM_Unlit`, Emissive) 머티리얼로 교체해 선명한 발광 컬러(골드/시안/화이트)로 표시되도록 수정
+  - 가독성 강화를 위해 뒤에 그림자 텍스트(`FloatingPopupShadowText`) 및 타격 순간 팝 스케일 애니메이션 추가
 - **확산 원형 타격 이펙트 픽셀 깨짐 제거 및 콤팩트 히트 스파크 비주얼 개선 (`Source/Physic/Public/PhysicSpriteFactory.h`, `Source/Physic/Private/PhysicSpriteFactory.cpp`, `Source/Physic/Public/PhysicFragmentActor.h`, `Source/Physic/Private/PhysicFragmentActor.cpp`)**:
   - 기존 `128×128` 최근접(Nearest) 필터 오라 링을 4배 이상 확대해 픽셀이 깨져 보이던 문제를 해결하기 위해, `256×256` 안티에일리어싱 + Smooth 필터 기반의 전용 충격파·8방향 히트 스파크 스프라이트(`GetImpactShockwaveSprite`) 신설 및 `GetAuraRingSprite`도 `192×192` Smooth 안티에일리어싱 링으로 업그레이드
   - 타격 충격파 최대 확산 크기를 콤팩트한 격투 게임 비율(`0.85~1.75배`, 기존 대비 약 1/3 면적)로 정돈하고, 타격 직후 순백 플래시 → 속성 컬러 전환 및 미세 회전 페이드아웃 연출 적용
