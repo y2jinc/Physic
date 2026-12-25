@@ -93,7 +93,8 @@ private:
 	bool bIsActive = false;
 	float RemainingLife = 0.0f;
 	float TotalLife = 0.48f;
-	float TargetScale = 2.4f;
+	float TargetScale = 1.25f;
+	float InitialPitchDeg = 0.0f;
 	FVector StartLocation = FVector::ZeroVector;
 	FLinearColor BaseColor = FLinearColor::White;
 };

@@ -1829,47 +1829,43 @@ UPaperSprite* UPhysicSpriteFactory::GetFlyingObjectSprite(EObjectWeakness Weakne
 
 UPaperSprite* UPhysicSpriteFactory::GetAuraRingSprite(float RadiusUU)
 {
-	const FName Key(*FString::Printf(TEXT("Spr_AuraRing_V2_%d"), FMath::RoundToInt(RadiusUU)));
+	const FName Key(*FString::Printf(TEXT("Spr_AuraRing_V3_%d"), FMath::RoundToInt(RadiusUU)));
 	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
 	{
 		return Existing->Get();
 	}
 
-	constexpr int32 W = 128;
-	constexpr int32 H = 128;
+	constexpr int32 W = 192;
+	constexpr int32 H = 192;
+	constexpr float Half = 96.0f;
 	TArray<FColor> Pixels;
 	Pixels.Init(FColor(0, 0, 0, 0), W * H);
 
-	// 부드러운 방사형 에너지 글로우 + 외곽 4분할 테크/기공 아크 링
+	// 고해상도(192x192) 안티에일리어싱 방사형 글로우 + 부드러운 에너지 림 (픽셀 깨짐 제거)
 	for (int32 Y = 0; Y < H; ++Y)
 	{
 		for (int32 X = 0; X < W; ++X)
 		{
-			const float DX = static_cast<float>(X) - 64.0f;
-			const float DY = static_cast<float>(Y) - 64.0f;
+			const float DX = (static_cast<float>(X) + 0.5f) - Half;
+			const float DY = (static_cast<float>(Y) + 0.5f) - Half;
 			const float Dist = FMath::Sqrt(DX * DX + DY * DY);
-			if (Dist > 62.0f)
+			if (Dist > 93.0f)
 			{
 				continue;
 			}
 
-			const float Angle = FMath::Atan2(DY, DX);
-			const float SegWave = FMath::Abs(FMath::Sin(Angle * 2.0f));
-			uint8 Alpha = 0;
-			if (Dist >= 55.5f && Dist <= 61.0f && SegWave > 0.25f)
-			{
-				// 외곽 선명한 4분할 에너지 아크
-				Alpha = 225;
-			}
-			else if (Dist >= 48.0f && Dist < 55.5f)
-			{
-				Alpha = static_cast<uint8>(FMath::Lerp(48.0f, 130.0f, (Dist - 48.0f) / 7.5f));
-			}
-			else if (Dist < 48.0f)
-			{
-				Alpha = static_cast<uint8>(FMath::Lerp(12.0f, 44.0f, Dist / 48.0f));
-			}
+			// 부드러운 외곽 링 (가우시안 프로파일)
+			const float RimDelta = (Dist - 83.0f) / 4.2f;
+			const float RimGlow = FMath::Exp(-RimDelta * RimDelta) * 0.82f;
 
+			// 은은한 내부 방사형 글로우
+			const float InnerRatio = FMath::Clamp(Dist / 83.0f, 0.0f, 1.0f);
+			const float InnerGlow = (Dist <= 83.0f) ? (0.06f + 0.24f * FMath::Pow(InnerRatio, 2.2f)) : 0.0f;
+
+			// 최외곽 소프트 페이드
+			const float OuterFade = FMath::Clamp((93.0f - Dist) / 6.0f, 0.0f, 1.0f);
+			const float AlphaF = FMath::Clamp((RimGlow + InnerGlow) * OuterFade, 0.0f, 1.0f);
+			const uint8 Alpha = static_cast<uint8>(FMath::RoundToInt(AlphaF * 255.0f));
 			if (Alpha > 0)
 			{
 				SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 255, 255, Alpha));
@@ -1877,7 +1873,66 @@ UPaperSprite* UPhysicSpriteFactory::GetAuraRingSprite(float RadiusUU)
 		}
 	}
 
-	return CreateSpriteFromPixels(Key, W, H, RadiusUU * 2.0f, RadiusUU * 2.0f, Pixels);
+	return CreateSpriteFromPixels(Key, W, H, RadiusUU * 2.0f, RadiusUU * 2.0f, Pixels, true);
+}
+
+UPaperSprite* UPhysicSpriteFactory::GetImpactShockwaveSprite(float RadiusUU)
+{
+	const FName Key(*FString::Printf(TEXT("Spr_ImpactShockwave_V1_%d"), FMath::RoundToInt(RadiusUU)));
+	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
+	{
+		return Existing->Get();
+	}
+
+	constexpr int32 W = 256;
+	constexpr int32 H = 256;
+	constexpr float Half = 128.0f;
+	TArray<FColor> Pixels;
+	Pixels.Init(FColor(0, 0, 0, 0), W * H);
+
+	// 256x256 고해상도 격투 아케이드 충격파 링 + 8방향 날카로운 히트 스파크 광선 (안티에일리어싱 + Smooth 필터)
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		for (int32 X = 0; X < W; ++X)
+		{
+			const float DX = (static_cast<float>(X) + 0.5f) - Half;
+			const float DY = (static_cast<float>(Y) + 0.5f) - Half;
+			const float Dist = FMath::Sqrt(DX * DX + DY * DY);
+			if (Dist > 124.0f)
+			{
+				continue;
+			}
+
+			const float Angle = FMath::Atan2(DY, DX);
+
+			// 1) 메인 외곽 얇고 날카로운 충격파 링 (R = 104px, 가우시안 안티에일리어싱)
+			const float OuterDelta = (Dist - 104.0f) / 3.4f;
+			const float OuterRing = FMath::Exp(-OuterDelta * OuterDelta);
+			const float OuterHaloDelta = (Dist - 104.0f) / 10.5f;
+			const float OuterHalo = FMath::Exp(-OuterHaloDelta * OuterHaloDelta) * 0.34f;
+
+			// 2) 보조 내부 미세 파동 링 (R = 80px)
+			const float InnerDelta = (Dist - 80.0f) / 2.2f;
+			const float InnerRing = FMath::Exp(-InnerDelta * InnerDelta) * 0.38f;
+
+			// 3) 8방향 격투 히트 스파크 광선 (주 4방향 길고 선명, 보조 4방향 짧고 날렵)
+			const float MainStar = FMath::Pow(FMath::Abs(FMath::Cos(Angle * 2.0f)), 18.0f);
+			const float SubStar = FMath::Pow(FMath::Abs(FMath::Cos((Angle + PI * 0.25f) * 2.0f)), 24.0f) * 0.65f;
+			const float RadialEnvelope = FMath::Clamp(1.0f - (Dist / 96.0f), 0.0f, 1.0f);
+			const float CoreFlash = FMath::Exp(-(Dist * Dist) / (22.0f * 22.0f)) * 0.55f;
+			const float SparkRays = (MainStar + SubStar) * FMath::Pow(RadialEnvelope, 1.35f) * 0.85f;
+
+			const float OuterFade = FMath::Clamp((124.0f - Dist) / 8.0f, 0.0f, 1.0f);
+			const float TotalAlpha = FMath::Clamp((OuterRing + OuterHalo + InnerRing + SparkRays + CoreFlash) * OuterFade, 0.0f, 1.0f);
+			const uint8 Alpha = static_cast<uint8>(FMath::RoundToInt(TotalAlpha * 255.0f));
+			if (Alpha > 0)
+			{
+				SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 255, 255, Alpha));
+			}
+		}
+	}
+
+	return CreateSpriteFromPixels(Key, W, H, RadiusUU * 2.0f, RadiusUU * 2.0f, Pixels, true);
 }
 
 UPaperSprite* UPhysicSpriteFactory::GetBossArmorBadgeSprite(int32 RemainingPunchHits)

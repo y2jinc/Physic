@@ -174,7 +174,9 @@ void APhysicImpactRingActor::ActivateImpactRing(
 	bIsActive = true;
 	TotalLife = FMath::Max(0.18f, DurationSeconds);
 	RemainingLife = TotalLife;
-	TargetScale = FMath::Max(0.6f, MaxRingScale);
+	// 지나치게 거대하게 퍼지며 시야를 가리지 않도록 콤팩트한 격투 히트 스파크 크기(0.85~1.75배)로 압축
+	TargetScale = FMath::Clamp(0.70f + (MaxRingScale * 0.24f), 0.85f, 1.75f);
+	InitialPitchDeg = FMath::FRandRange(0.0f, 45.0f);
 	BaseColor = RingColor;
 
 	StartLocation = SpawnLocation;
@@ -183,9 +185,11 @@ void APhysicImpactRingActor::ActivateImpactRing(
 
 	if (ShockwaveRingSprite)
 	{
-		ShockwaveRingSprite->SetSprite(UPhysicSpriteFactory::GetAuraRingSprite(96.0f));
-		ShockwaveRingSprite->SetSpriteColor(BaseColor);
-		ShockwaveRingSprite->SetRelativeScale3D(FVector(0.25f, 1.0f, 0.25f));
+		ShockwaveRingSprite->SetSprite(UPhysicSpriteFactory::GetImpactShockwaveSprite(64.0f));
+		ShockwaveRingSprite->SetSpriteColor(FLinearColor::White);
+		ShockwaveRingSprite->SetRelativeRotation(FRotator(InitialPitchDeg, 0.0f, 0.0f));
+		ShockwaveRingSprite->SetRelativeScale3D(FVector(0.32f, 1.0f, 0.32f));
+		ShockwaveRingSprite->SetVisibility(true);
 	}
 
 	if (FloatingPopupText)
@@ -238,11 +242,25 @@ void APhysicImpactRingActor::Tick(float DeltaTime)
 
 	if (ShockwaveRingSprite)
 	{
-		const float CurScale = FMath::Lerp(0.25f, TargetScale, EaseOut);
-		ShockwaveRingSprite->SetRelativeScale3D(FVector(CurScale, 1.0f, CurScale));
-		FLinearColor Col = BaseColor;
-		Col.A = Alpha;
-		ShockwaveRingSprite->SetSpriteColor(Col);
+		// 충격파는 초반 0.30초 내에 빠르고 날렵하게 번쩍였다가 사라져 화면을 깔끔하게 유지
+		const float RingProgress = FMath::Clamp(Progress * 1.55f, 0.0f, 1.0f);
+		if (RingProgress >= 1.0f)
+		{
+			ShockwaveRingSprite->SetVisibility(false);
+		}
+		else
+		{
+			const float RingEase = 1.0f - FMath::Pow(1.0f - RingProgress, 3.0f);
+			const float CurScale = FMath::Lerp(0.32f, TargetScale, RingEase);
+			ShockwaveRingSprite->SetRelativeScale3D(FVector(CurScale, 1.0f, CurScale));
+			ShockwaveRingSprite->SetRelativeRotation(FRotator(InitialPitchDeg + RingEase * 18.0f, 0.0f, 0.0f));
+
+			// 타격 직후 순백 히트 플래시 -> 속성 고유색으로 자연스럽게 전환하며 부드럽게 소멸
+			const float ColorBlend = FMath::Clamp(RingProgress * 2.4f, 0.0f, 1.0f);
+			FLinearColor Col = FMath::Lerp(FLinearColor::White, BaseColor, ColorBlend);
+			Col.A = FMath::Clamp(1.0f - FMath::Pow(RingProgress, 1.5f), 0.0f, 1.0f) * 0.92f;
+			ShockwaveRingSprite->SetSpriteColor(Col);
+		}
 	}
 
 	if (FloatingPopupText && FloatingPopupText->IsVisible())

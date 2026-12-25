@@ -11,6 +11,9 @@
   - 자동화 테스트(`Physic.UI.PauseMenuFlow`)에 시작 대기 화면 노출 및 `[게임 시작]` 전환 검증 추가
 
 ### Fixed & Improved
+- **확산 원형 타격 이펙트 픽셀 깨짐 제거 및 콤팩트 히트 스파크 비주얼 개선 (`Source/Physic/Public/PhysicSpriteFactory.h`, `Source/Physic/Private/PhysicSpriteFactory.cpp`, `Source/Physic/Public/PhysicFragmentActor.h`, `Source/Physic/Private/PhysicFragmentActor.cpp`)**:
+  - 기존 `128×128` 최근접(Nearest) 필터 오라 링을 4배 이상 확대해 픽셀이 깨져 보이던 문제를 해결하기 위해, `256×256` 안티에일리어싱 + Smooth 필터 기반의 전용 충격파·8방향 히트 스파크 스프라이트(`GetImpactShockwaveSprite`) 신설 및 `GetAuraRingSprite`도 `192×192` Smooth 안티에일리어싱 링으로 업그레이드
+  - 타격 충격파 최대 확산 크기를 콤팩트한 격투 게임 비율(`0.85~1.75배`, 기존 대비 약 1/3 면적)로 정돈하고, 타격 직후 순백 플래시 → 속성 컬러 전환 및 미세 회전 페이드아웃 연출 적용
 - **플레이어 근거리 물체 속성 급변 방지 (`Source/Physic/Public/FlyingObjectBase.h`, `Source/Physic/Private/FlyingObjectBase.cpp`)**:
   - 피버 타임 시작/종료 시 화면의 모든 물체가 일괄 변신해 플레이어 코앞에서 위험물·약점이 갑자기 바뀌던 문제 해결
   - 오브젝트별 피버 전환 상태(`bFeverConverted`)를 래치(Latch)하여 **피버 진입은 플레이어로부터 `760 UU` 이상**, **피버 종료 복귀는 `920 UU` 이상** 떨어진 예측 안전 거리에서만 전환되도록 제한 (근접한 황금 수정은 끝까지 만능 타격 유지)
