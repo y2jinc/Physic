@@ -417,7 +417,7 @@ void APhysicPlayerCharacter::ExecuteDodgeAbilityInternal()
 
 void APhysicPlayerCharacter::ExecutePunchAbilityInternal()
 {
-	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Swing, 1.05f);
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::PunchKiai, FMath::FRandRange(0.97f, 1.05f));
 	bIsAttacking = true;
 	ActiveAttackType = EAttackType::Punch;
 	AttackAnimTimer = 0.17f;
@@ -446,7 +446,7 @@ void APhysicPlayerCharacter::ExecutePunchAbilityInternal()
 
 void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
 {
-	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::Swing, 0.85f);
+	UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::KickKiai, FMath::FRandRange(0.96f, 1.04f));
 	bIsAttacking = true;
 	ActiveAttackType = EAttackType::Kick;
 	AttackAnimTimer = 0.22f;

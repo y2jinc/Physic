@@ -53,6 +53,172 @@ namespace
 		return (Wrapped < 0.5f) ? (4.0f * Wrapped - 1.0f) : (3.0f - 4.0f * Wrapped);
 	}
 
+	// 2차 공명 포먼트 필터 (인간 성도 공명 F1/F2/F3 구현)
+	struct FFormantResonator
+	{
+		float Y1 = 0.0f;
+		float Y2 = 0.0f;
+
+		float Process(float Input, float FreqHz, float BandwidthHz, float SampleRate)
+		{
+			const float R = FMath::Exp(-PI * BandwidthHz / SampleRate);
+			const float C1 = 2.0f * R * FMath::Cos(2.0f * PI * FreqHz / SampleRate);
+			const float C2 = -R * R;
+			const float Gain = (1.0f - R) * FMath::Sqrt(FMath::Max(0.05f, 1.0f - 2.0f * R * FMath::Cos(2.0f * PI * FreqHz / SampleRate) + R * R));
+			const float Out = Gain * Input + C1 * Y1 + C2 * Y2;
+			Y2 = Y1;
+			Y1 = Out;
+			return Out;
+		}
+	};
+
+	// 로젠버그(Rosenberg) 성대 펄스 파형: 기계적 사각파가 아닌 실제 성대 개폐(Glottal Pulse) 배음 구조
+	float RosenbergGlottalPulse(float Phase01)
+	{
+		constexpr float OpenPhase = 0.52f;
+		constexpr float ClosePhase = 0.16f;
+		if (Phase01 < OpenPhase)
+		{
+			const float T = Phase01 / OpenPhase;
+			return 0.5f * (1.0f - FMath::Cos(PI * T));
+		}
+		if (Phase01 < OpenPhase + ClosePhase)
+		{
+			const float T = (Phase01 - OpenPhase) / ClosePhase;
+			return FMath::Cos(0.5f * PI * T);
+		}
+		return 0.0f;
+	}
+
+	// 주먹(하ッ!/흡!/핫!) & 발차기(이야압!/하앗!/호압!) 3종 변주 무도가 기합 음성 PCM 생성 및 캐싱
+	const TArray<int16>& GetOrBuildKiaiPCM(bool bIsKick, int32 VariantIndex)
+	{
+		const int32 SafeVariant = ((VariantIndex % 3) + 3) % 3;
+		const int32 CacheSlot = (bIsKick ? 3 : 0) + SafeVariant;
+		static TArray<int16> KiaiCache[6];
+		if (KiaiCache[CacheSlot].Num() > 0)
+		{
+			return KiaiCache[CacheSlot];
+		}
+
+		struct FKiaiVoiceSpec
+		{
+			float DurationSec;
+			float F0Start;
+			float F0Peak;
+			float F0End;
+			float F1Start;
+			float F1End;
+			float F2Start;
+			float F2End;
+			float F3Freq;
+			float AspirationEnd;
+			float GritAmount;
+			float Volume;
+		};
+
+		// 0~2: 주먹 기합 ("하ッ!" / "흡!" / "핫!" — 짧고 폭발적인 단발 기합)
+		// 3~5: 발차기 기합 ("이야압!" / "하앗!" / "호압!" — F2 글라이드가 살아있는 강렬한 무도 기합)
+		static const FKiaiVoiceSpec Specs[6] = {
+			// Punch 0: "하ッ!" (선명한 개방 모음 /a/)
+			{ 0.165f, 178.0f, 212.0f, 132.0f, 700.0f, 740.0f, 1280.0f, 1180.0f, 2620.0f, 0.026f, 0.14f, 0.54f },
+			// Punch 1: "흡!" (단단하고 묵직한 /ʌ/ 기합)
+			{ 0.150f, 164.0f, 194.0f, 124.0f, 580.0f, 610.0f, 1120.0f, 1050.0f, 2520.0f, 0.024f, 0.16f, 0.54f },
+			// Punch 2: "핫!" (날카롭게 치고 빠지는 기합)
+			{ 0.172f, 188.0f, 224.0f, 138.0f, 730.0f, 760.0f, 1360.0f, 1240.0f, 2720.0f, 0.028f, 0.13f, 0.52f },
+
+			// Kick 0: "이야압!" (F2: 1980 -> 1220Hz 글라이드로 '야-' 발음 재현!)
+			{ 0.245f, 162.0f, 236.0f, 146.0f, 560.0f, 760.0f, 1980.0f, 1220.0f, 2680.0f, 0.030f, 0.17f, 0.58f },
+			// Kick 1: "하앗!" (강렬하고 거친 스트리트 파이터 톤)
+			{ 0.230f, 152.0f, 218.0f, 134.0f, 720.0f, 790.0f, 1340.0f, 1180.0f, 2600.0f, 0.032f, 0.19f, 0.58f },
+			// Kick 2: "호압!" (F2: 920 -> 1280Hz '오아-' 힘찬 발차기 기합)
+			{ 0.240f, 158.0f, 226.0f, 138.0f, 520.0f, 750.0f,  920.0f, 1280.0f, 2580.0f, 0.028f, 0.18f, 0.57f }
+		};
+
+		const FKiaiVoiceSpec& S = Specs[CacheSlot];
+		constexpr int32 SampleRate = BGMSampleRate;
+		const int32 NumSamples = FMath::Max(128, FMath::RoundToInt(S.DurationSec * SampleRate));
+
+		TArray<int16>& OutPCM = KiaiCache[CacheSlot];
+		OutPCM.SetNumUninitialized(NumSamples);
+
+		FFormantResonator Res1, Res2, Res3, WhooshRes;
+		float Phase01 = 0.0f;
+		float SubPhase01 = 0.0f;
+		float PrevGlottal = 0.0f;
+		float PrevNoise = 0.0f;
+		uint32 Rng = 0x9E3779B9u ^ (static_cast<uint32>(CacheSlot + 1) * 0x85EBCA6Bu);
+
+		for (int32 i = 0; i < NumSamples; ++i)
+		{
+			const float T = static_cast<float>(i) / static_cast<float>(SampleRate);
+			const float P = static_cast<float>(i) / static_cast<float>(NumSamples);
+
+			// 성대 피치 궤적: 초반 힘차게 상승(Peak ~ 28%) 후 격파 순간 묵직하게 하강
+			float F0 = S.F0Start;
+			if (P < 0.28f)
+			{
+				const float Up = P / 0.28f;
+				F0 = FMath::Lerp(S.F0Start, S.F0Peak, FMath::Sin(Up * PI * 0.5f));
+			}
+			else
+			{
+				const float Down = (P - 0.28f) / 0.72f;
+				F0 = FMath::Lerp(S.F0Peak, S.F0End, FMath::Pow(Down, 1.35f));
+			}
+
+			// 자연스러운 인간 성대 미세 지터(Jitter) 및 거친 호흡 노이즈
+			Rng = Rng * 1664525u + 1013904223u;
+			const float WhiteNoise = (static_cast<float>(Rng & 0xFFFFu) / 32768.0f) - 1.0f;
+			const float BreathNoise = WhiteNoise - PrevNoise * 0.35f;
+			PrevNoise = WhiteNoise;
+
+			const float Jitter = 1.0f + WhiteNoise * 0.016f;
+			Phase01 += (F0 * Jitter) / static_cast<float>(SampleRate);
+			if (Phase01 >= 1.0f) { Phase01 -= FMath::FloorToFloat(Phase01); }
+
+			SubPhase01 += (F0 * 0.5f) / static_cast<float>(SampleRate);
+			if (SubPhase01 >= 1.0f) { SubPhase01 -= FMath::FloorToFloat(SubPhase01); }
+
+			// 로젠버그 성대 펄스 미분(Radiation characteristic) + 흉성(Subharmonic) 거친 질감
+			const float Glottal = RosenbergGlottalPulse(Phase01);
+			const float GlottalDeriv = (Glottal - PrevGlottal) * 3.8f;
+			PrevGlottal = Glottal;
+
+			const float ChestGrit = (RosenbergGlottalPulse(SubPhase01) - 0.35f) * S.GritAmount;
+
+			// 초반 기식음('ㅎ' 폭발 호흡) -> 성대 발성('아/야') -> 날카로운 성문 폐쇄('ッ!')
+			const float AspEnv = FMath::Exp(-T / FMath::Max(0.008f, S.AspirationEnd)) * 0.72f;
+			const float VoiceAttack = FMath::Clamp((T - 0.007f) / 0.016f, 0.0f, 1.0f);
+			const float VoiceRelease = FMath::Clamp((S.DurationSec - T) / (bIsKick ? 0.032f : 0.022f), 0.0f, 1.0f);
+			const float VoiceEnv = VoiceAttack * FMath::Pow(VoiceRelease, 1.25f);
+
+			const float VocalSource = (GlottalDeriv + ChestGrit) * VoiceEnv + BreathNoise * (AspEnv + 0.14f * VoiceEnv);
+
+			// 포먼트 글라이드 (초반 48ms 동안 F1/F2가 자연스럽게 이동하여 '야/아/오아' 모음 형성)
+			const float GlideT = FMath::Clamp(T / (bIsKick ? 0.068f : 0.042f), 0.0f, 1.0f);
+			const float CurF1 = FMath::Lerp(S.F1Start, S.F1End, GlideT);
+			const float CurF2 = FMath::Lerp(S.F2Start, S.F2End, GlideT);
+
+			const float OutF1 = Res1.Process(VocalSource, CurF1, 95.0f, static_cast<float>(SampleRate));
+			const float OutF2 = Res2.Process(VocalSource, CurF2, 120.0f, static_cast<float>(SampleRate));
+			const float OutF3 = Res3.Process(VocalSource, S.F3Freq, 185.0f, static_cast<float>(SampleRate));
+
+			// 주먹/발이 공기를 가르는 짧은 풍절음(기계음 0, 순수 필터링 노이즈)
+			const float WhooshEnv = FMath::Sin(FMath::Clamp(P * 2.2f, 0.0f, 1.0f) * PI) * 0.20f;
+			const float Whoosh = WhooshRes.Process(WhiteNoise, bIsKick ? 340.0f : 520.0f, 240.0f, static_cast<float>(SampleRate)) * WhooshEnv;
+
+			const float VoiceMix = (OutF1 * 1.15f + OutF2 * 0.95f + OutF3 * 0.55f) + Whoosh;
+			const float SoftLimited = static_cast<float>(std::tanh(static_cast<double>(VoiceMix) * 1.65)) * S.Volume;
+			OutPCM[i] = static_cast<int16>(FMath::Clamp(FMath::RoundToInt(SoftLimited * 32000.0f), -32767, 32767));
+		}
+
+		return OutPCM;
+	}
+
+	int32 GPunchKiaiCounter = 0;
+	int32 GKickKiaiCounter = 0;
+
 	void ResetBGMHandles()
 	{
 		if (GBGMWorldTearDownHandle.IsValid())
@@ -133,6 +299,34 @@ void UPhysicAudioSynth::PlaySynthSound(const UObject* WorldContextObject, EPhysi
 	UWorld* World = WorldContextObject->GetWorld();
 	if (!World || World->bIsTearingDown)
 	{
+		return;
+	}
+
+	// 주먹·발차기 공격 시 기계음 대신 포먼트 합성 무도가 기합 소리(3종 자연 변주) 재생!
+	if (SoundType == EPhysicSoundType::PunchKiai || SoundType == EPhysicSoundType::KickKiai)
+	{
+		const bool bIsKick = (SoundType == EPhysicSoundType::KickKiai);
+		const int32 Variant = bIsKick ? (GKickKiaiCounter++ % 3) : (GPunchKiaiCounter++ % 3);
+		const TArray<int16>& KiaiPCM = GetOrBuildKiaiPCM(bIsKick, Variant);
+		if (KiaiPCM.Num() <= 0)
+		{
+			return;
+		}
+
+		USoundWaveProcedural* KiaiWave = NewObject<USoundWaveProcedural>(GetTransientPackage());
+		if (!KiaiWave)
+		{
+			return;
+		}
+
+		KiaiWave->SetSampleRate(BGMSampleRate);
+		KiaiWave->NumChannels = 1;
+		KiaiWave->Duration = static_cast<float>(KiaiPCM.Num()) / static_cast<float>(BGMSampleRate);
+		KiaiWave->SoundGroup = SOUNDGROUP_Effects;
+		KiaiWave->bLooping = false;
+		KiaiWave->QueueAudio(reinterpret_cast<const uint8*>(KiaiPCM.GetData()), KiaiPCM.Num() * sizeof(int16));
+
+		UGameplayStatics::PlaySound2D(World, KiaiWave, 1.0f, FMath::Clamp(PitchMultiplier, 0.88f, 1.14f));
 		return;
 	}
 

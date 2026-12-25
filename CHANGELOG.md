@@ -5,6 +5,8 @@
 ## [2026-12-25]
 
 ### Added
+- **주먹·발차기 공격 시 무도가 기합 사운드(포먼트 음성 합성) 적용 (`Source/Physic/Public/PhysicAudioSynth.h`, `Source/Physic/Private/PhysicAudioSynth.cpp`, `Source/Physic/Private/PhysicPlayerCharacter.cpp`)**:
+  - 기존 기계음 같은 사각파 스윙 비프(`EPhysicSoundType::Swing`)를 제거하고, 로젠버그 성대 펄스(Rosenberg Glottal Pulse) + 3밴드 성도 공명 포먼트 필터(`F1/F2/F3`) + 기식음 호흡 + 풍절음을 조합한 **무도가 기합 음성(`PunchKiai` 3종 "하ッ!/흡!/핫!", `KickKiai` 3종 "이야압!/하앗!/호압!")**으로 교체 및 PCM 캐싱 적용
 - **실행 시 타이틀 시작 대기 화면 및 `[▶ GAME START — 게임 시작]` 버튼 추가 (`PhysicGameState`, `PhysicGameMode`, `ObjectWaveSpawner`, `PhysicPlayerController`, `PhysicPlayerCharacter`, `PhysicHUDWidget`, `PhysicAutomationTests`)**:
   - 게임 실행 직후 바로 오브젝트가 날아오지 않고, 라이브 무대 위에 아케이드 타이틀 오버레이(`StartOverlay` / `StartMenuPanel`)가 표시되어 **`▶ GAME START — 게임 시작`** 버튼을 눌러야 라운드가 시작되도록 변경 (최고 기록 요약, 챌린지 모드 토글, 종료 버튼 포함; `-AutoDemo` 실행 시에는 기존처럼 즉시 자동 시작 유지)
   - 시작 대기 중에는 웨이브 스폰·플레이 타임·캐릭터 입력·일시정지 메뉴를 안전하게 차단하고 마우스 커서를 표시하며 BGM 볼륨을 부드럽게 덕킹

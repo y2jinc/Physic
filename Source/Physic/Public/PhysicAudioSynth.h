@@ -27,6 +27,8 @@ UENUM(BlueprintType)
 enum class EPhysicSoundType : uint8
 {
 	Swing,
+	PunchKiai,
+	KickKiai,
 	PunchShatter,
 	KickLaunch,
 	ChainExplosion,
