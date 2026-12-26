@@ -2,6 +2,14 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-12-26]
+
+### Added
+- **필살기(파동권 `[Q/L]`) 사용 가능 상태 시각·청각 연출 추가 (`PhysicPlayerCharacter`, `PhysicHUDWidget`, `PhysicAutomationTests`)**:
+  - 피버 게이지가 50% 이상 충전되어 필살기 발동이 가능해지는 순간 **청량한 에너지 차임 사운드 + 캐릭터 상단 `ULT READY! [Q/L]` 팝업** 발생
+  - 필살기 준비 완료 상태에서 캐릭터 주변에 **푸른 기공 오라(`StanceAuraSprite`) 맥동** 연출 및 하단 HUD 피버 바 상단에 **네온 시안-골드 맥동 배지(`⚡ 파동권 필살기 준비 완료! [Q / L] 발사! ⚡`)**와 시안 글로우 바 강조 표시
+  - 자동화 테스트(`Physic.UI.PauseMenuFlow`)에 50% 이상 충전 시 `IsUltimateReady()` 및 `IsUltimateReadyBadgeVisible()` 검증 추가
+
 ## [2026-12-25]
 
 ### Added

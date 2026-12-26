@@ -49,6 +49,9 @@ public:
 	void TriggerHealVisualEffect(int32 HealAmount = 1);
 	bool IsHealEffectActive() const;
 
+	/** 필살기 사용 가능 배지 표시 여부 조회 (자동화 테스트 검증용) */
+	bool IsUltimateReadyBadgeVisible() const;
+
 protected:
 	UFUNCTION()
 	void HandleStartGameButtonClicked();
@@ -125,6 +128,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UProgressBar> FeverBar;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> UltimateReadyBadgeBorder;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> UltimateReadyBadgeText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> FeedbackBannerBorder;

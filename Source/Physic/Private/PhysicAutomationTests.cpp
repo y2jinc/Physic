@@ -166,6 +166,14 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	GS->RegisterSuccessfulHit(200, EHitJudgement::Perfect, EAttackType::Punch, false, false);
 	Test->TestEqual(TEXT("Ultimate blast does not self-refill Fever gauge"), GS->GetFeverPercent(), FeverBeforeUltHit);
 
+	// 6b. 필살기 사용 가능(피버 50% 이상) 시각 배지 활성화 검증
+	HUD->RefreshHUD();
+	Test->TestFalse(TEXT("Ultimate ready badge hidden below 50% fever"), HUD->IsUltimateReadyBadgeVisible());
+	GS->AddFeverGauge(30.0f); // ~28% + 30% = ~58% (>= 50%)
+	HUD->RefreshHUD();
+	Test->TestTrue(TEXT("Character reports ultimate ready at >= 50% fever"), PlayerChar->IsUltimateReady());
+	Test->TestTrue(TEXT("Ultimate ready HUD badge displays at >= 50% fever"), HUD->IsUltimateReadyBadgeVisible());
+
 	// 7. 하트(HP) 회복 시각 이펙트 검증: 피격 후 회복 시 하트 회복 글로우/배지 이펙트 자동 활성화
 	GS->ApplyPlayerDamage(1, FText::FromString(TEXT("Test Damage")));
 	HUD->RefreshHUD();

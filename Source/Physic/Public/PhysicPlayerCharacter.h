@@ -83,6 +83,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	bool IsDamageInvincible() const { return DamageInvincibleTimer > 0.0f; }
 
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	bool IsUltimateReady() const;
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	float GetUltimateCooldownRemaining() const { return FMath::Max(0.0f, UltimateCooldownTimer); }
+
 	/** 타격 역경직(Hit Stop) 및 화면 흔들림 부여 */
 	void TriggerHitFeedback(float HitStopDuration, float ShakeIntensity);
 
@@ -166,6 +172,7 @@ private:
 	float DodgeRemainingTime = 0.0f;
 	float DodgeCooldownTimer = 0.0f;
 	float UltimateCooldownTimer = 0.0f;
+	bool bWasUltimateReady = false;
 	float StunRemainingTime = 0.0f;
 	float DamageInvincibleTimer = 0.0f;
 	float HitStopRemainingTime = 0.0f;

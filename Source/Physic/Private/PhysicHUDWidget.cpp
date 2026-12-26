@@ -280,8 +280,35 @@ void UPhysicHUDWidget::NativeOnInitialized()
 	}
 
 	// =========================================================================
-	// 4. 하단 중앙: 피버 게이지 바 & 조작법 안내 카드 (AutoSize + AutoWrap)
+	// 4. 하단 중앙: 피버 게이지 바 & 조작법 안내 카드 + 필살기 사용 가능 맥동 배지
 	// =========================================================================
+	UltimateReadyBadgeBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("UltimateReadyBadgeBorder"));
+	ApplyArcadeCardStyle(UltimateReadyBadgeBorder, FLinearColor(0.04f, 0.16f, 0.28f, 0.95f), FLinearColor(0.24f, 0.95f, 1.0f, 0.98f), 14.0f, 2.5f);
+	UltimateReadyBadgeBorder->SetPadding(FMargin(22.0f, 7.0f));
+	UltimateReadyBadgeBorder->SetClipping(EWidgetClipping::ClipToBounds);
+	UltimateReadyBadgeBorder->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* UltBadgeSlot = RootCanvas->AddChildToCanvas(UltimateReadyBadgeBorder))
+	{
+		UltBadgeSlot->SetAnchors(FAnchors(0.5f, 1.0f));
+		UltBadgeSlot->SetAlignment(FVector2D(0.5f, 1.0f));
+		UltBadgeSlot->SetPosition(FVector2D(0.0f, -112.0f));
+		UltBadgeSlot->SetAutoSize(true);
+		UltBadgeSlot->SetZOrder(18);
+	}
+
+	UltimateReadyBadgeText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("UltimateReadyBadgeText"));
+	UltimateReadyBadgeText->SetText(FText::FromString(TEXT("⚡ 파동권 필살기 준비 완료!  [Q / L]  발사! ⚡")));
+	UltimateReadyBadgeText->SetJustification(ETextJustify::Center);
+	FSlateFontInfo UltBadgeFont = UltimateReadyBadgeText->GetFont();
+	UltBadgeFont.Size = 18;
+	UltBadgeFont.OutlineSettings.OutlineSize = 2;
+	UltBadgeFont.OutlineSettings.OutlineColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.92f);
+	UltimateReadyBadgeText->SetFont(UltBadgeFont);
+	UltimateReadyBadgeText->SetColorAndOpacity(FSlateColor(FLinearColor(0.42f, 0.98f, 1.0f, 1.0f)));
+	UltimateReadyBadgeText->SetShadowOffset(FVector2D(1.5f, 1.5f));
+	UltimateReadyBadgeText->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f));
+	UltimateReadyBadgeBorder->SetContent(UltimateReadyBadgeText);
+
 	USizeBox* BottomSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("BottomSizeBox"));
 	BottomSizeBox->SetMinDesiredWidth(840.0f);
 	BottomSizeBox->SetMaxDesiredWidth(1040.0f);
@@ -883,6 +910,14 @@ bool UPhysicHUDWidget::IsHealEffectActive() const
 	return (Elapsed >= 0.0 && Elapsed < 1.35);
 }
 
+bool UPhysicHUDWidget::IsUltimateReadyBadgeVisible() const
+{
+	return UltimateReadyBadgeBorder
+		&& (UltimateReadyBadgeBorder->GetVisibility() == ESlateVisibility::Visible
+			|| UltimateReadyBadgeBorder->GetVisibility() == ESlateVisibility::SelfHitTestInvisible
+			|| UltimateReadyBadgeBorder->GetVisibility() == ESlateVisibility::HitTestInvisible);
+}
+
 void UPhysicHUDWidget::RefreshHUD()
 {
 	UWorld* World = GetWorld();
@@ -1050,12 +1085,45 @@ void UPhysicHUDWidget::RefreshHUD()
 		)));
 	}
 
+	const APhysicPlayerCharacter* UltPlayerChar = GetOwningPlayer() ? Cast<APhysicPlayerCharacter>(GetOwningPlayer()->GetPawn()) : nullptr;
+	const bool bUltReady = UltPlayerChar && UltPlayerChar->IsUltimateReady();
+	const float UltCooldownRem = UltPlayerChar ? UltPlayerChar->GetUltimateCooldownRemaining() : 0.0f;
+	const float RealPulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(World->GetRealTimeSeconds()) * 9.0f);
+
+	if (UltimateReadyBadgeBorder && UltimateReadyBadgeText)
+	{
+		if (bUltReady)
+		{
+			UltimateReadyBadgeBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			const FLinearColor BgA(0.03f, 0.14f, 0.26f, 0.94f);
+			const FLinearColor BgB(0.08f, 0.28f, 0.46f, 0.98f);
+			const FLinearColor OutA(0.20f, 0.88f, 1.0f, 0.85f);
+			const FLinearColor OutB(1.0f, 0.94f, 0.35f, 1.0f);
+			ApplyArcadeCardStyle(
+				UltimateReadyBadgeBorder,
+				FMath::Lerp(BgA, BgB, RealPulse),
+				FMath::Lerp(OutA, OutB, RealPulse),
+				14.0f,
+				2.5f);
+			UltimateReadyBadgeText->SetColorAndOpacity(FSlateColor(FMath::Lerp(
+				FLinearColor(0.45f, 0.96f, 1.0f, 1.0f),
+				FLinearColor(1.0f, 0.98f, 0.72f, 1.0f),
+				RealPulse)));
+			const float BadgeScale = 1.0f + 0.045f * RealPulse;
+			UltimateReadyBadgeBorder->SetRenderScale(FVector2D(BadgeScale, BadgeScale));
+		}
+		else
+		{
+			UltimateReadyBadgeBorder->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
 	if (FeverLabelText && FeverBar)
 	{
 		if (GS->IsFeverActive())
 		{
 			FeverLabelText->SetText(FText::FromString(FString::Printf(
-				TEXT("★ FEVER TIME ACTIVE! FREE SMASH ALL! (%.1fs) ★"),
+				TEXT("★ FEVER TIME ACTIVE! FREE SMASH ALL! (%.1fs)  |  ⚡ 필살기 [Q/L] 무료 발사! ★"),
 				GS->GetFeverRemainingTime()
 			)));
 			FeverBar->SetPercent(GS->GetFeverPercent());
@@ -1065,11 +1133,36 @@ void UPhysicHUDWidget::RefreshHUD()
 				ApplyArcadeCardStyle(BottomBarBorder, FLinearColor(0.14f, 0.09f, 0.02f, 0.94f), FLinearColor(1.0f, 0.92f, 0.28f, 0.98f), 12.0f, 2.5f);
 			}
 		}
-		else
+		else if (bUltReady)
 		{
 			FeverLabelText->SetText(FText::FromString(FString::Printf(
-				TEXT("FEVER GAUGE: %d%%"),
+				TEXT("FEVER GAUGE: %d%%  |  ⚡ 필살기(파동권) [Q / L] 사용 가능! ⚡"),
 				FMath::RoundToInt(GS->GetFeverPercent() * 100.0f)
+			)));
+			FeverBar->SetPercent(GS->GetFeverPercent());
+			FeverBar->SetFillColorAndOpacity(FMath::Lerp(
+				FLinearColor(0.18f, 0.88f, 1.0f, 1.0f),
+				FLinearColor(0.68f, 0.98f, 1.0f, 1.0f),
+				RealPulse));
+			if (BottomBarBorder)
+			{
+				ApplyArcadeCardStyle(
+					BottomBarBorder,
+					FLinearColor(0.03f, 0.09f, 0.18f, 0.92f),
+					FMath::Lerp(FLinearColor(0.22f, 0.86f, 1.0f, 0.88f), FLinearColor(1.0f, 0.92f, 0.35f, 0.96f), RealPulse),
+					12.0f,
+					2.5f);
+			}
+		}
+		else
+		{
+			const FString CooldownSuffix = (UltCooldownRem > 0.05f && GS->GetFeverPercent() >= 0.50f)
+				? FString::Printf(TEXT("  |  ⏳ 필살기 쿨다운 (%.1fs)"), UltCooldownRem)
+				: TEXT("  (50% 이상 시 필살기 [Q/L] 활성화)");
+			FeverLabelText->SetText(FText::FromString(FString::Printf(
+				TEXT("FEVER GAUGE: %d%%%s"),
+				FMath::RoundToInt(GS->GetFeverPercent() * 100.0f),
+				*CooldownSuffix
 			)));
 			FeverBar->SetPercent(GS->GetFeverPercent());
 			FeverBar->SetFillColorAndOpacity(FLinearColor(0.95f, 0.65f, 0.12f, 1.0f));

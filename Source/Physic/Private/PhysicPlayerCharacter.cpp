@@ -223,6 +223,7 @@ void APhysicPlayerCharacter::ResetCharacterForNewRound()
 	DodgeRemainingTime = 0.0f;
 	DodgeCooldownTimer = 0.0f;
 	UltimateCooldownTimer = 0.0f;
+	bWasUltimateReady = false;
 	StunRemainingTime = 0.0f;
 	DamageInvincibleTimer = 0.0f;
 	HitStopRemainingTime = 0.0f;
@@ -473,6 +474,17 @@ void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
 		ActiveHitWindowTimer = 0.0f;
 		AttackRecoveryTimer = 0.0f;
 	}
+}
+
+bool APhysicPlayerCharacter::IsUltimateReady() const
+{
+	const UWorld* World = GetWorld();
+	const APhysicGameState* GS = World ? World->GetGameState<APhysicGameState>() : nullptr;
+	if (!GS || GS->IsGameOver() || GS->IsWaitingToStart())
+	{
+		return false;
+	}
+	return (UltimateCooldownTimer <= 0.0f) && (GS->IsFeverActive() || GS->GetFeverPercent() >= 0.50f);
 }
 
 void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
@@ -907,25 +919,56 @@ void APhysicPlayerCharacter::Tick(float DeltaTime)
 		UpdateCharacterFlipbookVisuals();
 	}
 
-	// 회피 무적 또는 피버 모드 시 캐릭터 주변 오라 링 표시
+	// 필살기 사용 가능 전환 순간 알림(청량한 차임 + 월드 팝업) 및 캐릭터 주변 기공 오라 연출
+	const bool bUltReadyNow = IsUltimateReady();
+	if (bUltReadyNow && !bWasUltimateReady)
+	{
+		UPhysicAudioSynth::PlaySynthSound(this, EPhysicSoundType::FeverStart, 1.38f);
+		if (AbilitySystemComp)
+		{
+			AbilitySystemComp->TriggerPhysicGameplayCue(
+				PhysicGameplayTags::TAG_GameplayCue_Physic_HitImpact,
+				GetActorLocation() + FVector(0.0f, 0.0f, 125.0f),
+				FLinearColor(0.22f, 0.94f, 1.0f, 1.0f),
+				TEXT("ULT READY! [Q/L]"),
+				1.3f);
+		}
+	}
+	bWasUltimateReady = bUltReadyNow;
+
+	// 회피 무적 / 피버 모드 / 필살기 준비 완료 시 캐릭터 주변 오라 링 표시
 	if (StanceAuraSprite)
 	{
 		const APhysicGameState* GS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
 		const bool bFever = GS && GS->IsFeverActive();
+		const float PulseTime = GetWorld() ? static_cast<float>(GetWorld()->GetTimeSeconds()) : 0.0f;
+		const float PulseWave = 0.5f + 0.5f * FMath::Sin(PulseTime * 8.5f);
 		if (IsDodgingInvincible())
 		{
 			StanceAuraSprite->SetVisibility(true);
+			StanceAuraSprite->SetRelativeScale3D(FVector(1.0f, 1.0f, 1.0f));
 			StanceAuraSprite->SetSpriteColor(FLinearColor(0.15f, 0.95f, 1.0f, 0.85f));
 		}
 		else if (IsDamageInvincible())
 		{
 			StanceAuraSprite->SetVisibility(true);
+			StanceAuraSprite->SetRelativeScale3D(FVector(1.0f, 1.0f, 1.0f));
 			StanceAuraSprite->SetSpriteColor(FLinearColor(0.75f, 0.92f, 1.0f, 0.55f));
 		}
 		else if (bFever)
 		{
 			StanceAuraSprite->SetVisibility(true);
-			StanceAuraSprite->SetSpriteColor(FLinearColor(1.0f, 0.85f, 0.15f, 0.80f));
+			const float FeverScale = 1.02f + 0.06f * PulseWave;
+			StanceAuraSprite->SetRelativeScale3D(FVector(FeverScale, 1.0f, FeverScale));
+			StanceAuraSprite->SetSpriteColor(FLinearColor(1.0f, 0.85f, 0.15f, 0.72f + 0.16f * PulseWave));
+		}
+		else if (bUltReadyNow)
+		{
+			// 필살기(파동권) 사용 가능 시 푸른 기공 오라가 캐릭터 주변에서 맥동
+			StanceAuraSprite->SetVisibility(true);
+			const float UltScale = 0.94f + 0.10f * PulseWave;
+			StanceAuraSprite->SetRelativeScale3D(FVector(UltScale, 1.0f, UltScale));
+			StanceAuraSprite->SetSpriteColor(FLinearColor(0.16f, 0.88f, 1.0f, 0.42f + 0.28f * PulseWave));
 		}
 		else
 		{
