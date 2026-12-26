@@ -15,6 +15,10 @@
   - Brotli(q11) 사전 압축 기준 전체 웹 전송 용량 **`25.6 MB`** (`138.7 MB` 원본 대비 81.5% 절감), 릴리스 보안 스캔 `0 findings` 통과 (`PlayWasmGame.bat`으로 로컬 Chrome/Edge WebGPU 실행 가능)
 
 ### Balanced & Improved
+- **웹/PC 프레임 튐(Hitch) 제거 최적화 및 WebAudio BGM 볼륨 보강 (`PhysicSpriteFactory`, `PhysicAudioSynth`, `PhysicGameMode`, `FlyingObjectBase`, `DefaultEngine.ini`)**:
+  - `BeginPlay()` 시점에 전 캐릭터 플립북·오브젝트·이펙트(`PrewarmAllAssets`)와 BGM/기합/효과음 전체 PCM 버퍼(`PrewarmAudioCaches`)를 사전 예열·캐싱해 플레이 중 첫 타격/자세 전환 시 발생하던 스터터링 제거
+  - `AFlyingObjectBase::RefreshVisualAppearance()`에 상태 Dirty-Check를 적용해 매 프레임 불필요한 스프라이트 재설정 제거
+  - Wasm `MaxDevicePixelRatio`를 `1.5`로 최적화해 또렷한 HiDPI 화질과 안정적 60fps WebGPU 프레임 유지, WebAudio `-3dB` 헤드룸을 고려해 BGM 기본 음량 보강(`0.25 → 0.32`)
 - **실전 플레이테스트(Wave 1~7) 기반 난이도·게임성 4종 종합 밸런스 패치 (`PhysicGameState`, `PhysicPlayerCharacter`, `FlyingObjectBase`, `ObjectWaveSpawner`, `PhysicAutomationTests`)**:
   1. **피버·파동권 후반 밸런스 조정**: 볼링 연쇄 피버 충전량 점감(`5.2% → 1.8%`), 피버 종료 후 `4.5초` 완만 충전 구간(`35%`), 기공 공명 특성 상한 조정(`+8%/단계, 최대 1.24x`), 피버 중 무료 파동권 쿨다운 `4.5초` 적용으로 후반부 무한 피버 난이도 역전 현상 해소
   2. **아케이드 랭크 등급 컷 재설계**: `C(<15K) / B(15K+) / A(40K+) / S(85K+) / S+(160K+) / SS(280K+)` 6단계로 상향 개편해 중·후반 기록 갱신 목표감 강화

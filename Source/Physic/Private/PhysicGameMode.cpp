@@ -5,6 +5,8 @@
 #include "PhysicStageScenery.h"
 #include "ObjectWaveSpawner.h"
 #include "FragmentPoolSubsystem.h"
+#include "PhysicAudioSynth.h"
+#include "PhysicSpriteFactory.h"
 #include "PhysicTypes.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -27,6 +29,10 @@ void APhysicGameMode::BeginPlay()
 
 	EnsureStageAndSpawner();
 
+	// 게임 시작 전(타이틀 화면 뒤) 모든 2D 스프라이트·플립북 및 BGM/효과음 PCM 캐시를 사전 예열해 플레이 중 프레임 튐 제거
+	UPhysicSpriteFactory::PrewarmAllAssets();
+	UPhysicAudioSynth::PrewarmAudioCaches();
+
 	if (UWorld* World = GetWorld())
 	{
 		if (UFragmentPoolSubsystem* FragPool = World->GetSubsystem<UFragmentPoolSubsystem>())
@@ -48,6 +54,10 @@ void APhysicGameMode::BeginPlay()
 void APhysicGameMode::PrepareTitleScreen()
 {
 	EnsureStageAndSpawner();
+
+	// 게임 시작 전(타이틀 화면 뒤) 모든 2D 스프라이트·플립북 및 BGM/효과음 PCM 캐시를 사전 예열해 플레이 중 프레임 튐 제거
+	UPhysicSpriteFactory::PrewarmAllAssets();
+	UPhysicAudioSynth::PrewarmAudioCaches();
 
 	UWorld* World = GetWorld();
 	if (!World)
@@ -154,6 +164,10 @@ void APhysicGameMode::Tick(float DeltaTime)
 void APhysicGameMode::RestartRound()
 {
 	EnsureStageAndSpawner();
+
+	// 게임 시작 전(타이틀 화면 뒤) 모든 2D 스프라이트·플립북 및 BGM/효과음 PCM 캐시를 사전 예열해 플레이 중 프레임 튐 제거
+	UPhysicSpriteFactory::PrewarmAllAssets();
+	UPhysicAudioSynth::PrewarmAudioCaches();
 
 	UWorld* World = GetWorld();
 	if (!World)

@@ -51,6 +51,9 @@ class PHYSIC_API UPhysicAudioSynth : public UObject
 	GENERATED_BODY()
 
 public:
+	/** 게임 시작 전 BGM 및 모든 기합·효과음 PCM 버퍼를 사전 합성·캐싱해 플레이 중 프레임 튐 방지 */
+	static void PrewarmAudioCaches();
+
 	/** 지정한 효과음을 즉시 합성하여 2D 사운드로 재생합니다. */
 	static void PlaySynthSound(const UObject* WorldContextObject, EPhysicSoundType SoundType, float PitchMultiplier = 1.0f);
 

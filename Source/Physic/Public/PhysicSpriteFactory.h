@@ -21,6 +21,9 @@ class PHYSIC_API UPhysicSpriteFactory : public UObject
 	GENERATED_BODY()
 
 public:
+	/** 게임 시작 전(타이틀 화면) 모든 캐릭터·오브젝트·이펙트·파편 텍스처를 사전 예열해 플레이 중 프레임 튐(Hitch) 방지 */
+	static void PrewarmAllAssets();
+
 	/** 캐릭터 자세 및 공격 상태에 맞는 PaperFlipbook 반환 */
 	static UPaperFlipbook* GetCharacterFlipbook(ECharacterStance Stance, bool bIsAttacking, EAttackType AttackType);
 

@@ -70,6 +70,7 @@ void AFlyingObjectBase::ActivateFlyingObject(const FFlyingObjectWaveRow& WaveCon
 	bHasTriggeredDodgeBonus = false;
 	bDeflectedByMismatch = false;
 	bArmorBrokenCore = false;
+	bVisualCacheValid = false;
 	const APhysicGameState* InitGS = GetWorld() ? GetWorld()->GetGameState<APhysicGameState>() : nullptr;
 	bFeverConverted = (InitGS && InitGS->IsFeverActive());
 	const int32 InitWave = InitGS ? InitGS->GetStageWaveNumber() : 1;
@@ -170,6 +171,20 @@ EObjectWeakness AFlyingObjectBase::GetEffectiveWeakness() const
 void AFlyingObjectBase::RefreshVisualAppearance()
 {
 	const EObjectWeakness EffectiveWeakness = GetEffectiveWeakness();
+	if (bVisualCacheValid
+		&& CachedVisualWeakness == EffectiveWeakness
+		&& CachedVisualBossHits == BossArmorHitsRemaining
+		&& CachedVisualArmorBroken == bArmorBrokenCore
+		&& CachedVisualReflected == bIsReflected)
+	{
+		return;
+	}
+	bVisualCacheValid = true;
+	CachedVisualWeakness = EffectiveWeakness;
+	CachedVisualBossHits = BossArmorHitsRemaining;
+	CachedVisualArmorBroken = bArmorBrokenCore;
+	CachedVisualReflected = bIsReflected;
+
 	const bool bHeavyTwoPunchBoss = (EffectiveWeakness == EObjectWeakness::BossArmored && BossArmorHitsRemaining >= 2);
 	const bool bSinglePunchBoss = (EffectiveWeakness == EObjectWeakness::BossArmored && BossArmorHitsRemaining == 1);
 	const bool bExposedBossCore = (bArmorBrokenCore && EffectiveWeakness == EObjectWeakness::KickOnly && !bIsReflected);

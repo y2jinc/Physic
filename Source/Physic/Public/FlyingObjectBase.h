@@ -90,6 +90,11 @@ private:
 	bool bArmorBrokenCore = false;
 	bool bFeverConverted = false;
 	int32 BossArmorHitsRemaining = 1;
+	bool bVisualCacheValid = false;
+	EObjectWeakness CachedVisualWeakness = EObjectWeakness::PunchOnly;
+	int32 CachedVisualBossHits = -1;
+	bool CachedVisualArmorBroken = false;
+	bool CachedVisualReflected = false;
 
 	FVector Velocity2D = FVector::ZeroVector;
 	float GravityAccelZ = 0.0f;

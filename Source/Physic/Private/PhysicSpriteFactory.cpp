@@ -2227,4 +2227,51 @@ UPaperSprite* UPhysicSpriteFactory::GetFloorTileSprite(float WidthUU, float Heig
 	return CreateSpriteFromPixels(KeyName, W, H, WidthUU, HeightUU, Pixels);
 }
 
+void UPhysicSpriteFactory::PrewarmAllAssets()
+{
+	// 1) 캐릭터 전 자세·공격 플립북 사전 디코딩 및 GPU 텍스처 업로드
+	const ECharacterStance AllStances[] = {
+		ECharacterStance::Standing,
+		ECharacterStance::Jumping,
+		ECharacterStance::Crouching,
+		ECharacterStance::Dodging,
+		ECharacterStance::Stunned
+	};
+	for (ECharacterStance Stance : AllStances)
+	{
+		GetCharacterFlipbook(Stance, false, EAttackType::Punch);
+		GetCharacterFlipbook(Stance, true, EAttackType::Punch);
+		GetCharacterFlipbook(Stance, true, EAttackType::Kick);
+	}
+
+	// 2) 공격 궤적, 파동권, 충격파, 오라 링, 보스 배지 사전 생성
+	GetAttackSlashSprite(EAttackType::Punch);
+	GetAttackSlashSprite(EAttackType::Kick);
+	GetHadoukenSprite();
+	GetImpactShockwaveSprite(64.0f);
+	GetAuraRingSprite(38.0f);
+	GetAuraRingSprite(44.0f);
+	GetAuraRingSprite(95.0f);
+	GetBossArmorBadgeSprite(0);
+	GetBossArmorBadgeSprite(1);
+	GetBossArmorBadgeSprite(2);
+
+	// 3) 날아오는 오브젝트 5종 및 파편 4종 사전 로드
+	const EObjectWeakness AllWeaknesses[] = {
+		EObjectWeakness::PunchOnly,
+		EObjectWeakness::KickOnly,
+		EObjectWeakness::FreeHit,
+		EObjectWeakness::BossArmored,
+		EObjectWeakness::HazardUnbreakable
+	};
+	for (EObjectWeakness W : AllWeaknesses)
+	{
+		GetFlyingObjectSprite(W);
+	}
+	for (int32 i = 0; i < 4; ++i)
+	{
+		GetFragmentSprite(i);
+	}
+}
+
 

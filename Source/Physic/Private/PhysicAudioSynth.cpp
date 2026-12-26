@@ -219,6 +219,70 @@ namespace
 	int32 GPunchKiaiCounter = 0;
 	int32 GKickKiaiCounter = 0;
 
+	// 일반 효과음(EPhysicSoundType) PCM 캐시 — 매 타격마다 삼각함수 합성 반복에 의한 Wasm 프레임 튐 제거
+	const TArray<int16>& GetOrBuildSynthSFXPCM(EPhysicSoundType SoundType)
+	{
+		const int32 Slot = static_cast<int32>(SoundType);
+		static TArray<int16> SFXCache[16];
+		if (Slot >= 0 && Slot < 16 && SFXCache[Slot].Num() > 0)
+		{
+			return SFXCache[Slot];
+		}
+
+		constexpr int32 SampleRate = BGMSampleRate;
+		float Duration = 0.14f;
+		float StartFreq = 260.0f;
+		float EndFreq = 80.0f;
+		float NoiseMix = 0.25f;
+		float Volume = 0.42f;
+		bool bDualTone = false;
+
+		switch (SoundType)
+		{
+		case EPhysicSoundType::Swing:             Duration = 0.07f; StartFreq = 420.0f; EndFreq = 160.0f; NoiseMix = 0.45f; Volume = 0.22f; break;
+		case EPhysicSoundType::PunchShatter:      Duration = 0.16f; StartFreq = 220.0f; EndFreq = 55.0f;  NoiseMix = 0.65f; Volume = 0.48f; break;
+		case EPhysicSoundType::KickLaunch:        Duration = 0.20f; StartFreq = 160.0f; EndFreq = 580.0f; NoiseMix = 0.30f; Volume = 0.50f; bDualTone = true; break;
+		case EPhysicSoundType::ChainExplosion:    Duration = 0.18f; StartFreq = 320.0f; EndFreq = 95.0f;  NoiseMix = 0.55f; Volume = 0.52f; bDualTone = true; break;
+		case EPhysicSoundType::ArmorCrack:        Duration = 0.15f; StartFreq = 520.0f; EndFreq = 180.0f; NoiseMix = 0.40f; Volume = 0.48f; bDualTone = true; break;
+		case EPhysicSoundType::UltimateShockwave: Duration = 0.42f; StartFreq = 480.0f; EndFreq = 48.0f;  NoiseMix = 0.50f; Volume = 0.60f; bDualTone = true; break;
+		case EPhysicSoundType::Jump:              Duration = 0.11f; StartFreq = 240.0f; EndFreq = 540.0f; NoiseMix = 0.05f; Volume = 0.28f; break;
+		case EPhysicSoundType::Dodge:             Duration = 0.12f; StartFreq = 620.0f; EndFreq = 260.0f; NoiseMix = 0.35f; Volume = 0.32f; break;
+		case EPhysicSoundType::MismatchStun:      Duration = 0.22f; StartFreq = 150.0f; EndFreq = 90.0f;  NoiseMix = 0.20f; Volume = 0.45f; break;
+		case EPhysicSoundType::PlayerHurt:        Duration = 0.28f; StartFreq = 190.0f; EndFreq = 52.0f;  NoiseMix = 0.60f; Volume = 0.55f; break;
+		case EPhysicSoundType::FeverStart:        Duration = 0.36f; StartFreq = 330.0f; EndFreq = 880.0f; NoiseMix = 0.12f; Volume = 0.52f; bDualTone = true; break;
+		default: break;
+		}
+
+		const int32 NumSamples = FMath::Max(64, FMath::RoundToInt(Duration * SampleRate));
+		TArray<int16>& OutPCM = SFXCache[FMath::Clamp(Slot, 0, 15)];
+		OutPCM.SetNumUninitialized(NumSamples);
+
+		float Phase = 0.0f;
+		float Phase2 = 0.0f;
+		uint32 RngState = 0x13579BDFu ^ (static_cast<uint32>(Slot + 1) * 0x9E3779B1u);
+
+		for (int32 i = 0; i < NumSamples; ++i)
+		{
+			const float Progress = static_cast<float>(i) / static_cast<float>(NumSamples);
+			const float Envelope = FMath::Pow(1.0f - Progress, 1.35f);
+			const float CurFreq = FMath::Lerp(StartFreq, EndFreq, Progress);
+
+			Phase += (CurFreq * 2.0f * PI) / static_cast<float>(SampleRate);
+			Phase2 += (CurFreq * 1.5f * 2.0f * PI) / static_cast<float>(SampleRate);
+
+			const float Tone1 = (FMath::Sin(Phase) >= 0.0f ? 0.65f : -0.65f) + 0.35f * FMath::Sin(Phase);
+			const float Tone2 = bDualTone ? (0.5f * FMath::Sin(Phase2)) : 0.0f;
+
+			RngState = RngState * 1664525u + 1013904223u;
+			const float Noise = (static_cast<float>(RngState & 0xFFFFu) / 32768.0f) - 1.0f;
+
+			const float Mixed = FMath::Lerp(Tone1 + Tone2, Noise, NoiseMix) * Envelope * Volume;
+			OutPCM[i] = static_cast<int16>(FMath::Clamp(FMath::RoundToInt(Mixed * 32000.0f), -32767, 32767));
+		}
+
+		return OutPCM;
+	}
+
 	void ResetBGMHandles()
 	{
 		if (GBGMWorldTearDownHandle.IsValid())
@@ -289,6 +353,36 @@ int32 UPhysicLoopingBGMWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 N
 	return NumSamples;
 }
 
+void UPhysicAudioSynth::PrewarmAudioCaches()
+{
+	int32 SampleRate = BGMSampleRate;
+	GetOrBuildBGMLoopPCM(SampleRate);
+
+	for (int32 v = 0; v < 3; ++v)
+	{
+		GetOrBuildKiaiPCM(false, v);
+		GetOrBuildKiaiPCM(true, v);
+	}
+
+	const EPhysicSoundType AllTypes[] = {
+		EPhysicSoundType::Swing,
+		EPhysicSoundType::PunchShatter,
+		EPhysicSoundType::KickLaunch,
+		EPhysicSoundType::ChainExplosion,
+		EPhysicSoundType::ArmorCrack,
+		EPhysicSoundType::UltimateShockwave,
+		EPhysicSoundType::Jump,
+		EPhysicSoundType::Dodge,
+		EPhysicSoundType::MismatchStun,
+		EPhysicSoundType::PlayerHurt,
+		EPhysicSoundType::FeverStart
+	};
+	for (EPhysicSoundType T : AllTypes)
+	{
+		GetOrBuildSynthSFXPCM(T);
+	}
+}
+
 void UPhysicAudioSynth::PlaySynthSound(const UObject* WorldContextObject, EPhysicSoundType SoundType, float PitchMultiplier)
 {
 	if (!WorldContextObject)
@@ -302,166 +396,23 @@ void UPhysicAudioSynth::PlaySynthSound(const UObject* WorldContextObject, EPhysi
 		return;
 	}
 
-	// 주먹·발차기 공격 시 기계음 대신 포먼트 합성 무도가 기합 소리(3종 자연 변주) 재생!
+	const TArray<int16>* PCMToPlay = nullptr;
+	float PlayPitch = FMath::Clamp(PitchMultiplier, 0.75f, 2.2f);
 	if (SoundType == EPhysicSoundType::PunchKiai || SoundType == EPhysicSoundType::KickKiai)
 	{
 		const bool bIsKick = (SoundType == EPhysicSoundType::KickKiai);
 		const int32 Variant = bIsKick ? (GKickKiaiCounter++ % 3) : (GPunchKiaiCounter++ % 3);
-		const TArray<int16>& KiaiPCM = GetOrBuildKiaiPCM(bIsKick, Variant);
-		if (KiaiPCM.Num() <= 0)
-		{
-			return;
-		}
+		PCMToPlay = &GetOrBuildKiaiPCM(bIsKick, Variant);
+		PlayPitch = FMath::Clamp(PitchMultiplier, 0.88f, 1.14f);
+	}
+	else
+	{
+		PCMToPlay = &GetOrBuildSynthSFXPCM(SoundType);
+	}
 
-		USoundWaveProcedural* KiaiWave = NewObject<USoundWaveProcedural>(GetTransientPackage());
-		if (!KiaiWave)
-		{
-			return;
-		}
-
-		KiaiWave->SetSampleRate(BGMSampleRate);
-		KiaiWave->NumChannels = 1;
-		KiaiWave->Duration = static_cast<float>(KiaiPCM.Num()) / static_cast<float>(BGMSampleRate);
-		KiaiWave->SoundGroup = SOUNDGROUP_Effects;
-		KiaiWave->bLooping = false;
-		KiaiWave->QueueAudio(reinterpret_cast<const uint8*>(KiaiPCM.GetData()), KiaiPCM.Num() * sizeof(int16));
-
-		UGameplayStatics::PlaySound2D(World, KiaiWave, 1.0f, FMath::Clamp(PitchMultiplier, 0.88f, 1.14f));
+	if (!PCMToPlay || PCMToPlay->Num() <= 0)
+	{
 		return;
-	}
-
-	constexpr int32 SampleRate = 22050;
-	float Duration = 0.14f;
-	float StartFreq = 260.0f;
-	float EndFreq = 80.0f;
-	float NoiseMix = 0.25f;
-	float Volume = 0.42f;
-	bool bDualTone = false;
-
-	switch (SoundType)
-	{
-	case EPhysicSoundType::Swing:
-		Duration = 0.07f;
-		StartFreq = 420.0f;
-		EndFreq = 160.0f;
-		NoiseMix = 0.45f;
-		Volume = 0.22f;
-		break;
-
-	case EPhysicSoundType::PunchShatter:
-		Duration = 0.16f;
-		StartFreq = 220.0f;
-		EndFreq = 55.0f;
-		NoiseMix = 0.65f;
-		Volume = 0.48f;
-		break;
-
-	case EPhysicSoundType::KickLaunch:
-		Duration = 0.20f;
-		StartFreq = 160.0f;
-		EndFreq = 580.0f;
-		NoiseMix = 0.30f;
-		Volume = 0.50f;
-		bDualTone = true;
-		break;
-
-	case EPhysicSoundType::ChainExplosion:
-		Duration = 0.18f;
-		StartFreq = 320.0f * FMath::Clamp(PitchMultiplier, 0.8f, 2.4f);
-		EndFreq = 95.0f * FMath::Clamp(PitchMultiplier, 0.8f, 2.0f);
-		NoiseMix = 0.55f;
-		Volume = 0.52f;
-		bDualTone = true;
-		break;
-
-	case EPhysicSoundType::ArmorCrack:
-		Duration = 0.15f;
-		StartFreq = 520.0f;
-		EndFreq = 180.0f;
-		NoiseMix = 0.40f;
-		Volume = 0.48f;
-		bDualTone = true;
-		break;
-
-	case EPhysicSoundType::UltimateShockwave:
-		Duration = 0.42f;
-		StartFreq = 480.0f;
-		EndFreq = 48.0f;
-		NoiseMix = 0.50f;
-		Volume = 0.60f;
-		bDualTone = true;
-		break;
-
-	case EPhysicSoundType::Jump:
-		Duration = 0.11f;
-		StartFreq = 240.0f;
-		EndFreq = 540.0f;
-		NoiseMix = 0.05f;
-		Volume = 0.28f;
-		break;
-
-	case EPhysicSoundType::Dodge:
-		Duration = 0.12f;
-		StartFreq = 620.0f;
-		EndFreq = 260.0f;
-		NoiseMix = 0.35f;
-		Volume = 0.32f;
-		break;
-
-	case EPhysicSoundType::MismatchStun:
-		Duration = 0.22f;
-		StartFreq = 150.0f;
-		EndFreq = 90.0f;
-		NoiseMix = 0.20f;
-		Volume = 0.45f;
-		break;
-
-	case EPhysicSoundType::PlayerHurt:
-		Duration = 0.28f;
-		StartFreq = 190.0f;
-		EndFreq = 52.0f;
-		NoiseMix = 0.60f;
-		Volume = 0.55f;
-		break;
-
-	case EPhysicSoundType::FeverStart:
-		Duration = 0.36f;
-		StartFreq = 330.0f;
-		EndFreq = 880.0f;
-		NoiseMix = 0.12f;
-		Volume = 0.52f;
-		bDualTone = true;
-		break;
-	}
-
-	const int32 NumSamples = FMath::Max(64, FMath::RoundToInt(Duration * SampleRate));
-	TArray<int16> PCMBuffer;
-	PCMBuffer.SetNumUninitialized(NumSamples);
-
-	float Phase = 0.0f;
-	float Phase2 = 0.0f;
-	uint32 RngState = 0x13579BDFu;
-
-	for (int32 i = 0; i < NumSamples; ++i)
-	{
-		const float Progress = static_cast<float>(i) / static_cast<float>(NumSamples);
-		const float Envelope = FMath::Pow(1.0f - Progress, 1.35f);
-		const float CurFreq = FMath::Lerp(StartFreq, EndFreq, Progress);
-
-		Phase += (CurFreq * 2.0f * PI) / static_cast<float>(SampleRate);
-		Phase2 += (CurFreq * 1.5f * 2.0f * PI) / static_cast<float>(SampleRate);
-
-		// Square + Sine hybrid wave
-		const float Tone1 = (FMath::Sin(Phase) >= 0.0f ? 0.65f : -0.65f) + 0.35f * FMath::Sin(Phase);
-		const float Tone2 = bDualTone ? (0.5f * FMath::Sin(Phase2)) : 0.0f;
-
-		// Fast LCG pseudo-random noise
-		RngState = RngState * 1664525u + 1013904223u;
-		const float Noise = (static_cast<float>(RngState & 0xFFFFu) / 32768.0f) - 1.0f;
-
-		const float Mixed = FMath::Lerp(Tone1 + Tone2, Noise, NoiseMix) * Envelope * Volume;
-		const int32 SampleInt = FMath::Clamp(FMath::RoundToInt(Mixed * 32000.0f), -32767, 32767);
-		PCMBuffer[i] = static_cast<int16>(SampleInt);
 	}
 
 	USoundWaveProcedural* SynthWave = NewObject<USoundWaveProcedural>(GetTransientPackage());
@@ -470,14 +421,14 @@ void UPhysicAudioSynth::PlaySynthSound(const UObject* WorldContextObject, EPhysi
 		return;
 	}
 
-	SynthWave->SetSampleRate(SampleRate);
+	SynthWave->SetSampleRate(BGMSampleRate);
 	SynthWave->NumChannels = 1;
-	SynthWave->Duration = Duration;
+	SynthWave->Duration = static_cast<float>(PCMToPlay->Num()) / static_cast<float>(BGMSampleRate);
 	SynthWave->SoundGroup = SOUNDGROUP_Effects;
 	SynthWave->bLooping = false;
-	SynthWave->QueueAudio(reinterpret_cast<const uint8*>(PCMBuffer.GetData()), PCMBuffer.Num() * sizeof(int16));
+	SynthWave->QueueAudio(reinterpret_cast<const uint8*>(PCMToPlay->GetData()), PCMToPlay->Num() * sizeof(int16));
 
-	UGameplayStatics::PlaySound2D(World, SynthWave);
+	UGameplayStatics::PlaySound2D(World, SynthWave, 1.0f, PlayPitch);
 }
 
 const TArray<int16>& UPhysicAudioSynth::GetOrBuildBGMLoopPCM(int32& OutSampleRate)
@@ -940,8 +891,9 @@ void UPhysicAudioSynth::TickBGM(UWorld* World, bool bBGMEnabled, bool bFeverActi
 		AudioComp->Play(0.0f);
 	}
 
-	// 피버 타임(약간의 피치/에너지 상승) & 일시정지/게임오버(부드러운 볼륨 덕킹) 동적 보간
-	const float TargetVolume = bDuckVolume ? 0.10f : (bFeverActive ? 0.29f : 0.25f);
+	// 피버 타임(약간의 피치/에너지 상승) & 일시정지/타이틀/게임오버(부드러운 볼륨 덕킹) 동적 보간
+	// (WebAudio -3dB 헤드룸 환경에서도 명확히 들리도록 기본 음량 보강)
+	const float TargetVolume = bDuckVolume ? 0.16f : (bFeverActive ? 0.38f : 0.32f);
 	const float TargetPitch = bDuckVolume ? 0.98f : (bFeverActive ? 1.045f : 1.0f);
 	GBGMCurrentVolume = FMath::Lerp(GBGMCurrentVolume, TargetVolume, 0.12f);
 	GBGMCurrentPitch = FMath::Lerp(GBGMCurrentPitch, TargetPitch, 0.10f);
