@@ -5,6 +5,8 @@
 ## [2026-12-26]
 
 ### Packaged
+- **Wasm 웹 버전 고해상도(HiDPI) 렌더링 설정 적용 (`Config/DefaultEngine.ini`, `Dist/Wasm/index.html`)**:
+  - `[/Script/WasmTargetPlatform.WasmTargetSettings]`에 `MaxDevicePixelRatio=2.0` (`ue-max-dpr=2`) 및 `PageArgs`에 `-WebScreenPercentage=100`을 추가해 QHD/4K 및 Windows 배율 모니터에서도 2D 캐릭터·HUD가 PC 네이티브와 동일하게 또렷한 해상도로 렌더링되도록 개선
 - **최신 버전 UE 5.9 Wasm (WebAssembly + WebGPU) Shipping 웹 빌드 패키징 완료 (`Dist/Wasm/`)**:
   - 최신 모든 기능(타이틀 시작 화면, 보스 타격 단계 배지, 근거리 급변 방지, 심리스 BGM, 콤팩트 히트 스파크, 무도가 기합 사운드, Unlit 판정 텍스트, 전방 압력파 주먹 이펙트, 필살기 준비 연출, 4종 밸런스 패치)을 반영한 `Physic-Wasm-Shipping.wasm` 빌드·쿠킹·패키징 완료
   - Brotli(q11) 사전 압축 기준 전체 웹 전송 용량 **`25.6 MB`** (`138.7 MB` 원본 대비 81.5% 절감), 릴리스 보안 스캔 `0 findings` 통과 (`PlayWasmGame.bat`으로 로컬 Chrome/Edge WebGPU 실행 가능)
