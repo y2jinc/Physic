@@ -1,0 +1,61 @@
+name: Deploy UE 5.9 Wasm to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Dist/Wasm/**'
+      - '.github/workflows/deploy-wasm-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install brotli
+        run: sudo apt-get update && sudo apt-get install -y brotli
+
+      - name: Prepare Wasm site and decompress .wasm.br
+        run: |
+          rm -rf _site
+          cp -r Dist/Wasm _site
+          WASM_BR="_site/Physic/Binaries/Wasm/Physic-Wasm-Shipping.wasm.br"
+          WASM_OUT="_site/Physic/Binaries/Wasm/Physic-Wasm-Shipping.wasm"
+          if [ ! -f "$WASM_OUT" ] && [ -f "$WASM_BR" ]; then
+            echo "Decompressing $WASM_BR -> $WASM_OUT ..."
+            brotli -d -k -f "$WASM_BR" -o "$WASM_OUT"
+          fi
+          ls -lh "$WASM_OUT"
+          touch _site/.nojekyll
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -5,6 +5,9 @@
 ## [2026-12-26]
 
 ### Packaged
+- **GitHub Pages Wasm 웹 버전 자동 배포 워크플로 세팅 (`.github/workflows/deploy-wasm-pages.yml`, `.gitignore`, `Dist/Wasm/`)**:
+  - GitHub 100 MB 단일 파일 푸시 제한을 회피하기 위해 `.gitignore`에서 131 MB 비압축 `Physic-Wasm-Shipping.wasm`만 제외하고 `24 MB` Brotli 압축본(`Physic-Wasm-Shipping.wasm.br`) 및 웹 에셋(`Dist/Wasm/`)을 추적하도록 구성
+  - `main` 브랜치 푸시 또는 수동 실행 시 GitHub Actions가 자동으로 `brotli -d`로 `.wasm`을 복원하고 `.nojekyll`을 생성해 `actions/deploy-pages`로 GitHub Pages에 자동 배포
 - **Wasm 웹 버전 고해상도(HiDPI) 렌더링 설정 적용 (`Config/DefaultEngine.ini`, `Dist/Wasm/index.html`)**:
   - `[/Script/WasmTargetPlatform.WasmTargetSettings]`에 `MaxDevicePixelRatio=2.0` (`ue-max-dpr=2`) 및 `PageArgs`에 `-WebScreenPercentage=100`을 추가해 QHD/4K 및 Windows 배율 모니터에서도 2D 캐릭터·HUD가 PC 네이티브와 동일하게 또렷한 해상도로 렌더링되도록 개선
 - **최신 버전 UE 5.9 Wasm (WebAssembly + WebGPU) Shipping 웹 빌드 패키징 완료 (`Dist/Wasm/`)**:

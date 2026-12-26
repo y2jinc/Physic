@@ -1,11 +1,14 @@
 # Unreal Engine 5 .gitignore
 
 # Compiled source files & build outputs
-Binaries/
-Intermediate/
-Saved/
-DerivedDataCache/
-Dist/
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/Dist/*
+!/Dist/Wasm/
+# GitHub 100MB 단일 파일 제한 회피: 131MB 비압축 .wasm은 제외하고 24MB .wasm.br만 커밋 (GitHub Actions 배포 시 자동 복원)
+/Dist/Wasm/Physic/Binaries/Wasm/Physic-Wasm-Shipping.wasm
 
 # Visual Studio / Rider / IDE files
 .vs/
