@@ -39,6 +39,19 @@ jobs:
             brotli -d -k -f "$WASM_BR" -o "$WASM_OUT"
           fi
           ls -lh "$WASM_OUT"
+          python3 -c '
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path("_site")
+          entries = json.loads((root / "wasm-cache.json").read_text(encoding="utf-8"))
+          for e in entries:
+              p = root / e["url"]
+              data = p.read_bytes()
+              sha1 = hashlib.sha1(data).hexdigest()
+              if len(data) != e["size"] or sha1 != e["sha1"]:
+                  print(f"MISMATCH {e[\"url\"]}: got {len(data)}/{sha1}, expected {e[\"size\"]}/{e[\"sha1\"]}", file=sys.stderr)
+                  sys.exit(1)
+          print(f"Verified {len(entries)} wasm-cache.json entries (size + sha1 exact match).")
+          '
           touch _site/.nojekyll
 
       - name: Configure GitHub Pages
