@@ -4,6 +4,11 @@
 
 ## [2026-12-26]
 
+### Packaged
+- **최신 버전 UE 5.9 Wasm (WebAssembly + WebGPU) Shipping 웹 빌드 패키징 완료 (`Dist/Wasm/`)**:
+  - 최신 모든 기능(타이틀 시작 화면, 보스 타격 단계 배지, 근거리 급변 방지, 심리스 BGM, 콤팩트 히트 스파크, 무도가 기합 사운드, Unlit 판정 텍스트, 전방 압력파 주먹 이펙트, 필살기 준비 연출, 4종 밸런스 패치)을 반영한 `Physic-Wasm-Shipping.wasm` 빌드·쿠킹·패키징 완료
+  - Brotli(q11) 사전 압축 기준 전체 웹 전송 용량 **`25.6 MB`** (`138.7 MB` 원본 대비 81.5% 절감), 릴리스 보안 스캔 `0 findings` 통과 (`PlayWasmGame.bat`으로 로컬 Chrome/Edge WebGPU 실행 가능)
+
 ### Balanced & Improved
 - **실전 플레이테스트(Wave 1~7) 기반 난이도·게임성 4종 종합 밸런스 패치 (`PhysicGameState`, `PhysicPlayerCharacter`, `FlyingObjectBase`, `ObjectWaveSpawner`, `PhysicAutomationTests`)**:
   1. **피버·파동권 후반 밸런스 조정**: 볼링 연쇄 피버 충전량 점감(`5.2% → 1.8%`), 피버 종료 후 `4.5초` 완만 충전 구간(`35%`), 기공 공명 특성 상한 조정(`+8%/단계, 최대 1.24x`), 피버 중 무료 파동권 쿨다운 `4.5초` 적용으로 후반부 무한 피버 난이도 역전 현상 해소
