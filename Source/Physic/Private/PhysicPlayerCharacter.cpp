@@ -511,7 +511,8 @@ void APhysicPlayerCharacter::ExecuteUltimateAbilityInternal()
 		GS->AddFeverGauge(-50.0f);
 	}
 
-	UltimateCooldownTimer = 3.2f;
+	// 피버 중 무료 파동권은 4.5초 쿨다운으로 과도한 연속 남발 방지 (일반 시 3.2초)
+	UltimateCooldownTimer = GS->IsFeverActive() ? 4.5f : 3.2f;
 	bIsAttacking = true;
 	ActiveAttackType = EAttackType::Punch;
 	AttackAnimTimer = 0.26f;
@@ -730,10 +731,12 @@ bool APhysicPlayerCharacter::ExecuteAttackHitCheck(EAttackType AttackType)
 			continue;
 		}
 
-		// 상·중·하 자세 일치 검사 (포물선·바운스 궤적에도 공정하게 맞도록 수직 허용 105cm)
+		// 상·중·하 자세 일치 검사 (포물선·바운스 변칙 궤적은 수직 판정 여유 148cm로 불합리한 헛스윙 방지)
 		const EFlightLane ObjLane = Obj->GetCurrentFlightLane();
 		const float VerticalDiff = FMath::Abs(ObjLoc.Z - TargetLaneCenterZ);
-		const bool bLaneMatches = (ObjLane == PlayerAttackLane) || (VerticalDiff <= 105.0f);
+		const bool bCurvedTrajectory = (Obj->GetTrajectoryType() != EFlyingTrajectory::Linear);
+		const float VerticalTolerance = bCurvedTrajectory ? 148.0f : 108.0f;
+		const bool bLaneMatches = (ObjLane == PlayerAttackLane) || (VerticalDiff <= VerticalTolerance);
 
 		if (!bLaneMatches)
 		{
@@ -1126,7 +1129,7 @@ void APhysicPlayerCharacter::UpdateAutoDemoAI(float DeltaTime)
 
 	auto TryStrikeTargetInRange = [&](AFlyingObjectBase* Target, float TargetDeltaX)
 	{
-		if (!Target || TargetDeltaX < -20.0f || TargetDeltaX > 160.0f || AttackAnimTimer > 0.02f)
+		if (!Target || TargetDeltaX < -20.0f || TargetDeltaX > 160.0f || AttackAnimTimer > 0.02f || AttackRecoveryTimer > 0.0f)
 		{
 			return;
 		}

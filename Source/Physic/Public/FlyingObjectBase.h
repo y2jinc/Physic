@@ -45,6 +45,7 @@ public:
 	bool IsReflectedProjectile() const { return bIsReflected; }
 	EFlightLane GetCurrentFlightLane() const;
 	EObjectWeakness GetEffectiveWeakness() const;
+	EFlyingTrajectory GetTrajectoryType() const { return TrajectoryType; }
 	int32 GetBaseScore() const { return BaseScore; }
 	float GetCollisionRadius() const { return CollisionRadius * VisualScale; }
 

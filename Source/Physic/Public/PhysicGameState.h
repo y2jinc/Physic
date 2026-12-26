@@ -94,6 +94,9 @@ public:
 	bool IsFeverActive() const { return bIsFeverActive; }
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
+	bool IsCounterCritReady() const { return bCounterCritReady; }
+
+	UFUNCTION(BlueprintPure, Category = "Physic|State")
 	float GetFeverRemainingTime() const { return FeverRemainingTime; }
 
 	UFUNCTION(BlueprintPure, Category = "Physic|State")
@@ -182,6 +185,11 @@ private:
 	bool bIsFeverActive = false;
 	float FeverRemainingTime = 0.0f;
 	float FeverTotalDuration = 6.5f;
+	float FeverRefillCooldownTimer = 0.0f;
+
+	// 저스트 회피 성공 시 다음 1타 점수 2배 반격 크리티컬 버프
+	bool bCounterCritReady = false;
+	float CounterCritTimer = 0.0f;
 
 	float ScrollSpeedMultiplier = 1.0f;
 	int32 StageWaveNumber = 1;

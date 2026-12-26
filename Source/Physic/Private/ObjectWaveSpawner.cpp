@@ -307,9 +307,10 @@ void AObjectWaveSpawner::RefillProceduralWaveQueue(int32 CurrentWaveLevel)
 	switch (PatternType)
 	{
 	case 1:
-		// 패턴 1: 고속 리듬 콤보
+		// 패턴 1: 고속 리듬 콤보 + 중단 기뢰(저스트 회피 -> 반격 크리티컬 유도)
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.62f);
-		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.60f);
+		AddWaveItem(EFlightLane::Mid, EObjectWeakness::HazardUnbreakable, BaseSpeed * 1.02f, 0.66f, EFlyingTrajectory::Linear, 180, 10);
+		AddWaveItem(EFlightLane::Low, EObjectWeakness::PunchOnly, BaseSpeed, 0.58f);
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::KickOnly, BaseSpeed * 0.98f, 0.35f, EFlyingTrajectory::Linear, 130, 10);
 		AddWaveItem(EFlightLane::Mid, EObjectWeakness::PunchOnly, BaseSpeed, 0.35f);
 		AddWaveItem(EFlightLane::High, EObjectWeakness::PunchOnly, BaseSpeed, 0.76f);

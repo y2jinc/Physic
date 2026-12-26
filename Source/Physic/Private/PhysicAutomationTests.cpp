@@ -152,7 +152,7 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	Test->TestEqual(TEXT("Player HP resets to balanced 6"), GS->GetPlayerHP(), 6);
 	Test->TestEqual(TEXT("Player Max HP is balanced 6"), GS->GetMaxPlayerHP(), 6);
 
-	// 6. 아케이드 골든 밸런스 검증: 1타 PERFECT(+8.5%) + 3연쇄(+19.5%) = 28% 피버 & 필살기(bGrantFever=false) 자가 충전 방지
+	// 6. 아케이드 골든 밸런스 검증: 1타 PERFECT(+7.5%) + 3연쇄 점감(+13.05%) = ~20.5% 피버 & 필살기(bGrantFever=false) 자가 충전 방지
 	Test->TestEqual(TEXT("Initial Fever gauge is 0%"), GS->GetFeverPercent(), 0.0f);
 	Test->TestFalse(TEXT("Initial Fever is not active"), GS->IsFeverActive());
 	GS->RegisterSuccessfulHit(100, EHitJudgement::Perfect, EAttackType::Kick, true);
@@ -160,7 +160,13 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	GS->RegisterChainDestruction(2, 100);
 	GS->RegisterChainDestruction(3, 100);
 	Test->TestFalse(TEXT("Fever does not instantly pop on single 3-chain kick"), GS->IsFeverActive());
-	Test->TestTrue(TEXT("Fever gauge fills steadily (~28%)"), GS->GetFeverPercent() >= 0.25f && GS->GetFeverPercent() <= 0.31f);
+	Test->TestTrue(TEXT("Fever gauge fills steadily with diminishing chain returns (~20.5%)"), GS->GetFeverPercent() >= 0.17f && GS->GetFeverPercent() <= 0.24f);
+
+	// 6a. 저스트 회피 -> 반격 크리티컬 2배 버프 검증
+	GS->RegisterJustDodge();
+	Test->TestTrue(TEXT("Just Dodge activates Counter Crit 2x buff"), GS->IsCounterCritReady());
+	GS->RegisterSuccessfulHit(100, EHitJudgement::Good, EAttackType::Punch, false, false);
+	Test->TestFalse(TEXT("Counter Crit 2x buff is consumed on next hit"), GS->IsCounterCritReady());
 
 	const float FeverBeforeUltHit = GS->GetFeverPercent();
 	GS->RegisterSuccessfulHit(200, EHitJudgement::Perfect, EAttackType::Punch, false, false);
@@ -169,7 +175,7 @@ bool FVerifyPhysicPauseMenuCommand::Update()
 	// 6b. 필살기 사용 가능(피버 50% 이상) 시각 배지 활성화 검증
 	HUD->RefreshHUD();
 	Test->TestFalse(TEXT("Ultimate ready badge hidden below 50% fever"), HUD->IsUltimateReadyBadgeVisible());
-	GS->AddFeverGauge(30.0f); // ~28% + 30% = ~58% (>= 50%)
+	GS->AddFeverGauge(30.0f); // ~31.5% + 30% = ~61.5% (>= 50%)
 	HUD->RefreshHUD();
 	Test->TestTrue(TEXT("Character reports ultimate ready at >= 50% fever"), PlayerChar->IsUltimateReady());
 	Test->TestTrue(TEXT("Ultimate ready HUD badge displays at >= 50% fever"), HUD->IsUltimateReadyBadgeVisible());

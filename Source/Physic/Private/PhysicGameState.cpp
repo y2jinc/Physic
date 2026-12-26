@@ -92,10 +92,11 @@ void APhysicGameState::SetChallengeMode(bool bEnabled)
 
 FString APhysicGameState::GetRankGrade() const
 {
-	if (CurrentScore >= 40000) return TEXT("S+");
-	if (CurrentScore >= 20000) return TEXT("S");
-	if (CurrentScore >= 10000) return TEXT("A");
-	if (CurrentScore >= 4500)  return TEXT("B");
+	if (CurrentScore >= 280000) return TEXT("SS");
+	if (CurrentScore >= 160000) return TEXT("S+");
+	if (CurrentScore >= 85000)  return TEXT("S");
+	if (CurrentScore >= 40000)  return TEXT("A");
+	if (CurrentScore >= 15000)  return TEXT("B");
 	return TEXT("C");
 }
 
@@ -119,6 +120,9 @@ void APhysicGameState::ResetStateForNewGame(bool bStartImmediately)
 	FeverGauge = 0.0f;
 	bIsFeverActive = false;
 	FeverRemainingTime = 0.0f;
+	FeverRefillCooldownTimer = 0.0f;
+	bCounterCritReady = false;
+	CounterCritTimer = 0.0f;
 	ScrollSpeedMultiplier = 1.0f;
 	StageWaveNumber = 1;
 	LastAnnouncedWave = 1;
@@ -178,6 +182,21 @@ void APhysicGameState::TickGameState(float DeltaTime)
 		FeedbackDisplayTimer = FMath::Max(0.0f, FeedbackDisplayTimer - DeltaTime);
 	}
 
+	if (FeverRefillCooldownTimer > 0.0f)
+	{
+		FeverRefillCooldownTimer = FMath::Max(0.0f, FeverRefillCooldownTimer - DeltaTime);
+	}
+
+	if (bCounterCritReady)
+	{
+		CounterCritTimer -= DeltaTime;
+		if (CounterCritTimer <= 0.0f)
+		{
+			bCounterCritReady = false;
+			CounterCritTimer = 0.0f;
+		}
+	}
+
 	if (bIsFeverActive)
 	{
 		FeverRemainingTime -= DeltaTime;
@@ -195,6 +214,8 @@ void APhysicGameState::TickGameState(float DeltaTime)
 			bIsFeverActive = false;
 			FeverRemainingTime = 0.0f;
 			FeverGauge = 0.0f;
+			// 피버 종료 직후 4.5초간은 과도한 연속 피버 순환을 막기 위해 충전 속도 완만화
+			FeverRefillCooldownTimer = 4.5f;
 			ShowFeedbackBanner(FText::FromString(TEXT("FEVER TIME 종료!")), FLinearColor(0.85f, 0.85f, 0.95f, 1.0f), 1.0f);
 			OnFeverModeChanged.Broadcast(false);
 		}
@@ -233,7 +254,14 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 	const float ComboMult = 1.0f + FMath::Min(CurrentCombo * 0.05f, 2.0f);
 	const float FeverMult = bIsFeverActive ? 2.0f : 1.0f;
 	const float ModeMult = bChallengeMode ? 1.5f : 1.0f;
-	const int32 FinalPoints = FMath::RoundToInt(BasePoints * JudgementMult * ComboMult * FeverMult * ModeMult);
+	const bool bConsumedCounterCrit = bCounterCritReady;
+	if (bConsumedCounterCrit)
+	{
+		bCounterCritReady = false;
+		CounterCritTimer = 0.0f;
+	}
+	const float CounterMult = bConsumedCounterCrit ? 2.0f : 1.0f;
+	const int32 FinalPoints = FMath::RoundToInt(BasePoints * JudgementMult * ComboMult * FeverMult * ModeMult * CounterMult);
 
 	CurrentScore += FinalPoints;
 	const bool bNewHighScore = (CurrentScore > HighScore);
@@ -246,17 +274,27 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 
 	if (bGrantFever)
 	{
-		AddFeverGauge((Judgement == EHitJudgement::Perfect) ? 8.5f : 5.5f);
+		AddFeverGauge((Judgement == EHitJudgement::Perfect) ? 7.5f : 5.0f);
 	}
 
 	const FString ActionName = bLaunchedKick
 		? TEXT("🦵 발차기 반사 사출!")
 		: ((AttackType == EAttackType::Punch) ? TEXT("🥊 주먹 파편 격파!") : TEXT("🦵 발차기 격파!"));
 
-	ShowFeedbackBanner(
-		FText::FromString(FString::Printf(TEXT("%s %s (+%s)"), *JudgeLabel, *ActionName, *FormatCompactScore(FinalPoints))),
-		BannerColor,
-		0.9f);
+	if (bConsumedCounterCrit)
+	{
+		ShowFeedbackBanner(
+			FText::FromString(FString::Printf(TEXT("⚡ COUNTER CRIT 2x!! %s %s (+%s)"), *JudgeLabel, *ActionName, *FormatCompactScore(FinalPoints))),
+			FLinearColor(0.32f, 1.0f, 0.78f, 1.0f),
+			1.2f);
+	}
+	else
+	{
+		ShowFeedbackBanner(
+			FText::FromString(FString::Printf(TEXT("%s %s (+%s)"), *JudgeLabel, *ActionName, *FormatCompactScore(FinalPoints))),
+			BannerColor,
+			0.9f);
+	}
 
 	OnStateChanged.Broadcast();
 }
@@ -285,7 +323,9 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 		SaveCareerData();
 	}
 
-	AddFeverGauge(6.5f);
+	// 후반 무한 피버 방지를 위해 연쇄 단계별 피버 충전량 점감 적용 (5.2 -> 4.35 -> 3.5 -> 2.65 -> 1.8)
+	const float ChainFeverGain = FMath::Max(1.8f, 5.2f - static_cast<float>(FMath::Max(0, ChainIndex - 1)) * 0.85f);
+	AddFeverGauge(ChainFeverGain);
 
 	ShowFeedbackBanner(
 		FText::FromString(FString::Printf(TEXT("🔥 %d CHAIN 연쇄 폭파!! (+%s)"), ChainIndex, *FormatCompactScore(ChainBonus))),
@@ -304,16 +344,21 @@ void APhysicGameState::RegisterJustDodge()
 
 	CurrentCombo++;
 	MaxCombo = FMath::Max(MaxCombo, CurrentCombo);
-	const int32 DodgeBonus = 250;
+	const float ModeMult = bChallengeMode ? 1.5f : 1.0f;
+	const int32 DodgeBonus = FMath::RoundToInt(400.0f * ModeMult);
 	CurrentScore += DodgeBonus;
 	HighScore = FMath::Max(HighScore, CurrentScore);
 
-	AddFeverGauge(13.0f);
+	// 저스트 회피 리워드: 다음 1타 반격 시 점수 2배 크리티컬 버프(4.5초) 활성화!
+	bCounterCritReady = true;
+	CounterCritTimer = 4.5f;
+
+	AddFeverGauge(11.0f);
 
 	ShowFeedbackBanner(
-		FText::FromString(FString::Printf(TEXT("⚡ JUST DODGE! 아슬아슬 회피 (+%d)"), DodgeBonus)),
+		FText::FromString(FString::Printf(TEXT("⚡ JUST DODGE! 다음 타격 반격 크리티컬 2배!! (+%d)"), DodgeBonus)),
 		FLinearColor(0.35f, 1.0f, 0.85f, 1.0f),
-		1.0f);
+		1.25f);
 
 	OnStateChanged.Broadcast();
 }
@@ -447,7 +492,8 @@ void APhysicGameState::AddFeverGauge(float Amount)
 		return;
 	}
 
-	const float ScaledAmount = (Amount > 0.0f) ? (Amount * FeverGainBonusMultiplier) : Amount;
+	const float PostFeverDamp = (Amount > 0.0f && FeverRefillCooldownTimer > 0.0f) ? 0.35f : 1.0f;
+	const float ScaledAmount = (Amount > 0.0f) ? (Amount * FeverGainBonusMultiplier * PostFeverDamp) : Amount;
 
 	if (APhysicPlayerCharacter* PlayerChar = Cast<APhysicPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
 	{
@@ -516,10 +562,10 @@ void APhysicGameState::HandleWaveAdvanced(int32 NewWave)
 	}
 	else if (PerkIndex == 1)
 	{
-		// 보스 웨이브 돌입 + 기공 공명: 피버 게이지 충전량 +12% 증가
-		FeverGainBonusMultiplier = FMath::Min(1.50f, FeverGainBonusMultiplier + 0.12f);
+		// 보스 웨이브 돌입 + 기공 공명: 피버 게이지 충전량 +8% 증가 (후반 무한 피버 방지를 위해 상한 1.24배)
+		FeverGainBonusMultiplier = FMath::Min(1.24f, FeverGainBonusMultiplier + 0.08f);
 		ShowFeedbackBanner(
-			FText::FromString(FString::Printf(TEXT("🚨 BOSS WAVE %d 돌입! [특성 각성: 기공 공명] 피버 충전 +12%% & 중장갑 보스 집중 공세!"), NewWave)),
+			FText::FromString(FString::Printf(TEXT("🚨 BOSS WAVE %d 돌입! [특성 각성: 기공 공명] 피버 충전 +8%% & 중장갑 보스 집중 공세!"), NewWave)),
 			FLinearColor(1.0f, 0.45f, 0.18f, 1.0f),
 			2.8f);
 		CueLabel = TEXT("BOSS WAVE! KI RESONANCE!");
