@@ -425,10 +425,11 @@ void APhysicPlayerCharacter::ExecutePunchAbilityInternal()
 	if (AttackSlashSprite)
 	{
 		const bool bLowAttack = (CurrentStance == ECharacterStance::Crouching || bWantsCrouch) && !bIsInAir;
-		const float SlashZ = bLowAttack ? 12.0f : (bIsInAir ? 115.0f : 95.0f);
-		AttackSlashSprite->SetRelativeLocation(FVector(bLowAttack ? 118.0f : 112.0f, 5.0f, SlashZ));
+		const float SlashZ = bLowAttack ? 14.0f : (bIsInAir ? 115.0f : 96.0f);
+		AttackSlashSprite->SetRelativeLocation(FVector(bLowAttack ? 96.0f : 90.0f, 5.0f, SlashZ));
+		AttackSlashSprite->SetRelativeScale3D(FVector(0.72f, 1.0f, 0.85f));
 		AttackSlashSprite->SetSprite(UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType::Punch));
-		AttackSlashSprite->SetSpriteColor(bLowAttack ? FLinearColor(1.0f, 0.70f, 0.20f, 0.96f) : FLinearColor(1.0f, 0.85f, 0.35f, 0.95f));
+		AttackSlashSprite->SetSpriteColor(FLinearColor(1.0f, 0.96f, 0.86f, 0.96f));
 		AttackSlashSprite->SetVisibility(true);
 	}
 
@@ -454,10 +455,11 @@ void APhysicPlayerCharacter::ExecuteKickAbilityInternal()
 	if (AttackSlashSprite)
 	{
 		const bool bLowAttack = (CurrentStance == ECharacterStance::Crouching || bWantsCrouch) && !bIsInAir;
-		const float SlashZ = bLowAttack ? 10.0f : (bIsInAir ? 115.0f : 95.0f);
-		AttackSlashSprite->SetRelativeLocation(FVector(bLowAttack ? 122.0f : 112.0f, 5.0f, SlashZ));
+		const float SlashZ = bLowAttack ? 12.0f : (bIsInAir ? 115.0f : 96.0f);
+		AttackSlashSprite->SetRelativeLocation(FVector(bLowAttack ? 100.0f : 94.0f, 5.0f, SlashZ));
+		AttackSlashSprite->SetRelativeScale3D(FVector(0.76f, 1.0f, 0.88f));
 		AttackSlashSprite->SetSprite(UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType::Kick));
-		AttackSlashSprite->SetSpriteColor(FLinearColor(0.35f, 0.95f, 1.0f, 0.95f));
+		AttackSlashSprite->SetSpriteColor(FLinearColor(0.82f, 0.98f, 1.0f, 0.96f));
 		AttackSlashSprite->SetVisibility(true);
 	}
 
@@ -1231,11 +1233,26 @@ void APhysicPlayerCharacter::UpdateVerticalPhysics(float DeltaTime)
 		FlipbookComp->SetRelativeLocation(FVector(0.0f, 0.0f, GroundedSpriteRelZ));
 	}
 
-	// 공격 슬래시 이펙트 위치 보정 (숙이기=하단 Low / 기본=중단 Mid / 점프=상단 High)
+	// 공격 슬래시 이펙트 동적 전방 뻗음 + 페이드아웃 연출 (정지된 스티커 느낌 제거)
 	if (AttackSlashSprite && bIsAttacking)
 	{
-		const float SlashZ = (CurrentStance == ECharacterStance::Crouching) ? 12.0f : 98.0f;
-		AttackSlashSprite->SetRelativeLocation(FVector(115.0f, 5.0f, SlashZ));
+		const float TotalDur = (ActiveAttackType == EAttackType::Kick) ? 0.22f : 0.17f;
+		const float AttackProg = FMath::Clamp(1.0f - (AttackAnimTimer / TotalDur), 0.0f, 1.0f);
+		const float ThrustEase = 1.0f - FMath::Pow(1.0f - AttackProg, 3.0f);
+		const float SlashZ = (CurrentStance == ECharacterStance::Crouching) ? 14.0f : (bIsInAir ? 115.0f : 96.0f);
+		const float SlashX = FMath::Lerp(88.0f, 126.0f, ThrustEase);
+		const float ScaleX = FMath::Lerp(0.72f, 1.12f, ThrustEase);
+		const float ScaleZ = FMath::Lerp(0.84f, 0.98f, ThrustEase);
+		const float FadeAlpha = (AttackProg < 0.35f)
+			? 0.96f
+			: FMath::Clamp(1.0f - ((AttackProg - 0.35f) / 0.65f), 0.0f, 1.0f) * 0.96f;
+
+		AttackSlashSprite->SetRelativeLocation(FVector(SlashX, 5.0f, SlashZ));
+		AttackSlashSprite->SetRelativeScale3D(FVector(ScaleX, 1.0f, ScaleZ));
+		const FLinearColor BaseTint = (ActiveAttackType == EAttackType::Kick)
+			? FLinearColor(0.82f, 0.98f, 1.0f, FadeAlpha)
+			: FLinearColor(1.0f, 0.94f, 0.80f, FadeAlpha);
+		AttackSlashSprite->SetSpriteColor(BaseTint);
 	}
 
 	SetActorLocation(FVector(NewX, 0.0f, CurrentHeightZ));

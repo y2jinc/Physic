@@ -1226,99 +1226,139 @@ UPaperFlipbook* UPhysicSpriteFactory::GetCharacterFlipbook(ECharacterStance Stan
 
 UPaperSprite* UPhysicSpriteFactory::GetAttackSlashSprite(EAttackType AttackType)
 {
-	const FName Key = (AttackType == EAttackType::Punch) ? TEXT("Spr_Attack_PunchImpact_V2") : TEXT("Spr_Attack_KickArc_V2");
+	const FName Key = (AttackType == EAttackType::Punch) ? TEXT("Spr_Attack_PunchThrust_V3") : TEXT("Spr_Attack_KickArc_V3");
 	if (const TStrongObjectPtr<UPaperSprite>* Existing = CachedSprites.Find(Key))
 	{
 		return Existing->Get();
 	}
 
-	constexpr int32 W = 128;
-	constexpr int32 H = 128;
+	constexpr int32 W = 256;
+	constexpr int32 H = 160;
+	constexpr float HalfH = 80.0f;
 	TArray<FColor> Pixels;
 	Pixels.Init(FColor(0, 0, 0, 0), W * H);
 
 	if (AttackType == EAttackType::Punch)
 	{
-		// 주먹 타격: 8방향 날카로운 화염/황금 임팩트 버스트 + 전방 충격파 코어
-		const float CX = 60.0f;
-		const float CY = 64.0f;
+		// 주먹 타격 V3: 정권 지르기 전방 압력파(Mach Shock-Cone) + 테이퍼드 고속 스피드 라인 (256x160 안티에일리어싱)
 		for (int32 Y = 0; Y < H; ++Y)
 		{
+			const float DY = (static_cast<float>(Y) + 0.5f) - HalfH;
+			const float AbsDY = FMath::Abs(DY);
+			if (AbsDY > 72.0f)
+			{
+				continue;
+			}
+
+			// 포물선형 전방 충격파 아크 중심 X (중앙이 가장 앞으로 돌출되고 상/하로 뒤로 휘어짐)
+			const float NormY = DY / 62.0f;
+			const float ConeFrontX = 224.0f - (NormY * NormY) * 112.0f;
+			const float SecondaryConeX = 186.0f - (NormY * NormY) * 90.0f;
+
 			for (int32 X = 0; X < W; ++X)
 			{
-				const float DX = static_cast<float>(X) - CX;
-				const float DY = static_cast<float>(Y) - CY;
-				const float Dist = FMath::Sqrt(DX * DX + DY * DY);
-				const float Angle = FMath::Atan2(DY, DX);
-				const float ForwardBias = 1.0f + 0.24f * FMath::Cos(Angle);
-				const float StarSpike = 0.66f + 0.34f * FMath::Pow(FMath::Abs(FMath::Cos(Angle * 4.0f)), 2.2f);
-				const float OuterR = 54.0f * StarSpike * ForwardBias;
+				const float FX = static_cast<float>(X) + 0.5f;
 
-				if (Dist <= OuterR)
+				// 1) 메인 전방 압력파 곡선 (얇고 날렵한 가우시안 안티에일리어싱)
+				const float DistFront = FX - ConeFrontX;
+				const float FrontWidth = (DistFront > 0.0f) ? 4.2f : 14.0f;
+				const float YEnvelope = FMath::Clamp(1.0f - FMath::Pow(AbsDY / 66.0f, 2.2f), 0.0f, 1.0f);
+				const float MainWave = FMath::Exp(-(DistFront * DistFront) / (FrontWidth * FrontWidth)) * YEnvelope;
+
+				// 2) 보조 후방 파동 곡선
+				const float DistSub = FX - SecondaryConeX;
+				const float SubWidth = (DistSub > 0.0f) ? 3.5f : 11.0f;
+				const float SubEnvelope = FMath::Clamp(1.0f - FMath::Pow(AbsDY / 52.0f, 2.0f), 0.0f, 1.0f);
+				const float SubWave = FMath::Exp(-(DistSub * DistSub) / (SubWidth * SubWidth)) * SubEnvelope * 0.42f;
+
+				// 3) 주먹 궤적을 가르는 날카로운 수평 스피드 스트릭 5가닥
+				float Streak = 0.0f;
+				static const float StreakY[5] = { 0.0f, -20.0f, 20.0f, -38.0f, 38.0f };
+				static const float StreakStartX[5] = { 18.0f, 34.0f, 34.0f, 54.0f, 54.0f };
+				static const float StreakEndX[5] = { 218.0f, 198.0f, 198.0f, 168.0f, 168.0f };
+				static const float StreakThick[5] = { 3.2f, 2.2f, 2.2f, 1.7f, 1.7f };
+				for (int32 s = 0; s < 5; ++s)
 				{
-					const float T = Dist / FMath::Max(1.0f, OuterR);
-					if (T < 0.34f)
+					if (FX >= StreakStartX[s] && FX <= StreakEndX[s])
 					{
-						SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 255, 240, 255));
+						const float U = (FX - StreakStartX[s]) / (StreakEndX[s] - StreakStartX[s]);
+						const float TaperX = FMath::Sin(U * PI) * FMath::Pow(U, 0.55f);
+						const float dY = DY - StreakY[s];
+						const float ProfileY = FMath::Exp(-(dY * dY) / (StreakThick[s] * StreakThick[s]));
+						Streak = FMath::Max(Streak, TaperX * ProfileY * (s == 0 ? 0.88f : 0.60f));
 					}
-					else if (T < 0.64f)
-					{
-						SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 224, 92, 245));
-					}
-					else if (T < 0.88f)
-					{
-						SetPixelSafe(Pixels, W, H, X, Y, FColor(255, 102, 28, 225));
-					}
-					else
-					{
-						SetPixelSafe(Pixels, W, H, X, Y, FColor(225, 38, 18, 175));
-					}
+				}
+
+				// 4) 정권 타격점 코어 하이라이트 (전방 팁에만 살짝 집중)
+				const float CoreDX = (FX - 210.0f) / 18.0f;
+				const float CoreDY = DY / 11.0f;
+				const float TipCore = FMath::Exp(-(CoreDX * CoreDX + CoreDY * CoreDY)) * 0.72f;
+
+				const float Intensity = FMath::Clamp(MainWave + SubWave + Streak + TipCore, 0.0f, 1.0f);
+				if (Intensity > 0.015f)
+				{
+					// 중심 순백 -> 밝은 황금 -> 외곽 선명한 오렌지 그라데이션
+					const float Hot = FMath::Clamp((Intensity - 0.55f) / 0.45f, 0.0f, 1.0f);
+					const uint8 R = 255;
+					const uint8 G = static_cast<uint8>(FMath::Lerp(145.0f, 255.0f, FMath::Clamp(Intensity * 1.15f, 0.0f, 1.0f)));
+					const uint8 B = static_cast<uint8>(FMath::Lerp(45.0f, 245.0f, Hot));
+					const uint8 A = static_cast<uint8>(FMath::RoundToInt(FMath::Pow(Intensity, 0.85f) * 245.0f));
+					SetPixelSafe(Pixels, W, H, X, Y, FColor(R, G, B, A));
 				}
 			}
 		}
-		// 전방 집중 스파크 링
-		DrawCircle(Pixels, W, H, 68, 64, 18, FColor(255, 250, 190, 240), FColor(255, 255, 255, 255), 3);
 	}
 	else
 	{
-		// 발차기 타격: 날카롭게 휘어지는 청록/백색 소닉 초승달 충격파 아크 + 스피드 라인
+		// 발차기 타격 V3: 매끈한 안티에일리어싱 청록/백색 소닉 초승달 아크 + 스피드 스트릭
 		for (int32 Y = 0; Y < H; ++Y)
 		{
+			const float DY = (static_cast<float>(Y) + 0.5f) - HalfH;
 			for (int32 X = 0; X < W; ++X)
 			{
-				const float DX1 = static_cast<float>(X) - 52.0f;
-				const float DY1 = static_cast<float>(Y) - 64.0f;
-				const float D1 = FMath::Sqrt(DX1 * DX1 + DY1 * DY1);
+				const float FX = static_cast<float>(X) + 0.5f;
+				const float DX1 = (FX - 118.0f) * 0.85f;
+				const float D1 = FMath::Sqrt(DX1 * DX1 + DY * DY);
+				const float DX2 = (FX - 82.0f) * 0.85f;
+				const float D2 = FMath::Sqrt(DX2 * DX2 + DY * DY);
 
-				const float DX2 = static_cast<float>(X) - 34.0f;
-				const float DY2 = static_cast<float>(Y) - 64.0f;
-				const float D2 = FMath::Sqrt(DX2 * DX2 + DY2 * DY2);
-
-				if (D1 <= 58.0f && D2 >= 43.0f && DX1 > -12.0f)
+				float ArcIntensity = 0.0f;
+				if (FX > 70.0f && D1 <= 76.0f && D2 >= 44.0f)
 				{
-					const float EdgeNorm = (D1 - 42.0f) / 16.0f;
-					if (D1 >= 52.5f)
+					const float OuterAA = FMath::Clamp((75.0f - D1) / 3.5f, 0.0f, 1.0f);
+					const float InnerAA = FMath::Clamp((D2 - 46.0f) / 10.0f, 0.0f, 1.0f);
+					const float ForwardFade = FMath::Clamp((FX - 80.0f) / 48.0f, 0.0f, 1.0f);
+					const float LeadGlow = FMath::Exp(-FMath::Square((D1 - 69.0f) / 4.5f));
+					ArcIntensity = OuterAA * InnerAA * ForwardFade * (0.58f + 0.42f * LeadGlow);
+				}
+
+				float Streak = 0.0f;
+				static const float KickY[3] = { -28.0f, 0.0f, 28.0f };
+				for (int32 s = 0; s < 3; ++s)
+				{
+					if (FX >= 26.0f && FX <= 178.0f)
 					{
-						SetPixelSafe(Pixels, W, H, X, Y, FColor(235, 254, 255, 255));
+						const float U = (FX - 26.0f) / 152.0f;
+						const float dY = DY - KickY[s];
+						Streak = FMath::Max(Streak, FMath::Sin(U * PI) * FMath::Exp(-(dY * dY) / 4.5f) * 0.52f);
 					}
-					else if (EdgeNorm > 0.35f)
-					{
-						SetPixelSafe(Pixels, W, H, X, Y, FColor(65, 224, 255, 235));
-					}
-					else
-					{
-						SetPixelSafe(Pixels, W, H, X, Y, FColor(18, 138, 255, 185));
-					}
+				}
+
+				const float Intensity = FMath::Clamp(ArcIntensity + Streak, 0.0f, 1.0f);
+				if (Intensity > 0.015f)
+				{
+					const float Hot = FMath::Clamp((Intensity - 0.55f) / 0.45f, 0.0f, 1.0f);
+					const uint8 R = static_cast<uint8>(FMath::Lerp(45.0f, 245.0f, Hot));
+					const uint8 G = static_cast<uint8>(FMath::Lerp(205.0f, 255.0f, FMath::Clamp(Intensity * 1.1f, 0.0f, 1.0f)));
+					const uint8 B = 255;
+					const uint8 A = static_cast<uint8>(FMath::RoundToInt(FMath::Pow(Intensity, 0.85f) * 245.0f));
+					SetPixelSafe(Pixels, W, H, X, Y, FColor(R, G, B, A));
 				}
 			}
 		}
-		// 후방 잔상 스피드 라인
-		FillRect(Pixels, W, H, 16, 40, 56, 42, FColor(145, 240, 255, 175));
-		FillRect(Pixels, W, H, 10, 63, 62, 65, FColor(220, 252, 255, 210));
-		FillRect(Pixels, W, H, 16, 86, 56, 88, FColor(145, 240, 255, 175));
 	}
 
-	return CreateSpriteFromPixels(Key, W, H, 145.0f, 145.0f, Pixels);
+	return CreateSpriteFromPixels(Key, W, H, 134.0f, 84.0f, Pixels, true);
 }
 
 UPaperSprite* UPhysicSpriteFactory::GetHadoukenSprite()
