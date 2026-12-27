@@ -219,6 +219,29 @@ namespace
 	int32 GPunchKiaiCounter = 0;
 	int32 GKickKiaiCounter = 0;
 
+	constexpr int32 SFXWavePoolSize = 16;
+	TStrongObjectPtr<USoundWaveProcedural> GSFXWavePool[SFXWavePoolSize];
+	int32 GSFXWavePoolCursor = 0;
+
+	USoundWaveProcedural* AcquirePooledSFXWave()
+	{
+		const int32 Slot = (GSFXWavePoolCursor++) % SFXWavePoolSize;
+		USoundWaveProcedural* Wave = GSFXWavePool[Slot].Get();
+		if (!Wave || !IsValid(Wave))
+		{
+			Wave = NewObject<USoundWaveProcedural>(GetTransientPackage());
+			if (Wave)
+			{
+				Wave->SetSampleRate(BGMSampleRate);
+				Wave->NumChannels = 1;
+				Wave->SoundGroup = SOUNDGROUP_Effects;
+				Wave->bLooping = false;
+				GSFXWavePool[Slot].Reset(Wave);
+			}
+		}
+		return Wave;
+	}
+
 	// 일반 효과음(EPhysicSoundType) PCM 캐시 — 매 타격마다 삼각함수 합성 반복에 의한 Wasm 프레임 튐 제거
 	const TArray<int16>& GetOrBuildSynthSFXPCM(EPhysicSoundType SoundType)
 	{
@@ -381,6 +404,12 @@ void UPhysicAudioSynth::PrewarmAudioCaches()
 	{
 		GetOrBuildSynthSFXPCM(T);
 	}
+
+	// 효과음 링 풀 16개 사전 할당 (플레이 중 NewObject/GC 스파이크 0)
+	for (int32 i = 0; i < SFXWavePoolSize; ++i)
+	{
+		AcquirePooledSFXWave();
+	}
 }
 
 void UPhysicAudioSynth::PlaySynthSound(const UObject* WorldContextObject, EPhysicSoundType SoundType, float PitchMultiplier)
@@ -415,12 +444,13 @@ void UPhysicAudioSynth::PlaySynthSound(const UObject* WorldContextObject, EPhysi
 		return;
 	}
 
-	USoundWaveProcedural* SynthWave = NewObject<USoundWaveProcedural>(GetTransientPackage());
+	USoundWaveProcedural* SynthWave = AcquirePooledSFXWave();
 	if (!SynthWave)
 	{
 		return;
 	}
 
+	SynthWave->ResetAudio();
 	SynthWave->SetSampleRate(BGMSampleRate);
 	SynthWave->NumChannels = 1;
 	SynthWave->Duration = static_cast<float>(PCMToPlay->Num()) / static_cast<float>(BGMSampleRate);

@@ -1,8 +1,8 @@
 [
   {"url": "Engine/Config/StagedBuild_Physic.ini", "size": 3, "sha1": "57218c316b6921e2cd61027a2387edc31a2d9471", "br": 0},
   {"url": "Engine/Content/Renderer/TessellationTable.bin", "size": 259568, "sha1": "3a3402ca2d3531ab8352c818ea1181288bd78c72", "br": 100032},
-  {"url": "Physic/Binaries/Wasm/Physic-Wasm-Shipping.js", "size": 278087, "sha1": "420f357e804186a794798fe0a62a7802a9d78406", "br": 55384},
-  {"url": "Physic/Binaries/Wasm/Physic-Wasm-Shipping.wasm", "size": 137361824, "sha1": "0cae270febfde9bcd285dfcac4eb17423aba37f9", "br": 25150645, "code": "2914281369295835a7254bc7fe8836772c6b4cfa"},
+  {"url": "Physic/Binaries/Wasm/Physic-Wasm-Shipping.js", "size": 278087, "sha1": "bf59bdd634bba099da130367e86794a5a9c9cc24", "br": 55278},
+  {"url": "Physic/Binaries/Wasm/Physic-Wasm-Shipping.wasm", "size": 137360922, "sha1": "9394ddfbed7252ccc40cb050cfc614bc103e89b5", "br": 25138546, "code": "2db54137dbaddbd3802b532962088f926b033284"},
   {"url": "Physic/Content/Paks/Physic-Wasm.pak", "size": 9457601, "sha1": "a5aaa000b0877881e2d56947856055769bda06a3", "br": 0},
   {"url": "Physic/Content/Paks/Physic-Wasm.ucas", "size": 14300144, "sha1": "64303d445d29ada74ce20df30a3d7b2d137a700e", "br": 0},
   {"url": "Physic/Content/Paks/Physic-Wasm.utoc", "size": 90821, "sha1": "e06492bc2b2b36f1c8360d15e5e3ef762d923660", "br": 48443},

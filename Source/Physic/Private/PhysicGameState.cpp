@@ -53,6 +53,7 @@ void APhysicGameState::SaveCareerData()
 	SaveInst->bBGMEnabled = bBGMEnabled;
 
 	UGameplayStatics::SaveGameToSlot(SaveInst, UPhysicSaveGame::SaveSlotName, UPhysicSaveGame::SaveUserIndex);
+	bCareerSaveDirty = false;
 }
 
 void APhysicGameState::SetTutorialPopupsEnabled(bool bEnabled)
@@ -269,7 +270,8 @@ void APhysicGameState::RegisterSuccessfulHit(int32 BasePoints, EHitJudgement Jud
 
 	if (bNewHighScore || bNewComboRecord)
 	{
-		SaveCareerData();
+		// 플레이 중 매 타격마다 동기 디스크(Wasm OPFS) 저장으로 프레임이 멈칫하지 않도록 지연 저장 플래그만 설정
+		bCareerSaveDirty = true;
 	}
 
 	if (bGrantFever)
@@ -320,7 +322,7 @@ void APhysicGameState::RegisterChainDestruction(int32 ChainIndex, int32 BasePoin
 
 	if (bNewChainRecord || CurrentScore == HighScore)
 	{
-		SaveCareerData();
+		bCareerSaveDirty = true;
 	}
 
 	// 후반 무한 피버 방지를 위해 연쇄 단계별 피버 충전량 점감 적용 (5.2 -> 4.35 -> 3.5 -> 2.65 -> 1.8)
@@ -590,6 +592,11 @@ void APhysicGameState::HandleWaveAdvanced(int32 NewWave)
 			IsBossWave() ? FLinearColor(1.0f, 0.35f, 0.15f, 1.0f) : FLinearColor(0.25f, 0.95f, 1.0f, 1.0f),
 			CueLabel,
 			4.2f);
+	}
+
+	if (bCareerSaveDirty)
+	{
+		SaveCareerData();
 	}
 
 	OnStateChanged.Broadcast();

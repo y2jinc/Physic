@@ -625,13 +625,14 @@ void APhysicPlayerCharacter::GrantDamageInvincibility(float DurationSeconds)
 
 void APhysicPlayerCharacter::TriggerHitFeedback(float HitStopDuration, float ShakeIntensity)
 {
-	if (HitStopDuration > 0.0f)
+	// 일반 타격마다 월드 전체를 정지시키면 횡스크롤 프레임이 뚝뚝 끊겨 보이므로,
+	// 강한 피격/필살기/대형 반사(>= 0.058s)에만 0.022초 미세 감속(0.25x)만 적용해 60fps 흐름 유지
+	if (HitStopDuration >= 0.058f)
 	{
-		// 글로벌 월드 히트스톱: 플레이어뿐 아니라 물체·파편 전체가 찰나(최대 0.055초) 정지해 묵직한 타격감 극대화
-		HitStopRemainingTime = FMath::Max(HitStopRemainingTime, FMath::Clamp(HitStopDuration, 0.0f, 0.055f));
+		HitStopRemainingTime = FMath::Max(HitStopRemainingTime, 0.022f);
 		if (UWorld* World = GetWorld())
 		{
-			UGameplayStatics::SetGlobalTimeDilation(World, 0.08f);
+			UGameplayStatics::SetGlobalTimeDilation(World, 0.25f);
 		}
 	}
 

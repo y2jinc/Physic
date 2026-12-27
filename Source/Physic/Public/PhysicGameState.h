@@ -177,6 +177,7 @@ private:
 	int32 MaxChainRecord = 0;
 	int32 TotalObjectsSmashed = 0;
 	bool bCareerDataLoaded = false;
+	bool bCareerSaveDirty = false;
 
 	int32 PlayerHP = 6;
 	int32 MaxPlayerHP = 6;

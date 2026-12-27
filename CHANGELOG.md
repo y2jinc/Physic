@@ -2,6 +2,14 @@
 
 프로젝트의 주요 변경 사항을 기록합니다.
 
+## [2026-12-27]
+
+### Fixed & Optimized
+- **웹/PC 플레이 중 프레임 멈칫거림(Hitch) 근본 원인 3종 제거 (`PhysicGameState`, `PhysicPlayerCharacter`, `PhysicAudioSynth`)**:
+  1. **타격마다 실행되던 동기 `SaveGameToSlot` (Wasm OPFS 디스크 쓰기) 제거**: 최고 점수/콤보/연쇄 갱신 시 플레이 중 즉시 저장하지 않고 `bCareerSaveDirty` 플래그만 세운 뒤 웨이브 전환·게임오버·종료 시점에만 일괄 저장
+  2. **일반 타격 전역 시간 정지(`SetGlobalTimeDilation(0.08f)`) 완화**: 매 타격마다 횡스크롤이 40~65ms씩 뚝뚝 멈추던 글로벌 히트스톱을 강타/필살기/피격(`>= 0.058s`) 전용 `0.022초(0.25x)` 미세 감속으로 정돈해 60fps 흐름 유지
+  3. **효과음 `USoundWaveProcedural` 16슬롯 링 풀링(`GSFXWavePool`)**: 매 타격/기합마다 `NewObject`로 일회용 UObject를 생성해 Wasm GC 스파이크를 유발하던 구조를 사전 할당 풀 재사용으로 교체
+
 ## [2026-12-26]
 
 ### Packaged
